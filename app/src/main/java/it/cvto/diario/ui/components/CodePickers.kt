@@ -274,13 +274,13 @@ fun SingleCodePickerDialog(
     onDismiss: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query, items, current) {
+    val filtered = remember(query, items, selectedCode) {
         val q = query.trim()
         val matched = if (q.isEmpty()) items
         else items.filter {
             it.first.contains(q, ignoreCase = true) || it.second.contains(q, ignoreCase = true)
         }
-        matched.sortedByDescending { it.first in current }
+        matched.sortedByDescending { selectedCode.isNotBlank() && it.first == selectedCode }
     }
 
     AlertDialog(
