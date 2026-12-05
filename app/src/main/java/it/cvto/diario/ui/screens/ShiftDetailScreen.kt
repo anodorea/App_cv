@@ -6,6 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,15 +20,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -40,20 +40,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,9 +71,10 @@ import it.cvto.diario.data.db.ShiftStationEntity
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.schedule.ShiftKind
-import it.cvto.diario.ui.components.AddStationDialog
+import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.theme.ColorAssistenzaViolet
 import it.cvto.diario.ui.theme.ColorSecondariGreen
+import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.theme.returnCodeBgColor
 import it.cvto.diario.ui.theme.returnCodeContentColor
 import it.cvto.diario.ui.theme.severityBgColor
@@ -87,7 +84,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShiftDetailScreen(
     bundle: ShiftWithDetails?,
@@ -96,7 +93,7 @@ fun ShiftDetailScreen(
     onUpdateAssistenza: (it.cvto.diario.data.db.ShiftEntity, ShiftStationEntity?, String, String) -> Unit = { _, _, _, _ -> },
     onDeleteShift: (it.cvto.diario.data.db.ShiftEntity) -> Unit,
     onAddPresetStation: (it.cvto.diario.data.catalog.StationPreset, String, String, Boolean) -> Unit,
-    onAddCustomStation: (String, it.cvto.diario.data.catalog.VehicleType, String, String, String, Boolean) -> Unit,
+    onAddCustomStation: (String, it.cvto.diario.data.catalog.VehicleType, String, String, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onToggleStationChecklist: (ShiftStationEntity) -> Unit,
     onDeleteStation: (ShiftStationEntity) -> Unit,
     onNewIntervention: () -> Unit,
@@ -104,30 +101,20 @@ fun ShiftDetailScreen(
     onEditIntervention: (Long) -> Unit,
     onDeleteIntervention: (InterventionEntity) -> Unit
 ) {
-    var showAddStation by remember { mutableStateOf(false) }
     var showDeleteShiftConfirm by remember { mutableStateOf(false) }
 
     if (bundle == null) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("Dettaglio guardia") },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
-                        }
-                    }
-                )
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp)
-            ) {
-                Text("Caricamento guardia...")
-            }
+        Column(modifier = Modifier.fillMaxSize()) {
+            CvCompactTopBar(
+                backLabel = "Indietro",
+                title = "Dettaglio guardia",
+                onBack = onBack
+            )
+            Text(
+                text = "Caricamento guardia...",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp)
+            )
         }
         return
     }
@@ -136,7 +123,6 @@ fun ShiftDetailScreen(
     val currentAssistenzaStation = bundle.orderedStations.firstOrNull()
     var startTime by remember(shift.id) { mutableStateOf(shift.startTime) }
     var endTime by remember(shift.id) { mutableStateOf(shift.endTime) }
-    var role by remember(shift.id) { mutableStateOf(shift.role) }
     var status by remember(shift.id) { mutableStateOf(shift.status) }
     var notes by remember(shift.id) { mutableStateOf(shift.notes) }
     var eventName by remember(shift.id) { mutableStateOf(shift.supportSquad) }
@@ -144,10 +130,9 @@ fun ShiftDetailScreen(
         mutableStateOf(currentAssistenzaStation?.stationCode ?: CvTorinoCatalog.assistenzaStations.first())
     }
 
-    LaunchedEffect(shift.startTime, shift.endTime, shift.role, shift.status, shift.notes, shift.supportSquad, currentAssistenzaStation?.stationCode) {
+    LaunchedEffect(shift.startTime, shift.endTime, shift.status, shift.notes, shift.supportSquad, currentAssistenzaStation?.stationCode) {
         startTime = shift.startTime
         endTime = shift.endTime
-        role = shift.role
         status = shift.status
         notes = shift.notes
         eventName = shift.supportSquad
@@ -161,48 +146,33 @@ fun ShiftDetailScreen(
     }
 
     val italianLocale = remember { Locale("it", "IT") }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("EEEE dd MMM yyyy", italianLocale) }
+    val dateFmt = remember { DateTimeFormatter.ofPattern("EEE dd MMM yyyy", italianLocale) }
     val formattedDate = remember(shift.dateIso) {
         runCatching { LocalDate.parse(shift.dateIso).format(dateFmt).replaceFirstChar { it.uppercase() } }
             .getOrElse { shift.dateIso }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(formattedDate, maxLines = 1) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showDeleteShiftConfirm = true }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Elimina")
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            if (!bundle.isAssistenza) {
-                FloatingActionButton(
-                    onClick = {
-                        if (bundle.isOnlySecondari) onAddSecondaryTrip() else onNewIntervention()
-                    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        CvCompactTopBar(
+            backLabel = "Indietro",
+            title = formattedDate,
+            onBack = onBack,
+            trailing = {
+                IconButton(
+                    onClick = { showDeleteShiftConfirm = true },
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = if (bundle.isOnlySecondari) "Aggiungi uscita" else "Nuovo intervento"
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Elimina",
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-        }
-    ) { innerPadding ->
+        )
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (bundle.isAssistenza) {
@@ -360,15 +330,7 @@ fun ShiftDetailScreen(
                                             onClick = {
                                                 statusMenuExpanded = false
                                                 status = st.code
-                                                onUpdateShift(
-                                                    shift.copy(
-                                                        startTime = startTime.trim(),
-                                                        endTime = endTime.trim(),
-                                                        role = role,
-                                                        status = st.code,
-                                                        notes = notes.trim()
-                                                    )
-                                                )
+                                                onUpdateShift(shift.copy(status = st.code))
                                             }
                                         )
                                     }
@@ -376,145 +338,173 @@ fun ShiftDetailScreen(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = startTime,
-                                onValueChange = { startTime = it },
-                                label = { Text("Inizio") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = endTime,
-                                onValueChange = { endTime = it },
-                                label = { Text("Fine") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Text("Ruolo in equipaggio", style = MaterialTheme.typography.labelMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CvTorinoCatalog.defaultRoles.forEach { r ->
-                                FilterChip(
-                                    selected = role == r,
-                                    onClick = { role = r },
-                                    label = { Text(r) }
-                                )
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = notes,
-                            onValueChange = { notes = it },
-                            label = { Text("Note guardia (squadra, cambi...)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2
+                        Text(
+                            text = "Orario: ${shift.startTime} – ${shift.endTime}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-
-                        Button(
-                            onClick = {
-                                onUpdateShift(
-                                    shift.copy(
-                                        startTime = startTime.trim(),
-                                        endTime = endTime.trim(),
-                                        role = role,
-                                        status = status,
-                                        notes = notes.trim()
-                                    )
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Salva dettagli guardia")
-                        }
                     }
                 }
             }
 
-            // Sezione Postazioni (1 o più) con checklist mezzo
+            // Sezione Postazioni (1 tap dal menu a tendina, senza duplicati)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Postazioni del turno (${bundle.orderedStations.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    OutlinedButton(onClick = { showAddStation = true }) {
-                        Icon(Icons.Default.AddLocationAlt, contentDescription = null)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Aggiungi")
-                    }
+                val existingCodes = remember(bundle.orderedStations) {
+                    bundle.orderedStations.map { it.stationCode.trim().uppercase() }.toSet()
                 }
-            }
+                val availablePresets = remember(existingCodes) {
+                    CvTorinoCatalog.stations.filter { it.code.trim().uppercase() !in existingCodes }
+                }
+                var stationMenuExpanded by remember { mutableStateOf(false) }
 
-            if (bundle.orderedStations.isNotEmpty()) {
-                items(bundle.orderedStations, key = { it.id }) { st ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        tonalElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth()
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = vehicleColorFromCode(st.vehicleType)
-                                        ) {
-                                            Text(
-                                                text = st.vehicleType,
-                                                color = Color.White,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Postazioni (${bundle.orderedStations.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Box {
+                                OutlinedButton(onClick = { stationMenuExpanded = true }) {
+                                    Text("+ Aggiungi")
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                }
+                                DropdownMenu(
+                                    expanded = stationMenuExpanded,
+                                    onDismissRequest = { stationMenuExpanded = false }
+                                ) {
+                                    if (availablePresets.isEmpty()) {
+                                        DropdownMenuItem(
+                                            text = { Text("Tutte le postazioni già presenti") },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                    } else {
+                                        availablePresets.forEach { preset ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(5.dp),
+                                                            color = vehicleColorFromCode(preset.vehicleType.name)
+                                                        ) {
+                                                            Text(
+                                                                text = preset.vehicleType.shortLabel,
+                                                                color = Color.White,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                        Text("${preset.code} — ${preset.location}")
+                                                    }
+                                                },
+                                                onClick = {
+                                                    stationMenuExpanded = false
+                                                    onAddPresetStation(preset, "", "", false)
+                                                }
                                             )
                                         }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Postazione ${st.stationCode} — ${st.location}",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
                                     }
-                                    if (st.startTime.isNotBlank() || st.endTime.isNotBlank()) {
-                                        Text(
-                                            text = "Fascia: ${st.startTime.ifBlank { "?" }} – ${st.endTime.ifBlank { "?" }}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                IconButton(onClick = { onDeleteStation(st) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Rimuovi postazione")
                                 }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.height(4.dp))
-                            FilterChip(
-                                selected = st.checklistDone,
-                                onClick = { onToggleStationChecklist(st) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (st.checklistDone) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                        contentDescription = null
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        if (st.checklistDone) "Checklist mezzo fatta" else "Segna checklist mezzo"
-                                    )
+                        bundle.orderedStations.forEach { st ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = vehicleColorFromCode(st.vehicleType)
+                                            ) {
+                                                Text(
+                                                    text = st.vehicleType,
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "${st.stationCode} — ${st.location}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onDeleteStation(st) },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Rimuovi postazione",
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (st.checklistDone) CvGreenSelected else Color.Transparent,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (st.checklistDone) CvGreenSelected else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        ),
+                                        modifier = Modifier.clickable { onToggleStationChecklist(st) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (st.checklistDone) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = if (st.checklistDone) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = if (st.checklistDone) "Checklist mezzo fatta ✓" else "Segna checklist mezzo",
+                                                color = if (st.checklistDone) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -614,17 +604,8 @@ fun ShiftDetailScreen(
             }
             }
 
-            item { Spacer(modifier = Modifier.height(64.dp)) }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
-    }
-
-    if (showAddStation) {
-        AddStationDialog(
-            existingStationCodes = bundle.orderedStations.map { it.stationCode }.toSet(),
-            onDismiss = { showAddStation = false },
-            onAddPreset = onAddPresetStation,
-            onAddCustom = onAddCustomStation
-        )
     }
 
     if (showDeleteShiftConfirm) {

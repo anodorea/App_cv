@@ -1,6 +1,7 @@
 package it.cvto.diario
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -155,10 +156,16 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 navController = navController,
                 startDestination = startDestination,
                 modifier = Modifier.padding(innerPadding),
-                enterTransition = { fadeIn(animationSpec = tween(220)) },
-                exitTransition = { fadeOut(animationSpec = tween(160)) },
-                popEnterTransition = { fadeIn(animationSpec = tween(220)) },
-                popExitTransition = { fadeOut(animationSpec = tween(160)) }
+                enterTransition = {
+                    fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 16 }
+                },
+                exitTransition = { fadeOut(tween(150)) },
+                popEnterTransition = {
+                    fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 16 }
+                },
+                popExitTransition = { fadeOut(tween(150)) }
             ) {
                 composable(AppRoute.Onboarding.route) {
                     OnboardingScreen(
@@ -245,8 +252,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.Wallet.route,
-                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
+                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
+                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
                 ) {
                     WalletScreen(
                         cards = uiState.walletCards,
@@ -258,8 +267,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.Settings.route,
-                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
+                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
+                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
                 ) {
                     SettingsScreen(
                         state = uiState,
@@ -276,8 +287,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.Info.route,
-                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
+                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
+                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
                 ) {
                     InfoScreen(
                         onBack = { navController.popBackStack() }
@@ -286,8 +299,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.CodiciReference.route,
-                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
+                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
+                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
                 ) {
                     CodiciReferenceScreen(
                         onBack = { navController.popBackStack() }
@@ -297,8 +312,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 composable(
                     route = AppRoute.ShiftDetail.route,
                     arguments = listOf(navArgument("shiftId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
+                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
+                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
                 ) { entry ->
                     val shiftId = entry.arguments?.getLong("shiftId") ?: return@composable
                     val shiftBundle by viewModel.observeShift(shiftId)
@@ -344,8 +361,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                             defaultValue = -1L
                         }
                     ),
-                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
+                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
+                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
                 ) { entry ->
                     val shiftId = entry.arguments?.getLong("shiftId") ?: return@composable
                     val interventionId = entry.arguments?.getLong("interventionId") ?: -1L

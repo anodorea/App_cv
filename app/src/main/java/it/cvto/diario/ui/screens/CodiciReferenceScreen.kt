@@ -1,11 +1,15 @@
 package it.cvto.diario.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,21 +22,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,15 +41,17 @@ import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ProcedureCode
+import it.cvto.diario.ui.components.CvCompactTopBar
+import it.cvto.diario.ui.components.CvSearchField
+import it.cvto.diario.ui.components.CvSegmentedTabs
 import it.cvto.diario.ui.theme.ColorBaseBlue
 
 private enum class ReferenceTab(val label: String) {
     PATHOLOGIES("Patologie"),
     PROCEDURES("Prestazioni"),
-    DYNAMICS_LOCATIONS("Dinamiche & Luoghi")
+    DYNAMICS_LOCATIONS("Dinamiche/Luoghi")
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CodiciReferenceScreen(
     onBack: () -> Unit,
@@ -66,58 +64,43 @@ fun CodiciReferenceScreen(
 
     val q = query.trim()
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text("Codici e Prestazioni 118") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
+    Column(modifier = modifier.fillMaxSize()) {
+        CvCompactTopBar(
+            backLabel = "Home",
+            title = "Codici e Prestazioni 118",
+            onBack = onBack
+        )
+
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    label = { Text("Cerca codice, patologia o prestazione...") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ReferenceTab.entries.forEach { tab ->
-                        FilterChip(
-                            selected = activeTab == tab,
-                            onClick = { activeTab = tab },
-                            label = { Text(tab.label) }
-                        )
-                    }
-                }
-            }
+            CvSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Cerca codice, patologia o prestazione..."
+            )
+            CvSegmentedTabs(
+                options = ReferenceTab.entries.map { it to it.label },
+                selected = activeTab,
+                onSelect = { activeTab = it }
+            )
+        }
 
+        AnimatedContent(
+            targetState = activeTab,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(130)) },
+            label = "codiciTabAnim",
+            modifier = Modifier.weight(1f)
+        ) { currentTab ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                when (activeTab) {
+                when (currentTab) {
                     ReferenceTab.PATHOLOGIES -> {
                         val visibleClasses = Codici118Catalog.pathologyClasses.filter { cls ->
                             if (q.isEmpty()) true
@@ -155,7 +138,9 @@ fun CodiciReferenceScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     tonalElevation = 2.dp,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateContentSize()
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(

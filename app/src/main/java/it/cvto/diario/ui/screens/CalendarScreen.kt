@@ -1,5 +1,13 @@
 package it.cvto.diario.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,19 +29,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,21 +103,11 @@ fun CalendarScreen(
         ShiftScheduleEngine.scheduledNightsInMonth(currentMonth, state.settings.anchorDate)
     }
 
-    Scaffold(
-        modifier = modifier,
-        floatingActionButton = {
-            FloatingActionButton(onClick = { addDialogInitialKind = ShiftKind.FESTIVA_DIURNA }) {
-                Icon(Icons.Default.Add, contentDescription = "Aggiungi guardia festiva o supporto")
-            }
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -155,101 +150,114 @@ fun CalendarScreen(
                 }
             }
 
-            // Vista mensile a cubetti: i giorni di guardia sono chiaramente colorati in pastello leggero
+            // Vista mensile a cubetti animata sul cambio mese
             item {
-                val firstOfMonth = currentMonth.atDay(1)
-                val leadingEmpty = firstOfMonth.dayOfWeek.value - 1
-                val daysInMonth = currentMonth.lengthOfMonth()
-                val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
-                val today = LocalDate.now()
-                val nonShiftCellBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+                AnimatedContent(
+                    targetState = currentMonth,
+                    transitionSpec = {
+                        val forward = targetState > initialState
+                        (slideInHorizontally(tween(220)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(tween(180)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140)))
+                    },
+                    label = "calMonthAnim"
+                ) { monthToDraw ->
+                    val monthNights = remember(monthToDraw, state.settings.anchorDate) {
+                        ShiftScheduleEngine.scheduledNightsInMonth(monthToDraw, state.settings.anchorDate)
+                    }
+                    val firstOfMonth = monthToDraw.atDay(1)
+                    val leadingEmpty = firstOfMonth.dayOfWeek.value - 1
+                    val daysInMonth = monthToDraw.lengthOfMonth()
+                    val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
+                    val today = LocalDate.now()
+                    val nonShiftCellBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
 
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (row in 0 until (totalCells / 7)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            for (col in 0..6) {
-                                val cellIdx = row * 7 + col
-                                val dayNum = cellIdx - leadingEmpty + 1
-                                if (dayNum !in 1..daysInMonth) {
-                                    Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
-                                } else {
-                                    val date = currentMonth.atDay(dayNum)
-                                    val savedShifts = state.shiftsByDate[date].orEmpty()
-                                    val autoNight = autoNights[date]
-                                    val isSelected = date == selectedDate
-                                    val isToday = date == today
-                                    val isFestivo = ShiftScheduleEngine.isFestivo(date)
-
-                                    val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
-                                    val dayBuckets: List<ServiceBucket> = when {
-                                        savedShifts.isNotEmpty() -> resolveDayServiceBuckets(savedShifts)
-                                        else -> emptyList()
-                                    }
-                                    val nonAssShifts = savedShifts.filterNot { it.isAssistenza }
-                                    val isFutureAuto = nonAssShifts.isEmpty() && autoNight != null && date.isAfter(today)
-                                    val isPastUnassigned = (nonAssShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
-                                        (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
-
-                                    val futureBgColor = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift
-                                    val primaryColor = when {
-                                        dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
-                                        isPastUnassigned -> grayColor
-                                        isFutureAuto -> futureBgColor
-                                        else -> nonShiftCellBg
-                                    }
-                                    val secondaryColor = dayBuckets.getOrNull(1)?.let {
-                                        serviceBucketColor(it, isDarkTheme)
-                                    }
-                                    val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureAuto
-
-                                    val defaultTextColor = if (isFestivo) {
-                                        MaterialTheme.colorScheme.error
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (row in 0 until (totalCells / 7)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                for (col in 0..6) {
+                                    val cellIdx = row * 7 + col
+                                    val dayNum = cellIdx - leadingEmpty + 1
+                                    if (dayNum !in 1..daysInMonth) {
+                                        Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                    val dayTextColor = when {
-                                        dayBuckets.isNotEmpty() -> Color.White
-                                        isPastUnassigned -> if (isDarkTheme) Color(0xFFE1E3DF) else Color(0xFF263238)
-                                        else -> defaultTextColor
-                                    }
+                                        val date = monthToDraw.atDay(dayNum)
+                                        val savedShifts = state.shiftsByDate[date].orEmpty()
+                                        val autoNight = monthNights[date]
+                                        val isSelected = date == selectedDate
+                                        val isToday = date == today
+                                        val isFestivo = ShiftScheduleEngine.isFestivo(date)
 
-                                    val borderColor = when {
-                                        isSelected -> MaterialTheme.colorScheme.onSurface
-                                        isFutureAuto -> MaterialTheme.colorScheme.primary
-                                        isToday -> MaterialTheme.colorScheme.primary
-                                        else -> Color.Transparent
-                                    }
+                                        val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
+                                        val dayBuckets: List<ServiceBucket> = when {
+                                            savedShifts.isNotEmpty() -> resolveDayServiceBuckets(savedShifts)
+                                            else -> emptyList()
+                                        }
+                                        val nonAssShifts = savedShifts.filterNot { it.isAssistenza }
+                                        val isFutureAuto = nonAssShifts.isEmpty() && autoNight != null && date.isAfter(today)
+                                        val isPastUnassigned = (nonAssShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
+                                            (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
 
-                                    ShiftColorBox(
-                                        primaryColor = primaryColor,
-                                        secondaryColor = secondaryColor,
-                                        cornerRadius = 8.dp,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .then(
-                                                if (borderColor != Color.Transparent) {
-                                                    Modifier.border(
-                                                        width = if (isSelected) 2.2.dp else 1.6.dp,
-                                                        color = borderColor,
-                                                        shape = RoundedCornerShape(8.dp)
-                                                    )
-                                                } else {
-                                                    Modifier
-                                                }
+                                        val futureBgColor = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift
+                                        val primaryColor = when {
+                                            dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
+                                            isPastUnassigned -> grayColor
+                                            isFutureAuto -> futureBgColor
+                                            else -> nonShiftCellBg
+                                        }
+                                        val secondaryColor = dayBuckets.getOrNull(1)?.let {
+                                            serviceBucketColor(it, isDarkTheme)
+                                        }
+                                        val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureAuto
+
+                                        val defaultTextColor = if (isFestivo) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                        val dayTextColor = when {
+                                            dayBuckets.isNotEmpty() -> Color.White
+                                            isPastUnassigned -> if (isDarkTheme) Color(0xFFE1E3DF) else Color(0xFF263238)
+                                            else -> defaultTextColor
+                                        }
+
+                                        val borderColor = when {
+                                            isSelected -> MaterialTheme.colorScheme.onSurface
+                                            isFutureAuto -> MaterialTheme.colorScheme.primary
+                                            isToday -> MaterialTheme.colorScheme.primary
+                                            else -> Color.Transparent
+                                        }
+
+                                        ShiftColorBox(
+                                            primaryColor = primaryColor,
+                                            secondaryColor = secondaryColor,
+                                            cornerRadius = 8.dp,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .then(
+                                                    if (borderColor != Color.Transparent) {
+                                                        Modifier.border(
+                                                            width = if (isSelected) 2.2.dp else 1.6.dp,
+                                                            color = borderColor,
+                                                            shape = RoundedCornerShape(8.dp)
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .clickable { selectedDate = date },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = dayNum.toString(),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = if (isSelected || isToday || isShiftDay) FontWeight.Bold else FontWeight.Normal,
+                                                color = dayTextColor
                                             )
-                                            .clickable { selectedDate = date },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = dayNum.toString(),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = if (isSelected || isToday || isShiftDay) FontWeight.Bold else FontWeight.Normal,
-                                            color = dayTextColor
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -302,7 +310,9 @@ fun CalendarScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -472,7 +482,6 @@ fun CalendarScreen(
                 }
             }
         }
-    }
 
     addDialogInitialKind?.let { initialKind ->
         AddFestiveOrSupportDialog(

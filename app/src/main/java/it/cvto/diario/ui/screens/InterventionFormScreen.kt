@@ -15,21 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +46,7 @@ import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.InterventionEntity
 import it.cvto.diario.data.db.SECONDARY_TRIP_SEVERITY
 import it.cvto.diario.data.db.ShiftWithDetails
+import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.FoundPathologyPickerDialog
 import it.cvto.diario.ui.components.MultiCodePickerDialog
 import it.cvto.diario.ui.components.SingleCodePickerDialog
@@ -61,7 +55,7 @@ import it.cvto.diario.ui.theme.returnCodeContentColor
 import it.cvto.diario.ui.theme.severityBgColor
 import it.cvto.diario.ui.theme.severityContentColor
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InterventionFormScreen(
     shiftId: Long,
@@ -135,23 +129,15 @@ fun InterventionFormScreen(
         else -> shiftBundle?.hasAdvancedVehicle ?: false
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (isEditing) "Modifica intervento" else "Nuovo intervento 118") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
+    Column(modifier = Modifier.fillMaxSize()) {
+        CvCompactTopBar(
+            backLabel = "Annulla",
+            title = if (isEditing) "Modifica Intervento" else "Nuovo Intervento",
+            onBack = onBack
+        )
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (shiftBundle != null && shiftBundle.orderedStations.isNotEmpty()) {

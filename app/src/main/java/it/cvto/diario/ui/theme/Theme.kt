@@ -14,6 +14,7 @@ import it.cvto.diario.data.db.ShiftGridCategory
 
 // Colori istituzionali Croce Verde Torino
 val CvGreenPrimary = Color(0xFF1B6E3A)
+val CvGreenSelected = Color(0xFF047857)
 val CvGreenContainer = Color(0xFFD7F3DF)
 val CvGreenOnContainer = Color(0xFF072914)
 
@@ -44,10 +45,10 @@ private val LightColors = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = CvGreenContainer,
     onPrimaryContainer = CvGreenOnContainer,
-    secondary = ColorBaseBlue,
+    secondary = CvGreenPrimary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD6E4FF),
-    onSecondaryContainer = Color(0xFF001B3E),
+    secondaryContainer = CvGreenSelected,
+    onSecondaryContainer = Color.White,
     background = Color(0xFFF7F9F7),
     onBackground = Color(0xFF191C1A),
     surface = Color.White,
@@ -61,16 +62,16 @@ private val DarkColors = darkColorScheme(
     onPrimary = Color(0xFF003919),
     primaryContainer = Color(0xFF0A5127),
     onPrimaryContainer = Color(0xFFC6F7D4),
-    secondary = Color(0xFFA8C7FA),
-    onSecondary = Color(0xFF002F67),
-    secondaryContainer = Color(0xFF1E4479),
-    onSecondaryContainer = Color(0xFFD6E4FF),
+    secondary = Color(0xFF7AD896),
+    onSecondary = Color(0xFF003919),
+    secondaryContainer = CvGreenSelected,
+    onSecondaryContainer = Color.White,
     background = Color(0xFF111412),
     onBackground = Color(0xFFE1E3DF),
-    surface = Color(0xFF181C19),
+    surface = Color(0xFF1C221E),
     onSurface = Color(0xFFE1E3DF),
-    surfaceVariant = Color(0xFF2A312C),
-    onSurfaceVariant = Color(0xFFC1C9C1)
+    surfaceVariant = Color(0xFF232A25),
+    onSurfaceVariant = Color(0xFFA7B2A8)
 )
 
 @Composable

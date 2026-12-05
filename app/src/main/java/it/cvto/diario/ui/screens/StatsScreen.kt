@@ -1,11 +1,14 @@
 package it.cvto.diario.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +60,7 @@ import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.ServiceBucket
 import it.cvto.diario.data.db.ShiftWithDetails
+import it.cvto.diario.ui.components.CvSegmentedTabs
 import it.cvto.diario.ui.components.ShiftColorBox
 import it.cvto.diario.ui.theme.ColorAvanzataRed
 import it.cvto.diario.ui.theme.ColorBaseBlue
@@ -107,117 +111,125 @@ fun StatsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Statistiche",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatsPeriod.entries.forEach { p ->
-                        FilterChip(
-                            selected = selectedPeriod == p,
-                            onClick = { selectedPeriod = p },
-                            label = { Text(p.label) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Statistiche",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            CvSegmentedTabs(
+                options = StatsPeriod.entries.map { it to it.label },
+                selected = selectedPeriod,
+                onSelect = { selectedPeriod = it }
+            )
 
-                AnimatedVisibility(visible = selectedPeriod != StatsPeriod.TOTAL) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        tonalElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(visible = selectedPeriod != StatsPeriod.TOTAL) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        IconButton(
+                            onClick = {
+                                if (selectedPeriod == StatsPeriod.YEAR) selectedYear -= 1
+                                else selectedMonth = selectedMonth.minusMonths(1)
+                            }
                         ) {
-                            IconButton(
-                                onClick = {
-                                    if (selectedPeriod == StatsPeriod.YEAR) selectedYear -= 1
-                                    else selectedMonth = selectedMonth.minusMonths(1)
-                                }
-                            ) {
-                                Icon(Icons.Default.ChevronLeft, contentDescription = "Periodo precedente")
-                            }
-                            Text(
-                                text = if (selectedPeriod == StatsPeriod.YEAR) {
-                                    "Anno $selectedYear"
-                                } else {
-                                    selectedMonth.format(monthFmt).replaceFirstChar { it.uppercase() }
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            IconButton(
-                                onClick = {
-                                    if (selectedPeriod == StatsPeriod.YEAR) selectedYear += 1
-                                    else selectedMonth = selectedMonth.plusMonths(1)
-                                }
-                            ) {
-                                Icon(Icons.Default.ChevronRight, contentDescription = "Periodo successivo")
-                            }
+                            Icon(Icons.Default.ChevronLeft, contentDescription = "Periodo precedente")
                         }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        tonalElevation = 2.dp
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "Guardie",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${stats.totalActiveShifts}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        tonalElevation = 2.dp
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "Interventi",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${stats.totalInterventions}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                        Text(
+                            text = if (selectedPeriod == StatsPeriod.YEAR) {
+                                "Anno $selectedYear"
+                            } else {
+                                selectedMonth.format(monthFmt).replaceFirstChar { it.uppercase() }
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(
+                            onClick = {
+                                if (selectedPeriod == StatsPeriod.YEAR) selectedYear += 1
+                                else selectedMonth = selectedMonth.plusMonths(1)
+                            }
+                        ) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Periodo successivo")
                         }
                     }
                 }
             }
         }
+
+        AnimatedContent(
+            targetState = selectedPeriod,
+            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(140)) },
+            label = "statsPeriodAnim",
+            modifier = Modifier.weight(1f)
+        ) { _ ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            tonalElevation = 2.dp
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Guardie",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${stats.totalActiveShifts}",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            tonalElevation = 2.dp
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Interventi",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${stats.totalInterventions}",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
 
         // Avanzate vs Basi
         item {
@@ -308,6 +320,8 @@ fun StatsScreen(
                 stats = stats,
                 isDarkTheme = isDarkTheme
             )
+        }
+            }
         }
     }
 }
