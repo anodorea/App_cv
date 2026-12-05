@@ -77,7 +77,7 @@ fun ContributionGridCard(
     val today = remember { LocalDate.now() }
 
     val shiftSquares = remember(shiftsByDate, anchorDate, today) {
-        val startDate = today.minusDays(270)
+        val startDate = LocalDate.of(today.year, 1, 1)
         val items = mutableListOf<ShiftSquareItem>()
         var cursor = startDate
         while (!cursor.isAfter(today)) {
@@ -96,7 +96,7 @@ fun ContributionGridCard(
             }
             cursor = cursor.plusDays(1)
         }
-        items.takeLast(36)
+        items
     }
 
     var selectedItem by remember { mutableStateOf<ShiftSquareItem?>(null) }
@@ -113,17 +113,28 @@ fun ContributionGridCard(
         tonalElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Ultime guardie",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Ultime guardie",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Anno ${today.year}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
             if (shiftSquares.isEmpty()) {
                 Text(
-                    text = "Nessuna guardia passata nel periodo.",
+                    text = "Nessuna guardia ancora nel ${today.year}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
