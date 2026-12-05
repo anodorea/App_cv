@@ -249,10 +249,10 @@ fun StatsScreen(
             )
         }
 
-        // Codici di rientro (%, incluso Nero)
+        // Codici di rientro
         item {
             InteractiveSegmentedBarCard(
-                title = "Codici di rientro (%, incluso Nero)",
+                title = "Codici di rientro",
                 subtitle = "Tocca un colore nella barra per vedere il numero esatto",
                 emptyMessage = "Nessun codice di rientro registrato nel periodo selezionato.",
                 segments = listOf(

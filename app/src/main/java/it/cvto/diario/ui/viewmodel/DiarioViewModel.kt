@@ -63,7 +63,8 @@ data class AppSettings(
     val defaultRole: String = CvTorinoCatalog.defaultRoles.first(),
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val userName: String = "",
-    val squadNumber: Int = ShiftScheduleEngine.DEFAULT_SQUAD_NUMBER
+    val squadNumber: Int = ShiftScheduleEngine.DEFAULT_SQUAD_NUMBER,
+    val onboardingCompleted: Boolean = false
 )
 
 data class NextShiftUi(
@@ -146,7 +147,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         val stats = computeStatsForPeriod(
             shifts = shifts,
             customEquipment = customEq,
-            period = StatsPeriod.TOTAL,
+            period = StatsPeriod.YEAR,
             year = Year.from(today).value,
             yearMonth = YearMonth.from(today)
         )
@@ -396,6 +397,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         val cleanCode = stationCode.trim()
         if (cleanCode.isEmpty()) return
         viewModelScope.launch {
+            if (dao.countStationByCode(shiftId, cleanCode) > 0) return@launch
             val order = dao.nextStationOrder(shiftId)
             dao.insertStation(
                 ShiftStationEntity(
@@ -543,6 +545,24 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         _settings.value = _settings.value.copy(squadNumber = normalized, anchorDate = newAnchor)
     }
 
+    fun completeOnboarding(userName: String, squadNumber: Int) {
+        val cleaned = userName.trim()
+        val normalized = squadNumber.coerceIn(1, 9)
+        val newAnchor = ShiftScheduleEngine.anchorDateForSquad(normalized)
+        prefs.edit()
+            .putString(KEY_USER_NAME, cleaned)
+            .putInt(KEY_SQUAD_NUMBER, normalized)
+            .putString(KEY_ANCHOR_DATE, newAnchor.toString())
+            .putBoolean(KEY_ONBOARDING_COMPLETED, true)
+            .apply()
+        _settings.value = _settings.value.copy(
+            userName = cleaned,
+            squadNumber = normalized,
+            anchorDate = newAnchor,
+            onboardingCompleted = true
+        )
+    }
+
     suspend fun exportBackupJson(): String {
         val settings = _settings.value
         val shifts = dao.getAllShiftsForBackup()
@@ -587,6 +607,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             .putString(KEY_THEME_MODE, restoredTheme.code)
             .putBoolean(KEY_SHOW_EARLY, payload.showEarlyArrival)
             .putString(KEY_DEFAULT_ROLE, payload.defaultRole)
+            .putBoolean(KEY_ONBOARDING_COMPLETED, true)
             .apply()
         _settings.value = AppSettings(
             anchorDate = effectiveAnchor,
@@ -594,7 +615,8 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             defaultRole = payload.defaultRole.ifBlank { CvTorinoCatalog.defaultRoles.first() },
             themeMode = restoredTheme,
             userName = restoredUser,
-            squadNumber = squad
+            squadNumber = squad,
+            onboardingCompleted = true
         )
         models.shifts.size
     }
@@ -611,13 +633,18 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         val userName = prefs.getString(KEY_USER_NAME, "")?.trim().orEmpty()
         val squadNumber = prefs.getInt(KEY_SQUAD_NUMBER, ShiftScheduleEngine.squadNumberForAnchor(anchor))
             .coerceIn(1, 9)
+        val effectiveAnchor = ShiftScheduleEngine.anchorDateForSquad(squadNumber)
+        val onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false) ||
+            prefs.contains(KEY_SQUAD_NUMBER) ||
+            prefs.contains(KEY_USER_NAME)
         return AppSettings(
-            anchorDate = anchor,
+            anchorDate = effectiveAnchor,
             showEarlyArrival = showEarly,
             defaultRole = role,
             themeMode = themeMode,
             userName = userName,
-            squadNumber = squadNumber
+            squadNumber = squadNumber,
+            onboardingCompleted = onboardingCompleted
         )
     }
 
@@ -711,6 +738,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_SQUAD_NUMBER = "squad_number"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
         fun computeStatsForPeriod(
             shifts: List<ShiftWithDetails>,

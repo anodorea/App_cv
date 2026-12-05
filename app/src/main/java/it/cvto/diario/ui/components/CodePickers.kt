@@ -43,15 +43,23 @@ import it.cvto.diario.ui.theme.vehicleColor
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddStationDialog(
+    existingStationCodes: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onAddPreset: (preset: StationPreset, startTime: String, endTime: String, checklistDone: Boolean) -> Unit,
     onAddCustom: (code: String, type: VehicleType, location: String, startTime: String, endTime: String, checklistDone: Boolean) -> Unit
 ) {
-    var selectedPreset by remember { mutableStateOf<StationPreset?>(CvTorinoCatalog.stations.first()) }
-    var useCustom by remember { mutableStateOf(false) }
+    val normalizedExisting = remember(existingStationCodes) {
+        existingStationCodes.map { it.trim().uppercase() }.toSet()
+    }
+    val availablePresets = remember(normalizedExisting) {
+        CvTorinoCatalog.stations.filter { it.code.trim().uppercase() !in normalizedExisting }
+    }
+    var selectedPreset by remember(availablePresets) { mutableStateOf(availablePresets.firstOrNull()) }
+    var useCustom by remember(availablePresets) { mutableStateOf(availablePresets.isEmpty()) }
     var customCode by remember { mutableStateOf("") }
     var customLocation by remember { mutableStateOf("Sede CV TO") }
     var customType by remember { mutableStateOf(VehicleType.MSB) }
+    var customError by remember { mutableStateOf<String?>(null) }
     var startTime by remember { mutableStateOf("") }
     var endTime by remember { mutableStateOf("") }
     var checklistDone by remember { mutableStateOf(false) }
@@ -84,53 +92,62 @@ fun AddStationDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (!useCustom) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 230.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(CvTorinoCatalog.stations) { station ->
-                            val selected = selectedPreset?.code == station.code
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                tonalElevation = if (selected) 6.dp else 1.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedPreset = station }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                    if (availablePresets.isEmpty()) {
+                        Text(
+                            text = "Tutte le postazioni predefinite sono già presenti.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 230.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(availablePresets) { station ->
+                                val selected = selectedPreset?.code == station.code
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    tonalElevation = if (selected) 6.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedPreset = station }
                                 ) {
-                                    Column {
-                                        Text(
-                                            text = "Postazione ${station.code} — ${station.location}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "${station.vehicleType.label} • ${station.notes}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = vehicleColor(station.vehicleType)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(
-                                            text = station.vehicleType.shortLabel,
-                                            color = androidx.compose.ui.graphics.Color.White,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
+                                        Column {
+                                            Text(
+                                                text = "Postazione ${station.code} — ${station.location}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = "${station.vehicleType.label} • ${station.notes}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = vehicleColor(station.vehicleType)
+                                        ) {
+                                            Text(
+                                                text = station.vehicleType.shortLabel,
+                                                color = androidx.compose.ui.graphics.Color.White,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -139,11 +156,18 @@ fun AddStationDialog(
                 } else {
                     OutlinedTextField(
                         value = customCode,
-                        onValueChange = { customCode = it },
+                        onValueChange = { customCode = it; customError = null },
                         label = { Text("Codice o nome postazione") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    customError?.let { err ->
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
                         value = customLocation,
@@ -154,7 +178,7 @@ fun AddStationDialog(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        VehicleType.entries.forEach { type ->
+                        VehicleType.entries.filter { it != VehicleType.ASSISTENZA }.forEach { type ->
                             FilterChip(
                                 selected = customType == type,
                                 onClick = { customType = type },
@@ -213,9 +237,14 @@ fun AddStationDialog(
             TextButton(
                 onClick = {
                     if (useCustom) {
-                        if (customCode.isNotBlank()) {
-                            onAddCustom(customCode, customType, customLocation, startTime, endTime, checklistDone)
-                            onDismiss()
+                        val cleaned = customCode.trim()
+                        if (cleaned.isNotBlank()) {
+                            if (cleaned.uppercase() in normalizedExisting) {
+                                customError = "Postazione già inserita in questo turno"
+                            } else {
+                                onAddCustom(cleaned, customType, customLocation, startTime, endTime, checklistDone)
+                                onDismiss()
+                            }
                         }
                     } else {
                         selectedPreset?.let {

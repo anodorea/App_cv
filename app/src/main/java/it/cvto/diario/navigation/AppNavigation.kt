@@ -1,11 +1,13 @@
 package it.cvto.diario.navigation
 
 sealed class AppRoute(val route: String) {
+    data object Onboarding : AppRoute("onboarding")
     data object Home : AppRoute("home")
     data object Calendar : AppRoute("calendar")
     data object Stats : AppRoute("stats")
     data object Wallet : AppRoute("wallet")
     data object Settings : AppRoute("settings")
+    data object Info : AppRoute("info")
     data object CodiciReference : AppRoute("codici_reference")
 
     data object ShiftDetail : AppRoute("shift/{shiftId}") {

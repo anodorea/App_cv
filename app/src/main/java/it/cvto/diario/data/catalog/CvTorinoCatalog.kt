@@ -57,24 +57,27 @@ object CvTorinoCatalog {
         EquipmentPreset("ked", "Estricatore per traumatizzati (KED)", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("collari_cervicali", "Set collari cervicali", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("steccobende", "Steccobende a depressione", EquipmentCategory.BASE_TRASPORTO, false),
+        EquipmentPreset("pedimate", "Pedimate", EquipmentCategory.BASE_TRASPORTO, false),
 
         // Base — Vie Aeree, O2 e DAE
         EquipmentPreset("ossigeno_o2", "Ossigeno (bombole fisse / portatili)", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("aspiratore", "Aspiratore portatile a batteria", EquipmentCategory.BASE_VIE_AEREE, false),
+        EquipmentPreset("ambu", "Ambu", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("dae", "DAE (Defibrillatore Semiautomatico)", EquipmentCategory.BASE_VIE_AEREE, false),
 
         // Avanzata (MSA1 / MSA2) — solo azioni di competenza del soccorritore
         EquipmentPreset("lp15_base", "Monitoraggio base LP15", EquipmentCategory.AVANZATA, true),
         EquipmentPreset("lp15_12dev", "Monitoraggio 12 derivazioni LP15", EquipmentCategory.AVANZATA, true),
         EquipmentPreset("deflussaggio", "Deflussaggio", EquipmentCategory.AVANZATA, true),
-        EquipmentPreset("lucas3", "LUCAS 3", EquipmentCategory.AVANZATA, true)
+        EquipmentPreset("lucas3", "Lucas", EquipmentCategory.AVANZATA, true)
     )
 
     private val legacyEquipmentNames: Map<String, String> = mapOf(
         "lp15_ecg12" to "Monitoraggio 12 derivazioni LP15",
         "accessi_venosi" to "Deflussaggio",
         "cpap_ventilatore" to "CPAP / Ventilatore",
-        "set_intubazione" to "Set intubazione"
+        "set_intubazione" to "Set intubazione",
+        "LUCAS 3" to "Lucas"
     )
 
     private val legacyAdvancedKeys: Set<String> = setOf(
@@ -85,6 +88,7 @@ object CvTorinoCatalog {
         "Monitoraggio base LP15",
         "Monitoraggio 12 derivazioni LP15",
         "Deflussaggio",
+        "Lucas",
         "LUCAS 3"
     )
 

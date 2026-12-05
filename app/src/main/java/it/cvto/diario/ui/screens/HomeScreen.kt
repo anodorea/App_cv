@@ -248,9 +248,9 @@ fun HomeScreen(
                             }
                             Text(
                                 text = if (state.stats.secondariCount > 0) {
-                                    "${state.stats.secondariCount} secondari • ${state.stats.yearShifts} anno"
+                                    "${state.stats.secondariCount} secondari • Anno ${today.year}"
                                 } else {
-                                    "${state.stats.yearShifts} guardie nell'anno"
+                                    "Anno ${today.year}"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -260,7 +260,7 @@ fun HomeScreen(
                     StatPillCard(
                         title = "Interventi 118",
                         value = state.stats.totalInterventions.toString(),
-                        subtitle = "solo emergenze (${state.stats.baseCount + state.stats.avanzataCount} g.)",
+                        subtitle = "Anno ${today.year}",
                         onClick = onOpenStats,
                         modifier = Modifier.weight(1f)
                     )
@@ -649,23 +649,11 @@ private fun InGuardiaTilesRow(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Postazione",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        ShiftColorBox(
-                            primaryColor = primaryCol,
-                            secondaryColor = secondaryCol,
-                            cornerRadius = 5.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    Text(
+                        text = "Postazione",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Text(
                         text = "Da scegliere",
                         style = MaterialTheme.typography.titleMedium,
@@ -699,23 +687,11 @@ private fun InGuardiaTilesRow(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Postazione",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        ShiftColorBox(
-                            primaryColor = primaryCol,
-                            secondaryColor = secondaryCol,
-                            cornerRadius = 5.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    Text(
+                        text = "Postazione",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Text(
                         text = stations.joinToString(" / ") { it.stationCode },
                         style = MaterialTheme.typography.titleLarge,

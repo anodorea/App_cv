@@ -1,0 +1,2388 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anteprima Interattiva — Diario CV Torino</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .anim-screen { animation: fadeSlideIn 0.22s ease-out; }
+    .anim-pop { animation: popIn 0.18s ease-out; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto space-y-5">
+    <!-- Barra intestazione anteprima -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-700 text-white font-bold text-xs">+</span>
+          <h1 class="text-base sm:text-lg font-bold">Anteprima Interattiva — Croce Verde Torino</h1>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          Modalità Scura di default • Header Ciao [Nome opzionale] • Tabella Codici per patologia • Squadra 1–9 • Uscite Secondari • Cambio stato Completata ↔ Assente.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="openOnboardingDemoBtn" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:opacity-80 transition">
+          Simula 1° avvio
+        </button>
+        <button id="toggleSimShiftBtn" class="px-3 py-1.5 rounded-lg border border-emerald-700 text-emerald-700 bg-[var(--background)] text-xs font-semibold hover:opacity-80 transition">
+          Stato: Fuori turno
+        </button>
+        <button id="togglePhoneTheme" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:opacity-80 transition">
+          Modalità: Chiara
+        </button>
+        <button id="resetDemoBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800 transition">
+          Ripristina demo
+        </button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Mockup Smartphone Allungato 20:9 -->
+      <div class="lg:col-span-7 flex justify-center">
+        <div id="phoneFrame" class="w-full max-w-[390px] rounded-[38px] border-[5px] border-neutral-800 shadow-2xl overflow-hidden bg-[#F7F9F7] text-[#191C1A] transition-colors flex flex-col">
+          <!-- Status bar Android -->
+          <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-medium opacity-75">
+            <span>15:45</span>
+            <div class="w-20 h-4 rounded-full bg-neutral-900/80"></div>
+            <span>5G • 92%</span>
+          </div>
+
+          <!-- Area schermo allungata -->
+          <div id="phoneScreen" class="px-4 py-3 space-y-4 h-[710px] overflow-y-auto"></div>
+
+          <!-- Bottom Navigation Bar Material 3 (3 schede) -->
+          <nav id="bottomNav" class="border-t border-black/10 px-2 py-2 grid grid-cols-3 gap-1 text-xs">
+            <button data-tab="home" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl transition"></button>
+            <button data-tab="calendar" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl transition"></button>
+            <button data-tab="stats" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl transition"></button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Pannello guida rapida laterale -->
+      <aside class="lg:col-span-5 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h2 class="text-sm font-bold">Cosa provare in questa versione</h2>
+          <ul class="text-xs text-[var(--muted-foreground)] space-y-2 list-disc pl-4">
+            <li><strong class="text-[var(--foreground)]">Home dinamica IN GUARDIA:</strong> attiva <em>Stato: IN GUARDIA</em> in alto per vedere il nuovo layout con i riquadri <strong>Interventi stasera per gravità</strong> (R/G/V/B) e <strong>Postazione</strong> sotto la card principale.</li>
+            <li><strong class="text-[var(--foreground)]">Squadra 9 = Domenica 06/12 &amp; Tessere in Impostazioni:</strong> barra inferiore a 3 tab; apri <em>Impostazioni</em> per <strong>Profilo</strong> (Squadra 1–9), <strong>Tessere</strong> (con modifica/elimina ed estrazione scansione), <strong>Modalità</strong> e <strong>Scarica / Carica profilo (.json)</strong>.</li>
+            <li><strong class="text-[var(--foreground)]">Patologie &amp; Prestazioni separate:</strong> nella <em>Tabella Codici</em> tocca una singola patologia per aprire a tendina le <strong>prestazioni correlate (solo Base)</strong>.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const ICONS = {
+      moon: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+      sun: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
+      gear: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+      home: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>`,
+      calendar: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+      stats: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>`,
+      wallet: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>`
+    };
+
+    const STATIONS = [
+      { code: "003", type: "MSA1", location: "Sede CV TO" },
+      { code: "007", type: "MSA2", location: "Sede CV TO" },
+      { code: "011", type: "MSA2", location: "Sede CV TO" },
+      { code: "055", type: "MSA2", location: "CTO" },
+      { code: "360", type: "MSB", location: "Sede CV TO" },
+      { code: "400", type: "MSB", location: "Sede CV TO" },
+      { code: "410", type: "MSB", location: "Sede CV TO" },
+      { code: "430", type: "MSB", location: "Sede CV TO" },
+      { code: "Secondari", type: "SECONDARI", location: "Trasporti interospedalieri" }
+    ];
+
+    const CLASSI_A = [
+      ["01", "Traumatica"], ["02", "Cardiocircolatoria"], ["03", "Respiratoria"],
+      ["04", "Neurologica"], ["05", "Psichiatrica"], ["06", "Neoplastica"],
+      ["07", "Intossicazione"], ["08", "Metabolica"], ["09", "Gastroenterologica"],
+      ["10", "Urologica"], ["11", "Oculistica"], ["12", "Otorinolaringoiatrica"],
+      ["13", "Dermatologica"], ["14", "Ostetrico-ginecologica"], ["15", "Infettiva"],
+      ["19", "Altra patologia"], ["20", "Patologia non identificata"]
+    ];
+
+    const PATOLOGIE_B = [
+      ["001", "01", "addome"], ["002", "01", "amputazione"], ["003", "01", "arti"],
+      ["004", "01", "contusione"], ["005", "01", "cranio"], ["006", "01", "emorragia"],
+      ["007", "01", "ferita"], ["008", "01", "folgorazione/elettrocuzione"], ["009", "01", "frattura"],
+      ["010", "01", "frattura di femore"], ["011", "01", "lesione agli occhi"], ["012", "01", "lesione da freddo"],
+      ["013", "01", "politraumatismo"], ["014", "01", "rachide"], ["015", "01", "torace"],
+      ["016", "01", "ustione"], ["017", "01", "altra traumatica"],
+      ["021", "02", "arresto cardiocircolatorio"], ["022", "02", "cardiopalmo/aritmia"], ["023", "02", "crisi ipertensiva"],
+      ["024", "02", "dolore toracico < 2 H"], ["024.1", "02", "dolore toracico 2 - 12 H"],
+      ["024.2", "02", "dolore toracico 12 - 24 H"], ["024.3", "02", "dolore toracico > 24 H"],
+      ["025", "02", "scompenso cardiocircolatorio"],
+      ["026", "02", "sindrome coronarica acuta < 2 H"], ["026.1", "02", "sindrome coronarica acuta 2 - 12 H"],
+      ["026.2", "02", "sindrome coronarica acuta 12 - 24 H"], ["026.3", "02", "sindrome coronarica acuta > 24 H"],
+      ["027", "02", "altra cardiocircolatoria"],
+      ["031", "03", "corpo estraneo"], ["032", "03", "crisi asmatica"], ["033", "03", "distress respiratorio"],
+      ["034", "03", "immersione/sommersione"], ["035", "03", "insufficienza respiratoria cronica"], ["036", "03", "altra respiratoria"],
+      ["041", "04", "cefalea"], ["042", "04", "coma"], ["043", "04", "convulsioni"],
+      ["044", "04", "decadimento psichico"], ["045", "04", "ictus < 3 H"], ["046", "04", "ictus > 3 H"],
+      ["047", "04", "perdita di coscienza"], ["048", "04", "altra neurologica"],
+      ["051", "05", "agitazione psicomotoria"], ["052", "05", "tentato suicidio"], ["053", "05", "altra psichiatrica"],
+      ["061", "06", "neoplastica"],
+      ["071", "07", "alimenti"], ["072", "07", "farmaci"], ["073", "07", "intossicazione etilica"],
+      ["074", "07", "ossido di carbonio"], ["075", "07", "overdose/stupefacenti"], ["076", "07", "sostanze chimiche"],
+      ["077", "07", "altra intossicazione"],
+      ["081", "08", "iperglicemia"], ["082", "08", "ipoglicemia"], ["083", "08", "altro"],
+      ["091", "09", "dolore addominale"], ["092", "09", "emorragia digestiva"], ["093", "09", "altro"],
+      ["101", "10", "colica renale"], ["102", "10", "ritenzione urinaria"], ["103", "10", "altro"],
+      ["111", "11", "ferita penetrante occhio"], ["112", "11", "altro"],
+      ["121", "12", "corpo estraneo"], ["122", "12", "epistassi"], ["123", "12", "altro"],
+      ["131", "13", "parassitosi"], ["132", "13", "allergia reazione orticaloide"], ["133", "13", "altro"],
+      ["141", "14", "metrorragia"], ["142", "14", "minaccia aborto"], ["143", "14", "parto"], ["144", "14", "altro"],
+      ["151", "15", "stato febbrile"], ["152", "15", "altro"],
+      ["191", "19", "NBCR"], ["192", "19", "stato febbrile"], ["193", "19", "allergia-laringospasmo"],
+      ["194", "19", "allergia-shock anafilattico"], ["195", "19", "altra patologia"],
+      ["201", "20", "patologia non identificata"]
+    ];
+
+    const DINAMICHE = [
+      ["01", "aggressione"], ["02", "arma bianca"], ["03", "arma da fuoco"], ["04", "esplosione"],
+      ["05", "incastrato"], ["06", "incidente auto"], ["07", "incidente bicicletta"], ["08", "incidente mezzo pesante"],
+      ["09", "incidente moto"], ["10", "incidente pedone"], ["11", "incendio"], ["12", "morso di animale"],
+      ["13", "precipitato < 3 mt"], ["14", "precipitato > 3 mt"], ["15", "proiettato"], ["16", "soccorso a persona"],
+      ["17", "tuffo/immersione"], ["18", "violenza sessuale"], ["19", "altra dinamica"], ["20", "non definita"]
+    ];
+
+    const LOCATIONS = [
+      { code: "S", label: "strada" },
+      { code: "P", label: "luogo/esercizio pubblico" },
+      { code: "Y", label: "impianto sportivo" },
+      { code: "K", label: "casa" },
+      { code: "L", label: "lavoro" },
+      { code: "Q", label: "scuola" },
+      { code: "Z", label: "altro luogo..." }
+    ];
+
+    const PRESTAZIONI_BASE = [
+      ["03", "Aspirazione secreti"], ["04", "Bendaggio arti"], ["07", "Clampaggio/taglio cordone ombelicale"],
+      ["09", "Controllo saturazione O2"], ["10", "Controllo emorragia esterna"], ["11", "Controllo pnx aperto"],
+      ["14", "Defibrillazione semiautomatica"], ["15", "Determinazione CO ambientale"], ["16", "Disostruzione vie aeree"],
+      ["23", "Elettrocardiogramma"], ["27", "Estricazione di incastrati"], ["30", "Gestione agitazione psicomotoria"],
+      ["31", "Agitazione psicomotoria (in crisi)"], ["32", "Glicemia capillare"], ["37", "Immobilizzazione arti"],
+      ["38", "Collare cervicale"], ["39", "Estricatore (KED)"], ["41", "Tavola spinale"],
+      ["EM93.59.2", "Materassino a depressione"], ["45", "Massaggio cardiaco esterno"], ["47", "Medicazioni varie"],
+      ["48", "Monitoraggio pressione arteriosa"], ["51", "Prevenzione ipotermia"], ["55", "RCP di base"],
+      ["65", "Somministrazione ossigeno"], ["66", "Supporto psicologico"], ["73", "Ventilazione pallone autoespansibile"]
+    ];
+
+    const PRESTAZIONI_AVANZATA = [
+      ["EM93.90", "CPAP"], ["EM93.94", "Aerosol farmaci"], ["EM96.01", "Tubo nasotracheale"],
+      ["EM96.02", "Intubazione orotracheale (IOT)"], ["EM96.02.1", "Presidio sovraglottico"],
+      ["EM96.70", "Ventilazione meccanica"], ["EM31.1", "Cricotiroidotomia"], ["EM89.65", "Emogasanalisi arteriosa"],
+      ["EM89.65.4", "Capnometria (EtCO2)"], ["EM99.18", "Accesso venoso periferico"], ["EM38.93", "Accesso venoso centrale"],
+      ["EM99.29.1", "Accesso intraosseo"], ["EM99.2", "Infusione farmaci e liquidi"], ["EM99.10", "Trombolisi"],
+      ["EM99.62", "Terapie elettriche"], ["EM99.84.1", "Decontaminazione NBCR"], ["EM99.99.8", "Trasmissione dati"]
+    ];
+
+    const PRESIDI_BASE = [
+      "Telo portaferiti (coltrino)", "Barella con cinghie", "Barella a cucchiaio",
+      "Sedia portantina", "Tavola spinale + ragno/fermacapo", "KED",
+      "Collari cervicali", "Steccobende a depressione", "Pedimate",
+      "Ossigeno (O2)", "Aspiratore portatile", "Ambu", "DAE"
+    ];
+
+    const PRESIDI_AVANZATA = [
+      "Monitoraggio base LP15",
+      "Monitoraggio 12 derivazioni LP15",
+      "Deflussaggio",
+      "Lucas"
+    ];
+
+    const PROC_BY_CLASS = {
+      "01": ["04", "10", "11", "27", "37", "38", "39", "41", "EM93.59.2", "47", "51", "65", "66", "EM99.18", "EM99.2", "EM99.29.1", "EM96.02"],
+      "02": ["09", "14", "23", "45", "48", "55", "65", "66", "73", "EM99.18", "EM99.2", "EM99.10", "EM99.62", "EM96.02", "EM96.70", "EM89.65.4"],
+      "03": ["03", "09", "11", "16", "48", "65", "66", "73", "EM93.90", "EM93.94", "EM96.02", "EM96.02.1", "EM96.70", "EM89.65", "EM89.65.4"],
+      "04": ["03", "09", "16", "32", "48", "65", "66", "73", "EM99.18", "EM99.2", "EM96.02", "EM99.10"],
+      "05": ["30", "31", "48", "66", "EM99.18", "EM99.2"],
+      "06": ["09", "48", "65", "66", "EM99.18", "EM99.2"],
+      "07": ["03", "09", "15", "16", "32", "48", "65", "66", "73", "EM99.18", "EM99.2", "EM99.84.1"],
+      "08": ["09", "32", "48", "65", "66", "EM99.18", "EM99.2"],
+      "09": ["09", "48", "66", "EM99.18", "EM99.2"],
+      "10": ["09", "48", "66", "EM99.18", "EM99.2"],
+      "11": ["47", "66"],
+      "12": ["03", "10", "47", "66"],
+      "13": ["47", "51", "66", "EM99.18", "EM99.2"],
+      "14": ["07", "09", "48", "51", "65", "66", "EM99.18", "EM99.2"],
+      "15": ["09", "48", "65", "66", "EM99.18", "EM99.2"],
+      "19": ["09", "32", "48", "51", "65", "66", "EM99.18", "EM99.2"],
+      "20": ["09", "32", "48", "65", "66", "EM99.99.8"]
+    };
+
+    const ASSISTENZA_STATIONS = ["MSA", "MSB", "PMA", "SAP"];
+    const TODAY = "2026-12-05";
+    let phoneDark = true;
+    let state = {};
+
+    function syncPhoneDark() {
+      if (state.themeMode === "SYSTEM") {
+        phoneDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      } else {
+        phoneDark = state.themeMode !== "LIGHT";
+      }
+    }
+
+    function initDemoState() {
+      state = {
+        tab: "home",
+        themeMode: "DARK",
+        activeShiftId: null,
+        selectedGridDate: null,
+        selectedCalDate: "2026-12-06",
+        calYear: 2026,
+        calMonth: 11,
+        statsPeriod: "TOTAL",
+        statsYear: 2026,
+        statsMonth: 11,
+        showSupportDialog: false,
+        showAssistenzaDialog: false,
+        assStation: "MSA",
+        supportSquadNum: 4,
+        squadNumber: 9,
+        userName: "",
+        simulateInGuardia: false,
+        anchorDate: "2026-12-06",
+        refTab: "PATHOLOGIES",
+        refQuery: "",
+        refExpanded: {},
+        refPatExpanded: {},
+        showEarlyArrival: true,
+        defaultRole: "Soccorritore",
+        showWalletForm: false,
+        editingCardId: null,
+        draftAccentHex: "",
+        draftScanHint: "",
+        profileMsg: "",
+        expandedIvId: null,
+        editingIvId: null,
+        statusMenuOpen: false,
+        stationMenuOpen: false,
+        onbName: "",
+        onbSquad: 9,
+        onbErr: "",
+        statsSelected: {},
+        nextId: 100,
+        walletCards: [
+          {
+            id: 1, title: "Tessera Socio Volontario", catLabel: "Socio Volontario / Soccorritore",
+            holderName: "Nome Cognome", cardNumber: "V0000",
+            issuer: "Croce Verde Torino • ANPAS",
+            issueDate: "2026-05-19", expiry: "", accentHex: "#F0F3F1", scanned: true
+          },
+          {
+            id: 2, title: "Brevetto BLSD", catLabel: "Brevetto BLSD",
+            holderName: "Nome Cognome", cardNumber: "BLSD-000000",
+            issuer: "Ente Formatore BLSD",
+            issueDate: "2024-12-02", expiry: "2026-12-20", accentHex: "#A61C1C", scanned: true
+          },
+          {
+            id: 3, title: "Certificazione Trauma", catLabel: "Certificazioni / Corsi",
+            holderName: "Nome Cognome", cardNumber: "TR-104",
+            issuer: "Formazione 118",
+            issueDate: "2026-09-10", expiry: "", accentHex: "", scanned: false
+          }
+        ],
+        shifts: [
+          {
+            id: 1, date: "2026-08-24", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "06:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [{ code: "410", type: "MSB", location: "Sede CV TO", checklistDone: true }],
+            interventions: [
+              { id: 11, station: "410", severity: "Verde", returnOutcome: "Verde", locationCode: "K", classCode: "01", foundCode: "004", proc: ["48", "66"], equip: ["Sedia portantina"] },
+              { id: 12, station: "410", severity: "Giallo", returnOutcome: "Giallo", locationCode: "K", classCode: "03", foundCode: "033", proc: ["09", "65", "66"], equip: ["Ossigeno (O2)"] }
+            ]
+          },
+          {
+            id: 2, date: "2026-09-11", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "07:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [{ code: "003", type: "MSA1", location: "Sede CV TO", checklistDone: true }],
+            interventions: [
+              { id: 13, station: "003", severity: "Giallo", returnOutcome: "Giallo", locationCode: "L", classCode: "02", foundCode: "024", proc: ["09", "23", "EM99.18", "66"], equip: ["Monitoraggio 12 derivazioni LP15", "Deflussaggio"] }
+            ]
+          },
+          {
+            id: 3, date: "2026-09-29", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "06:00",
+            role: "Soccorritore", status: "SALTATA", stations: [], interventions: []
+          },
+          {
+            id: 4, date: "2026-10-13", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "06:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [
+              { code: "410", type: "MSB", location: "Sede CV TO", checklistDone: true },
+              { code: "055", type: "MSA2", location: "CTO", checklistDone: true }
+            ],
+            interventions: [
+              { id: 15, station: "055", severity: "Rosso", returnOutcome: "Rosso", locationCode: "S", classCode: "01", foundCode: "013", proc: ["38", "41", "EM99.18", "66"], equip: ["Collari cervicali", "Tavola spinale + ragno/fermacapo", "Deflussaggio", "Monitoraggio base LP15"] }
+            ]
+          },
+          {
+            id: 5, date: "2026-11-09", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "06:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [{ code: "011", type: "MSA2", location: "Sede CV TO", checklistDone: true }],
+            interventions: [
+              { id: 16, station: "011", severity: "Rosso", returnOutcome: "Nero", locationCode: "K", classCode: "02", foundCode: "021", proc: ["14", "55", "EM96.02", "66"], equip: ["DAE", "Lucas", "Monitoraggio base LP15"] }
+            ]
+          },
+          {
+            id: 6, date: "2026-11-22", kind: "Guardia festiva diurna", supportSquad: "", start: "08:00", end: "19:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [{ code: "400", type: "MSB", location: "Sede CV TO", checklistDone: true }],
+            interventions: [
+              { id: 17, station: "400", severity: "Verde", returnOutcome: "Verde", locationCode: "P", classCode: "01", foundCode: "010", proc: ["48", "66"], equip: ["Barella a cucchiaio", "Steccobende a depressione"] }
+            ]
+          },
+          {
+            id: 7, date: "2026-11-27", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "07:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [{ code: "055", type: "MSA2", location: "CTO", checklistDone: true }],
+            interventions: [
+              { id: 18, station: "055", severity: "Giallo", returnOutcome: "Giallo", locationCode: "K", classCode: "03", foundCode: "033", proc: ["09", "EM93.90", "66"], equip: ["Ossigeno (O2)", "Monitoraggio base LP15"] }
+            ]
+          },
+          {
+            id: 8, date: "2026-11-18", kind: "Guardia notturna", supportSquad: "", start: "20:00", end: "06:00",
+            role: "Soccorritore", status: "COMPLETATA",
+            stations: [{ code: "Secondari", type: "SECONDARI", location: "Trasporti interospedalieri", checklistDone: true }],
+            interventions: []
+          }
+        ]
+      };
+    }
+
+    function parseIso(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
+    function fmtIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`; }
+    function addDays(iso, days) { const dt = parseIso(iso); dt.setDate(dt.getDate() + days); return fmtIso(dt); }
+    function daysBetween(aIso, bIso) { return Math.round((parseIso(bIso) - parseIso(aIso)) / 86400000); }
+    function isFestivo(iso) {
+      const dt = parseIso(iso);
+      if (dt.getDay() === 0) return true;
+      const md = `${dt.getMonth()+1}-${dt.getDate()}`;
+      return ["1-1","1-6","4-25","5-1","6-2","6-24","8-15","11-1","12-8","12-25","12-26"].includes(md);
+    }
+    function isNightOn(iso) { const diff = daysBetween(state.anchorDate, iso); return ((diff % 9) + 9) % 9 === 0; }
+    function nightHours(iso) {
+      const tom = addDays(iso, 1);
+      const start = isFestivo(iso) ? "19:00" : "20:00";
+      const end = isFestivo(tom) ? "08:00" : (parseIso(tom).getDay() === 6 ? "07:00" : "06:00");
+      return { start, end };
+    }
+    function earlyTime(hhmm) {
+      const [h, m] = hhmm.split(":").map(Number);
+      const tot = h * 60 + m - 15;
+      return `${String(Math.floor(tot / 60)).padStart(2, "0")}:${String(tot % 60).padStart(2, "0")}`;
+    }
+
+    function shiftBuckets(shift) {
+      if (!shift || shift.status === "SALTATA") return [];
+      if (shift.kind === "Assistenza sanitaria") return ["ASSISTENZA"];
+      if (!shift.stations.length) return [];
+      const types = new Set(shift.stations.map(s => s.type));
+      const out = [];
+      if (types.has("MSA1") || types.has("MSA2")) out.push("AVANZATA");
+      if (types.has("MSB")) out.push("BASE");
+      if (types.has("SECONDARI")) out.push("SECONDARI");
+      return out;
+    }
+
+    function dayBuckets(savedList) {
+      const active = savedList.filter(s => s.status !== "SALTATA");
+      if (!active.length) return [];
+      const set = new Set(active.flatMap(shiftBuckets));
+      const out = [];
+      if (set.has("AVANZATA")) out.push("AVANZATA");
+      if (set.has("BASE")) out.push("BASE");
+      if (set.has("SECONDARI")) out.push("SECONDARI");
+      if (set.has("ASSISTENZA")) out.push("ASSISTENZA");
+      return out;
+    }
+
+    function isOnlySecondari(shift) {
+      const b = shiftBuckets(shift);
+      return b.length === 1 && b[0] === "SECONDARI";
+    }
+
+    function unifiedColor(cat) {
+      if (phoneDark) {
+        switch (cat) {
+          case "BASE": case "MSB": return "#4A83BA";
+          case "AVANZATA": case "MSA1": case "MSA2": return "#C94D49";
+          case "SECONDARI": return "#428E56";
+          case "ASSISTENZA": return "#7D5AB8";
+          case "FUTURE": return "#1B4329";
+          case "GRAY": return "#4D5960";
+          default: return "#222724";
+        }
+      } else {
+        switch (cat) {
+          case "BASE": case "MSB": return "#5B9BD5";
+          case "AVANZATA": case "MSA1": case "MSA2": return "#DC5A56";
+          case "SECONDARI": return "#52A869";
+          case "ASSISTENZA": return "#8E6BC8";
+          case "FUTURE": return "#D7F3DF";
+          case "GRAY": return "#A7B6BE";
+          default: return "#EDF1EE";
+        }
+      }
+    }
+
+    function bucketsBgCss(buckets, fallbackCat) {
+      if (!buckets.length) return unifiedColor(fallbackCat);
+      if (buckets.length === 1) return unifiedColor(buckets[0]);
+      return `linear-gradient(135deg, ${unifiedColor(buckets[0])} 50%, ${unifiedColor(buckets[1])} 50%)`;
+    }
+
+    function unifiedCellText(hasBuckets, isGray, fest) {
+      if (hasBuckets) return "#FFFFFF";
+      if (isGray) return phoneDark ? "#E1E3DF" : "#263238";
+      return phoneDark ? (fest ? "#FF8A80" : "#E1E3DF") : (fest ? "#C62828" : "#191C1A");
+    }
+
+    function codeBadgeClass(code) {
+      switch (code) {
+        case "Rosso": return "bg-[#C62828] text-white";
+        case "Giallo": return "bg-[#F9A825] text-[#1A1400]";
+        case "Verde": return "bg-[#2E7D32] text-white";
+        case "Bianco": return "bg-neutral-100 text-neutral-900 border border-neutral-400";
+        case "Nero": return "bg-[#1C1C1C] text-white";
+        default: return "bg-neutral-300 text-neutral-800";
+      }
+    }
+
+    function fmtIt(iso) {
+      return parseIso(iso).toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function primaryStatBucket(shift) {
+      if (shift.kind === "Assistenza sanitaria") return null;
+      const b = shiftBuckets(shift);
+      if (b.includes("AVANZATA")) return "AVANZATA";
+      if (b.includes("BASE")) return "BASE";
+      if (b.includes("SECONDARI")) return "SECONDARI";
+      return null;
+    }
+
+    function openOrCreateNight(iso) {
+      let existing = state.shifts.find(s => s.date === iso && s.kind === "Guardia notturna");
+      if (!existing) {
+        const hrs = nightHours(iso);
+        existing = {
+          id: state.nextId++, date: iso, kind: "Guardia notturna", supportSquad: "",
+          start: hrs.start, end: hrs.end, role: state.defaultRole,
+          status: iso < TODAY ? "SALTATA" : "PROGRAMMATA",
+          stations: [], interventions: []
+        };
+        state.shifts.unshift(existing);
+      }
+      state.activeShiftId = existing.id;
+      state.tab = "shiftDetail";
+      render();
+    }
+
+    function renderHome(cardBg, mutedText) {
+      let next = null;
+      if (state.simulateInGuardia) {
+        const hrs = nightHours(TODAY);
+        const saved = state.shifts.find(s => s.date === TODAY && s.status !== "SALTATA" && s.kind !== "Assistenza sanitaria") || null;
+        next = {
+          date: TODAY,
+          kind: saved ? saved.kind : "Guardia notturna",
+          supportSquad: saved ? saved.supportSquad : "",
+          start: saved ? saved.start : hrs.start,
+          end: saved ? saved.end : hrs.end,
+          saved,
+          inProgress: true,
+          remainingText: "Mancano 4h 35m"
+        };
+      } else {
+        for (let i = 0; i < 30; i++) {
+          const d = addDays(TODAY, i);
+          const saved = state.shifts.find(s => s.date === d && s.status !== "SALTATA" && s.kind !== "Assistenza sanitaria");
+          if (saved) { next = { date: d, kind: saved.kind, supportSquad: saved.supportSquad, start: saved.start, end: saved.end, saved, inProgress: false }; break; }
+          const skipped = state.shifts.some(s => s.date === d && s.kind !== "Assistenza sanitaria" && s.status === "SALTATA");
+          if (!skipped && isNightOn(d)) {
+            const hrs = nightHours(d);
+            next = { date: d, kind: "Guardia notturna", supportSquad: "", start: hrs.start, end: hrs.end, saved: null, inProgress: false };
+            break;
+          }
+        }
+      }
+
+      const diffDays = next ? daysBetween(TODAY, next.date) : 0;
+      const countdown = next?.inProgress ? next.remainingText : (diffDays === 0 ? "OGGI" : (diffDays === 1 ? "DOMANI" : `TRA ${diffDays} GIORNI`));
+      const nextContainer = phoneDark ? "bg-[#0A5127] text-[#C6F7D4]" : "bg-[#D7F3DF] text-[#072914]";
+
+      const shiftDays = [];
+      let cursor = addDays(TODAY, -150);
+      while (cursor <= TODAY) {
+        const savedList = state.shifts.filter(s => s.date === cursor && s.kind !== "Assistenza sanitaria");
+        if (savedList.length || isNightOn(cursor)) {
+          shiftDays.push({ date: cursor, saved: savedList[0] || null, buckets: dayBuckets(savedList) });
+        }
+        cursor = addDays(cursor, 1);
+      }
+
+      const selItem = state.selectedGridDate ? shiftDays.find(x => x.date === state.selectedGridDate) : null;
+      const curYear = TODAY.slice(0, 4);
+      const activeShifts = state.shifts.filter(s => s.status !== "SALTATA" && s.kind !== "Assistenza sanitaria");
+      const yearActiveShifts = activeShifts.filter(s => s.date.startsWith(curYear));
+      const baseCnt = yearActiveShifts.filter(s => primaryStatBucket(s) === "BASE").length;
+      const advCnt = yearActiveShifts.filter(s => primaryStatBucket(s) === "AVANZATA").length;
+      const secCnt = yearActiveShifts.filter(s => primaryStatBucket(s) === "SECONDARI").length;
+      const totalIv = yearActiveShifts.reduce((a, s) => a + s.interventions.filter(i => !i.isSecondary).length, 0);
+
+      const tonalBtn = phoneDark ? "bg-[#2A322C] text-[#E1E3DF]" : "bg-[#E2EBE4] text-[#191C1A]";
+      const nextHasStations = Boolean(next?.saved && next.saved.stations.length);
+      const nextOnlySec = next?.saved ? isOnlySecondari(next.saved) : false;
+      const nextSecTripsList = next?.saved ? next.saved.interventions.filter(i => i.isSecondary) : [];
+      const nextEmergIvsList = next?.saved ? next.saved.interventions.filter(i => !i.isSecondary) : [];
+      const nextSecTrips = nextSecTripsList.length;
+      const nextEmergIvs = nextEmergIvsList.length;
+      const isInGuardiaNow = Boolean(next && next.inProgress);
+      const sevCounts = ["Rosso", "Giallo", "Verde", "Bianco"].map(sv => [sv[0], sv, nextEmergIvsList.filter(i => i.severity === sv).length]);
+      const activeBuckets = next?.saved ? shiftBuckets(next.saved) : [];
+      const tintHexAlpha = phoneDark ? "3D" : "29";
+      const stationTileStyle = (nextHasStations && activeBuckets.length)
+        ? (activeBuckets.length === 1
+            ? `background:${unifiedColor(activeBuckets[0])}${tintHexAlpha};border:1px solid ${unifiedColor(activeBuckets[0])}70`
+            : `background:linear-gradient(135deg, ${unifiedColor(activeBuckets[0])}${tintHexAlpha} 50%, ${unifiedColor(activeBuckets[1])}${tintHexAlpha} 50%);border:1px solid ${unifiedColor(activeBuckets[0])}70`)
+        : "";
+
+      return `
+        <div class="anim-screen space-y-4">
+          <div class="flex items-center justify-between pt-1">
+            <div>
+              <div class="text-xs font-semibold text-emerald-500">Croce Verde Torino</div>
+              <div class="text-xl font-bold leading-tight">${state.userName.trim() ? `Ciao ${state.userName.trim()}` : "Ciao"}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="inlineThemeBtn" title="Cambia modalità scura/chiara" class="w-9 h-9 rounded-full flex items-center justify-center ${tonalBtn} hover:opacity-85 transition">
+                ${phoneDark ? ICONS.sun : ICONS.moon}
+              </button>
+              <button id="openSettingsBtn" title="Impostazioni" class="w-9 h-9 rounded-full flex items-center justify-center ${tonalBtn} hover:opacity-85 transition">
+                ${ICONS.gear}
+              </button>
+            </div>
+          </div>
+
+          ${next ? `
+          <div class="rounded-2xl p-4 space-y-2.5 ${nextContainer}">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold tracking-wide">${next.inProgress ? "IN GUARDIA" : "PROSSIMA GUARDIA"}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-white text-xs font-bold" style="background:${next.inProgress ? unifiedColor("SECONDARI") : "#047857"}">${countdown}</span>
+            </div>
+            <div class="text-lg font-bold capitalize">${fmtIt(next.date)}</div>
+            <div class="text-xs font-medium">${next.kind}${next.supportSquad ? ` • ${next.supportSquad}` : ""}</div>
+            <div class="text-xs opacity-90">
+              ${next.inProgress
+                ? `Fine alle <strong>${next.end}</strong>`
+                : `Orario: <strong>${next.start} – ${next.end}</strong>${state.showEarlyArrival ? ` (ritrovo ${earlyTime(next.start)} • Via Dorè, 4)` : ""}`
+              }
+            </div>
+            ${!next.inProgress ? `
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${nextHasStations
+                  ? next.saved.stations.map(st => `<span class="px-2 py-0.5 rounded text-white text-xs font-semibold" style="background:${unifiedColor(st.type)}">${st.code} • ${st.type} (${st.location})${st.checklistDone ? " ✓" : ""}</span>`).join("")
+                  : `<span class="text-xs opacity-80">Postazione non ancora segnata</span>`
+                }
+              </div>
+            ` : ""}
+            ${next.inProgress ? (
+              nextHasStations && !nextOnlySec ? `
+                <div class="space-y-1.5 pt-1">
+                  <button id="quickAddIvHomeBtn" data-shift-id="${next.saved.id}" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">+ Aggiungi intervento</button>
+                  <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full py-2 rounded-xl border border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">Apri guardia</button>
+                </div>
+              ` : (nextHasStations && nextOnlySec ? `
+                <div class="space-y-1.5 pt-1">
+                  <button id="quickAddSecHomeBtn" data-shift-id="${next.saved.id}" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">+ Aggiungi uscita</button>
+                  <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full py-2 rounded-xl border border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">Apri guardia</button>
+                </div>
+              ` : `
+                <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">
+                  Scegli prima la postazione
+                </button>
+              `)
+            ) : `
+              <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">
+                ${next.saved ? (nextOnlySec ? `Apri guardia (${nextSecTrips} uscite)` : `Apri guardia (${nextEmergIvs} interventi)`) : "Apri e segna postazione"}
+              </button>
+            `}
+          </div>` : ""}
+
+          ${isInGuardiaNow ? `
+            <div class="grid grid-cols-2 gap-3">
+              <button id="openActiveShiftTile1" data-iso="${next.date}" class="text-left rounded-2xl p-3.5 ${cardBg} space-y-2 hover:opacity-90 transition">
+                <div class="text-xs ${mutedText}">Interventi stasera</div>
+                ${nextOnlySec ? `
+                  <div class="text-2xl font-bold" style="color:${unifiedColor("SECONDARI")}">${nextSecTrips}</div>
+                  <div class="text-[11px] ${mutedText}">Trasporti secondari</div>
+                ` : `
+                  <div class="text-2xl font-bold">${nextEmergIvs}</div>
+                  <div class="flex flex-wrap gap-1">
+                    ${sevCounts.map(([ltr, sv, cnt]) => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${codeBadgeClass(sv)}">${ltr} ${cnt}</span>`).join("")}
+                  </div>
+                  <div class="text-[10px] ${mutedText}">Codici di chiamata</div>
+                `}
+              </button>
+              <button id="openActiveShiftTile2" data-iso="${next.date}" style="${stationTileStyle}" class="text-left rounded-2xl p-3.5 ${stationTileStyle ? "" : cardBg} space-y-2 hover:opacity-90 transition">
+                <div class="text-xs ${mutedText}">Postazione</div>
+                ${nextHasStations ? `
+                  <div class="text-lg font-bold">${next.saved.stations.map(s => s.code).join(" / ")}</div>
+                  <div class="text-[11px] ${mutedText}">${next.saved.stations[0].type} • ${next.saved.stations[0].location}${next.saved.stations[0].checklistDone ? " ✓" : ""}</div>
+                ` : `
+                  <div class="text-sm font-bold">Da scegliere</div>
+                  <div class="text-[11px] ${mutedText}">Tocca per assegnarla</div>
+                `}
+              </button>
+            </div>
+          ` : `
+            <div class="rounded-2xl p-4 ${cardBg} space-y-3">
+              <div class="text-sm font-semibold">Ultime guardie</div>
+              <div class="flex flex-wrap gap-1">
+                ${shiftDays.map(item => `
+                  <button data-grid-date="${item.date}" title="${fmtIt(item.date)}" class="w-5 h-5 rounded-[4px] ${state.selectedGridDate === item.date ? "ring-2 ring-current" : ""}" style="background:${bucketsBgCss(item.buckets, "GRAY")}"></button>
+                `).join("")}
+              </div>
+              <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs ${mutedText}">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("BASE")}"></span>Base</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("AVANZATA")}"></span>Avanzata</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("SECONDARI")}"></span>Secondari</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("GRAY")}"></span>Assente / N.S.</span>
+              </div>
+              ${selItem ? `
+                <div class="anim-pop p-3 rounded-xl border border-black/10 space-y-1.5 text-xs">
+                  <div class="flex justify-between font-semibold">
+                    <span class="capitalize">${fmtIt(selItem.date)}</span>
+                    <button id="closeGridPreview" class="text-emerald-700">Chiudi</button>
+                  </div>
+                  ${selItem.saved ? `
+                    <div>${selItem.saved.status === "SALTATA" ? "Segnata come Assente" : (selItem.saved.stations.map(s => `${s.code} (${s.type}${s.checklistDone ? " ✓" : ""})`).join(" → ") || "Nessuna postazione")} • ${isOnlySecondari(selItem.saved) ? `${selItem.saved.interventions.filter(i => i.isSecondary).length} uscite` : `${selItem.saved.interventions.filter(i => !i.isSecondary).length} interventi`}</div>
+                    <button data-open-id="${selItem.saved.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
+                  ` : `
+                    <div>Guardia notturna non ancora segnata</div>
+                    <button data-open-night="${selItem.date}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Segna postazione / assenza</button>
+                  `}
+                </div>` : ""}
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <button data-open-stats="1" class="text-left rounded-2xl p-3.5 ${cardBg} hover:opacity-90 transition">
+                <div class="text-xs ${mutedText}">Basi vs Avanzate</div>
+                <div class="text-2xl font-bold mt-1"><span style="color:${unifiedColor("BASE")}">${baseCnt}</span> / <span style="color:${unifiedColor("AVANZATA")}">${advCnt}</span></div>
+                <div class="text-xs ${mutedText}">${secCnt ? `${secCnt} secondari • Anno ${curYear}` : `Anno ${curYear}`}</div>
+              </button>
+              <button data-open-stats="1" class="text-left rounded-2xl p-3.5 ${cardBg} hover:opacity-90 transition">
+                <div class="text-xs ${mutedText}">Interventi 118</div>
+                <div class="text-2xl font-bold mt-1">${totalIv}</div>
+                <div class="text-xs ${mutedText}">Anno ${curYear}</div>
+              </button>
+            </div>
+          `}
+
+          <button id="openCodiciRefBtn" class="w-full text-left rounded-2xl p-3.5 ${cardBg} hover:opacity-90 transition flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-emerald-700/20 text-emerald-500 flex items-center justify-center font-bold text-sm">118</span>
+            <div class="flex-1">
+              <div class="text-xs font-bold">Tabella Codici &amp; Prestazioni 118</div>
+              <div class="text-[11px] ${mutedText}">Patologie (Tab. A/B), prestazioni per patologia, dinamiche e località →</div>
+            </div>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderCalendar(cardBg, mutedText) {
+      const y = state.calYear, m = state.calMonth;
+      const first = new Date(y, m, 1);
+      const title = first.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+      const lead = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+      let cells = "";
+      for (let i = 0; i < lead; i++) cells += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+        const savedList = state.shifts.filter(s => s.date === iso);
+        const night = isNightOn(iso);
+        const isSel = state.selectedCalDate === iso;
+        const fest = isFestivo(iso);
+
+        const buckets = savedList.length ? dayBuckets(savedList) : [];
+        const nonAssSaved = savedList.filter(s => s.kind !== "Assistenza sanitaria");
+        const isPastGray = (nonAssSaved.length && !buckets.length) || (!nonAssSaved.length && night && iso <= TODAY);
+        const isFuture = !nonAssSaved.length && night && iso > TODAY;
+
+        const bg = buckets.length ? bucketsBgCss(buckets, "EMPTY") : unifiedColor(isPastGray ? "GRAY" : (isFuture ? "FUTURE" : "EMPTY"));
+        const fg = unifiedCellText(buckets.length > 0, isPastGray, fest);
+        const ring = isSel ? "ring-2 ring-current" : (isFuture ? "ring-2 ring-emerald-500" : "");
+
+        cells += `<button data-cal-date="${iso}" class="aspect-square rounded-lg flex items-center justify-center text-xs ${buckets.length || isPastGray || isFuture || isSel ? "font-bold" : ""} ${ring}" style="background:${bg};color:${fg}">${d}</button>`;
+      }
+
+      const selSaved = state.shifts.filter(s => s.date === state.selectedCalDate);
+      const selNight = isNightOn(state.selectedCalDate);
+      const hrs = nightHours(state.selectedCalDate);
+
+      return `
+        <div class="anim-screen space-y-3">
+          <div class="flex items-center justify-between pt-1">
+            <button id="prevMonthBtn" class="px-3 py-1.5 rounded-lg ${cardBg} text-xs font-bold">◀</button>
+            <div class="text-center">
+              <h2 class="text-base font-bold capitalize">${title}</h2>
+              <div class="text-[11px] font-semibold text-emerald-500">Squadra ${state.squadNumber}</div>
+            </div>
+            <button id="nextMonthBtn" class="px-3 py-1.5 rounded-lg ${cardBg} text-xs font-bold">▶</button>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center text-xs ${mutedText}">
+            <div>Lun</div><div>Mar</div><div>Mer</div><div>Gio</div><div>Ven</div><div>Sab</div><div>Dom</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5">${cells}</div>
+
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs ${mutedText}">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("BASE")}"></span>Base</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("AVANZATA")}"></span>Avanzata</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("SECONDARI")}"></span>Secondari</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("ASSISTENZA")}"></span>Assistenza</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm border border-emerald-500" style="background:${unifiedColor("FUTURE")}"></span>Futura</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("GRAY")}"></span>Ass./N.S.</span>
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+            <div class="font-bold text-sm capitalize">${fmtIt(state.selectedCalDate)}</div>
+            ${selSaved.map(s => s.kind === "Assistenza sanitaria" ? `
+              <div class="p-2.5 rounded-xl border border-black/10 space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-white text-[10px] font-bold" style="background:${unifiedColor("ASSISTENZA")}">Assistenza</span>
+                  <span class="font-semibold">${s.supportSquad || "Assistenza sanitaria"}</span>
+                </div>
+                <div class="${mutedText}">${s.start} – ${s.end} • Postazione ${s.stations[0]?.code || "—"}</div>
+                <button data-open-id="${s.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
+              </div>
+            ` : `
+              <div class="p-2.5 rounded-xl border border-black/10 space-y-1.5">
+                <div class="font-semibold">${s.kind}${s.supportSquad ? ` — ${s.supportSquad}` : ""} (${s.start} – ${s.end}) • ${s.status}</div>
+                <div class="${mutedText}">${s.stations.map(st => `${st.code} ${st.type}${st.checklistDone ? " ✓" : ""}`).join(" → ") || "Nessuna postazione"} • ${isOnlySecondari(s) ? `${s.interventions.filter(i => i.isSecondary).length} uscite` : `${s.interventions.filter(i => !i.isSecondary).length} interventi`}</div>
+                <div class="flex flex-wrap gap-2">
+                  <button data-open-id="${s.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
+                  ${s.status === "SALTATA" ? `<button data-clear-skip="${s.id}" class="px-3 py-1.5 rounded-lg border border-black/20 font-semibold">Rimuovi assenza</button>` : ""}
+                </div>
+              </div>
+            `).join("")}
+            ${selNight && !selSaved.some(s => s.kind === "Guardia notturna") ? `
+              <div>Turnazione 9 squadre: <strong>Guardia notturna (${hrs.start} – ${hrs.end})</strong></div>
+              <div class="flex gap-2">
+                <button data-open-night="${state.selectedCalDate}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Segna postazione</button>
+                <button data-skip-night="${state.selectedCalDate}" class="px-3 py-1.5 rounded-lg border border-black/20 font-semibold">Segna assente</button>
+              </div>
+            ` : ""}
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="addFestiveBtn" class="py-2 rounded-xl border border-emerald-700 text-emerald-700 font-semibold">+ Festivo (08–19)</button>
+              <button id="addSupportBtn" class="py-2 rounded-xl border font-semibold" style="border-color:${unifiedColor("BASE")};color:${unifiedColor("BASE")}">+ Supporto squadra</button>
+            </div>
+            <button id="addAssistenzaBtn" class="w-full py-2 rounded-xl border font-semibold" style="border-color:${unifiedColor("ASSISTENZA")};color:${unifiedColor("ASSISTENZA")}">+ Assistenza sanitaria (evento)</button>
+            ${state.showSupportDialog ? `
+              <div class="anim-pop p-3 rounded-xl border border-black/15 space-y-2">
+                <div class="font-bold">Quale squadra supporti?</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${[1,2,3,4,5,6,7,8,9].map(sq => `
+                    <button data-sq-num="${sq}" class="px-2.5 py-1 rounded-lg border font-semibold ${state.supportSquadNum === sq ? "bg-emerald-700 text-white border-emerald-700" : "border-black/20"}">Sq. ${sq}</button>
+                  `).join("")}
+                </div>
+                <div class="flex gap-2">
+                  <button id="confirmSupportBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Crea supporto (Squadra ${state.supportSquadNum})</button>
+                  <button id="cancelSupportBtn" class="px-3 py-1.5 rounded-lg border border-black/20">Annulla</button>
+                </div>
+              </div>
+            ` : ""}
+            ${state.showAssistenzaDialog ? `
+              <div class="anim-pop p-3 rounded-xl border space-y-2" style="border-color:${unifiedColor("ASSISTENZA")}80">
+                <div class="font-bold">Nuova assistenza sanitaria</div>
+                <input id="assEventInput" placeholder="Nome evento (es. Concerto, Maratona)" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+                <div class="font-semibold">Postazione</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${ASSISTENZA_STATIONS.map(st => `
+                    <button data-ass-st="${st}" class="px-3 py-1 rounded-lg border font-semibold ${state.assStation === st ? "text-white border-transparent" : "border-white/20"}" style="${state.assStation === st ? `background:${unifiedColor("ASSISTENZA")}` : ""}">${st}</button>
+                  `).join("")}
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="assStartInput" value="08:00" placeholder="Inizio (HH:mm)" class="px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+                  <input id="assEndInput" value="18:00" placeholder="Fine (HH:mm)" class="px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+                </div>
+                <div class="flex gap-2">
+                  <button id="confirmAssBtn" class="px-3 py-1.5 rounded-lg text-white font-semibold" style="background:${unifiedColor("ASSISTENZA")}">Salva assistenza</button>
+                  <button id="cancelAssBtn" class="px-3 py-1.5 rounded-lg border border-white/20">Annulla</button>
+                </div>
+              </div>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSegmentedChart(chartId, title, segments, cardBg, mutedText) {
+      const nonZero = segments.filter(s => s.count > 0);
+      const total = nonZero.reduce((a, b) => a + b.count, 0);
+      const selKey = state.statsSelected[chartId];
+      const selObj = nonZero.find(s => s.key === selKey);
+
+      return `
+        <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+          <div class="font-bold text-sm">${title}</div>
+          <div class="${mutedText}">Tocca la barra o una voce per il conteggio esatto</div>
+          ${total === 0 ? `<div class="h-4 rounded-full bg-black/10"></div>` : `
+            <div class="w-full h-5 rounded-full overflow-hidden flex gap-[2px]">
+              ${nonZero.map(s => {
+                const isSel = selKey === s.key;
+                return `<button data-chart="${chartId}" data-seg="${s.key}" style="width:${(s.count*100)/total}%;background:${s.color}" class="h-full ${isSel ? "ring-2 ring-inset ring-white" : ""}"></button>`;
+              }).join("")}
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${segments.map(s => {
+                const pct = total ? Math.round((s.count * 100) / total) : 0;
+                const isSel = selKey === s.key;
+                return `
+                  <button data-chart="${chartId}" data-seg="${s.key}" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg ${isSel ? "bg-emerald-700/15 font-bold" : ""}">
+                    <span class="w-2.5 h-2.5 rounded-sm" style="background:${s.color}"></span>
+                    <span>${s.label} ${pct}%</span>
+                  </button>`;
+              }).join("")}
+            </div>
+            ${selObj ? `
+              <div class="anim-pop px-3 py-2 rounded-xl bg-black/10 font-bold">
+                ${selObj.label}: ${selObj.count} su ${total} (${Math.round((selObj.count * 100) / total)}%)
+              </div>` : ""}
+          `}
+        </div>
+      `;
+    }
+
+    function renderStats(cardBg, mutedText) {
+      const periodShifts = state.shifts.filter(s => {
+        if (state.statsPeriod === "TOTAL") return true;
+        const dt = parseIso(s.date);
+        if (state.statsPeriod === "YEAR") return dt.getFullYear() === state.statsYear;
+        return dt.getFullYear() === state.statsYear && dt.getMonth() === state.statsMonth;
+      });
+
+      const guardiePeriod = periodShifts.filter(s => s.kind !== "Assistenza sanitaria");
+      const active = guardiePeriod.filter(s => s.status !== "SALTATA");
+      const baseCnt = active.filter(s => primaryStatBucket(s) === "BASE").length;
+      const advCnt = active.filter(s => primaryStatBucket(s) === "AVANZATA").length;
+      const secCnt = active.filter(s => primaryStatBucket(s) === "SECONDARI").length;
+
+      const allIv = active.flatMap(s => s.interventions).filter(i => !i.isSecondary);
+      const countSev = sev => allIv.filter(i => i.severity === sev).length;
+      const countRet = ret => allIv.filter(i => i.returnOutcome === ret).length;
+
+      const baseEq = {}, advEq = {};
+      allIv.forEach(iv => iv.equip.forEach(e => {
+        if (PRESIDI_AVANZATA.includes(e)) advEq[e] = (advEq[e] || 0) + 1;
+        else baseEq[e] = (baseEq[e] || 0) + 1;
+      }));
+      const baseRanked = Object.entries(baseEq).sort((a, b) => b[1] - a[1]);
+      const advRanked = Object.entries(advEq).sort((a, b) => b[1] - a[1]);
+      const maxB = baseRanked.length ? baseRanked[0][1] : 1;
+      const maxA = advRanked.length ? advRanked[0][1] : 1;
+
+      const emergShifts = active.filter(s => ["BASE", "AVANZATA"].includes(primaryStatBucket(s)));
+      const baseShifts = active.filter(s => primaryStatBucket(s) === "BASE");
+      const advShifts = active.filter(s => primaryStatBucket(s) === "AVANZATA");
+      const avgAll = emergShifts.length ? (allIv.length / emergShifts.length) : 0;
+      const avgBase = baseShifts.length
+        ? baseShifts.reduce((acc, s) => acc + s.interventions.filter(i => !i.isSecondary).length, 0) / baseShifts.length
+        : 0;
+      const avgAdv = advShifts.length
+        ? advShifts.reduce((acc, s) => acc + s.interventions.filter(i => !i.isSecondary).length, 0) / advShifts.length
+        : 0;
+      const shiftBars = [...emergShifts]
+        .sort((a, b) => a.date.localeCompare(b.date) || (a.id - b.id))
+        .map(s => {
+          const bks = shiftBuckets(s).filter(b => b === "BASE" || b === "AVANZATA");
+          return {
+            date: s.date,
+            stLabel: s.stations.filter(st => st.type !== "SECONDARI").map(st => st.code).join("/") || "—",
+            count: s.interventions.filter(i => !i.isSecondary).length,
+            buckets: bks
+          };
+        });
+      const maxShiftBar = Math.max(1, ...shiftBars.map(b => b.count));
+
+      const monthTitle = new Date(state.statsYear, state.statsMonth, 1).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+
+      return `
+        <div class="anim-screen space-y-4">
+          <div class="space-y-2 pt-1">
+            <h2 class="text-xl font-bold">Statistiche</h2>
+            <div class="grid grid-cols-3 gap-1.5 text-xs">
+              ${[["TOTAL","Totale"],["YEAR","Anno"],["MONTH","Mese"]].map(([k, l]) => `
+                <button data-stat-period="${k}" class="py-1.5 rounded-xl border font-semibold ${state.statsPeriod === k ? "bg-emerald-700 text-white border-emerald-700" : "border-black/20"}">${l}</button>
+              `).join("")}
+            </div>
+            ${state.statsPeriod !== "TOTAL" ? `
+              <div class="flex items-center justify-between px-2 py-1.5 rounded-xl ${cardBg} text-xs font-bold">
+                <button id="prevStatPeriod" class="px-2 py-0.5">◀</button>
+                <span class="capitalize">${state.statsPeriod === "YEAR" ? `Anno ${state.statsYear}` : monthTitle}</span>
+                <button id="nextStatPeriod" class="px-2 py-0.5">▶</button>
+              </div>
+            ` : ""}
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="rounded-xl p-3 ${cardBg}">
+                <div class="${mutedText}">Guardie</div>
+                <div class="text-2xl font-bold mt-0.5">${active.length}</div>
+              </div>
+              <div class="rounded-xl p-3 ${cardBg}">
+                <div class="${mutedText}">Interventi</div>
+                <div class="text-2xl font-bold mt-0.5">${allIv.length}</div>
+              </div>
+            </div>
+          </div>
+
+          ${renderSegmentedChart("basi", "Avanzate vs Basi", [
+            { key: "base", label: "Base", count: baseCnt, color: unifiedColor("BASE") },
+            { key: "adv", label: "Avanzata", count: advCnt, color: unifiedColor("AVANZATA") },
+            { key: "sec", label: "Secondari", count: secCnt, color: unifiedColor("SECONDARI") }
+          ], cardBg, mutedText)}
+
+          ${renderSegmentedChart("call", "Codici di chiamata (%)", [
+            { key: "Rosso", label: "Rosso", count: countSev("Rosso"), color: "#C62828" },
+            { key: "Giallo", label: "Giallo", count: countSev("Giallo"), color: "#F9A825" },
+            { key: "Verde", label: "Verde", count: countSev("Verde"), color: "#2E7D32" },
+            { key: "Bianco", label: "Bianco", count: countSev("Bianco"), color: "#B0BEC5" }
+          ], cardBg, mutedText)}
+
+          ${renderSegmentedChart("ret", "Codici di rientro", [
+            { key: "Nero", label: "Nero", count: countRet("Nero"), color: "#1C1C1C" },
+            { key: "Rosso", label: "Rosso", count: countRet("Rosso"), color: "#C62828" },
+            { key: "Giallo", label: "Giallo", count: countRet("Giallo"), color: "#F9A825" },
+            { key: "Verde", label: "Verde", count: countRet("Verde"), color: "#2E7D32" },
+            { key: "Bianco", label: "Bianco", count: countRet("Bianco"), color: "#B0BEC5" }
+          ], cardBg, mutedText)}
+
+          <!-- Presidi con numero pulito (senza 'x') -->
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2 text-xs">
+            <div class="font-bold text-sm flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("BASE")}"></span>Utilizzo presidi — Base (MSB)
+            </div>
+            ${baseRanked.length ? baseRanked.map(([n, c]) => `
+              <div class="space-y-1">
+                <div class="flex justify-between"><span>${n}</span><strong style="color:${unifiedColor("BASE")}">${c}</strong></div>
+                <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden"><div class="h-full" style="width:${(c*100)/maxB}%;background:${unifiedColor("BASE")}"></div></div>
+              </div>
+            `).join("") : `<div class="${mutedText}">Nessun presidio Base nel periodo.</div>`}
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2 text-xs">
+            <div class="font-bold text-sm flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("AVANZATA")}"></span>Utilizzo presidi — Avanzata (MSA)
+            </div>
+            ${advRanked.length ? advRanked.map(([n, c]) => `
+              <div class="space-y-1">
+                <div class="flex justify-between"><span>${n}</span><strong style="color:${unifiedColor("AVANZATA")}">${c}</strong></div>
+                <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden"><div class="h-full" style="width:${(c*100)/maxA}%;background:${unifiedColor("AVANZATA")}"></div></div>
+              </div>
+            `).join("") : `<div class="${mutedText}">Nessun presidio Avanzata nel periodo.</div>`}
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-3 text-xs">
+            <div>
+              <div class="font-bold text-sm">Interventi per guardia</div>
+              <div class="${mutedText}">${state.statsPeriod === "MONTH" ? "Ogni barra corrisponde a una guardia del mese (colore postazione)" : "Media interventi per guardia (seleziona Mese per le singole guardie)"}</div>
+            </div>
+            ${state.statsPeriod !== "MONTH" ? `
+              <div class="rounded-xl p-3 bg-emerald-500/15 flex items-center justify-between">
+                <div>
+                  <div class="font-semibold">Media generale</div>
+                  <div class="${mutedText}">${allIv.length} interventi su ${baseCnt + advCnt} guardie 118</div>
+                </div>
+                <div class="text-base font-bold text-emerald-500">${avgAll.toFixed(1).replace(".", ",")} / guardia</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="rounded-xl p-2.5" style="background:${unifiedColor("BASE")}22">
+                  <div class="font-bold" style="color:${unifiedColor("BASE")}">Media Base</div>
+                  <div class="text-sm font-bold">${avgBase.toFixed(1).replace(".", ",")} int./guardia</div>
+                </div>
+                <div class="rounded-xl p-2.5" style="background:${unifiedColor("AVANZATA")}22">
+                  <div class="font-bold" style="color:${unifiedColor("AVANZATA")}">Media Avanzata</div>
+                  <div class="text-sm font-bold">${avgAdv.toFixed(1).replace(".", ",")} int./guardia</div>
+                </div>
+              </div>
+            ` : (shiftBars.length ? `
+              <div class="flex items-end gap-3 overflow-x-auto pb-1 pt-2">
+                ${shiftBars.map(b => {
+                  const hPx = b.count === 0 ? 10 : Math.max(16, Math.round((b.count / maxShiftBar) * 104));
+                  const dm = `${b.date.slice(8, 10)}/${b.date.slice(5, 7)}`;
+                  return `
+                    <div class="flex flex-col items-center shrink-0 w-12">
+                      <div class="font-bold mb-1" style="color:${unifiedColor(b.buckets[0] || "GRAY")}">${b.count}</div>
+                      <div class="h-[104px] flex items-end justify-center">
+                        <div class="w-7 rounded-md" style="height:${hPx}px;background:${bucketsBgCss(b.buckets, "GRAY")}"></div>
+                      </div>
+                      <div class="font-semibold mt-1.5 text-[11px]">${dm}</div>
+                      <div class="${mutedText} text-[10px] truncate max-w-full">${b.stLabel}</div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+              <div class="flex items-center gap-3 text-[11px] ${mutedText}">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${unifiedColor("BASE")}"></span>Base</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${unifiedColor("AVANZATA")}"></span>Avanzata</span>
+              </div>
+              <div class="${mutedText} text-[11px]">Media del mese: ${avgAll.toFixed(1).replace(".", ",")} interventi/guardia</div>
+            ` : `<div class="${mutedText}">Nessuna guardia 118 con postazione assegnata nel mese selezionato.</div>`)}
+          </div>
+        </div>
+      `;
+    }
+
+    function hexLuminance(hex) {
+      const c = hex.replace("#", "");
+      const r = parseInt(c.substr(0, 2), 16) / 255;
+      const g = parseInt(c.substr(2, 2), 16) / 255;
+      const b = parseInt(c.substr(4, 2), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function darkenHex(hex, factor = 0.8) {
+      const c = hex.replace("#", "");
+      const r = Math.round(parseInt(c.substr(0, 2), 16) * factor);
+      const g = Math.round(parseInt(c.substr(2, 2), 16) * factor);
+      const b = Math.round(parseInt(c.substr(4, 2), 16) * factor);
+      return `#${r.toString(16).padStart(2,"0")}${g.toString(16).padStart(2,"0")}${b.toString(16).padStart(2,"0")}`;
+    }
+
+    function renderWalletCard(c) {
+      const hasColor = Boolean(c.accentHex);
+      const bgStyle = hasColor
+        ? `background:linear-gradient(135deg, ${c.accentHex}, ${darkenHex(c.accentHex, 0.8)})`
+        : `background:${phoneDark ? "#232925" : "#F3F6F4"}`;
+      const isDarkCard = hasColor ? hexLuminance(c.accentHex) < 0.45 : phoneDark;
+      const fg = isDarkCard ? "#FFFFFF" : "#1A201D";
+      const subFg = isDarkCard ? "rgba(255,255,255,0.78)" : "rgba(26,32,29,0.72)";
+      const stripe = hasColor ? (isDarkCard ? "rgba(255,255,255,0.35)" : "rgba(26,32,29,0.28)") : "#1B6E3A";
+
+      return `
+        <div class="relative h-[196px] rounded-[18px] overflow-hidden border border-black/15 shadow-md flex" style="${bgStyle};color:${fg}">
+          <div class="w-1.5 h-full" style="background:${stripe}"></div>
+          <div class="flex-1 p-4 flex flex-col justify-between">
+            <div class="flex items-start justify-between text-xs gap-2">
+              <div>
+                <div class="font-bold leading-tight">${c.issuer}</div>
+                <div style="color:${subFg}">${c.catLabel}</div>
+              </div>
+            </div>
+            <div>
+              <div class="text-lg font-bold">${c.title}</div>
+              ${c.cardNumber ? `<div class="font-mono text-base font-semibold">${c.cardNumber}</div>` : ""}
+            </div>
+            <div class="flex items-end justify-between text-xs gap-2">
+              <div class="flex-1">
+                ${c.holderName ? `<div class="font-bold uppercase">${c.holderName}</div>` : ""}
+                <div style="color:${subFg}">${c.issueDate ? `Ottenuta: ${c.issueDate}` : ""}${c.expiry ? ` • Scad.: ${c.expiry}` : ""}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button data-edit-card="${c.id}" class="px-2 py-1 rounded text-[11px] font-semibold" style="background:${isDarkCard ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.08)"}">Modifica</button>
+                <button data-del-card="${c.id}" class="px-2 py-1 rounded text-[11px] font-semibold text-red-400" style="background:${isDarkCard ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)"}">Elimina</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWallet(cardBg, mutedText) {
+      const ed = state.editingCardId ? state.walletCards.find(c => c.id === state.editingCardId) : null;
+      return `
+        <div class="anim-screen space-y-4">
+          <div class="flex items-center justify-between pt-1">
+            <button id="backSettingsBtn" class="px-3 py-1.5 rounded-lg ${cardBg} text-xs font-semibold">← Impostazioni</button>
+            <span class="text-sm font-bold">Tessere</span>
+            <button id="toggleWalletFormBtn" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold">+ Aggiungi</button>
+          </div>
+          <div class="text-xs ${mutedText}">Inserimento manuale con stile base, oppure scansione per estrarre colore, intestatario, matricola, ente e scadenza.</div>
+
+          ${state.showWalletForm ? `
+            <div class="anim-pop rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+              <div class="font-bold text-sm">${ed ? "Modifica tessera" : "Nuova tessera / certificazione"}</div>
+              <label class="block w-full py-2 px-3 rounded-xl border border-emerald-600 text-emerald-500 font-semibold text-center cursor-pointer">
+                Scansiona / carica foto (estrae colore e dati OCR)
+                <input id="scanFileInput" type="file" accept="image/*" class="hidden" />
+              </label>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="${mutedText}">Simula scansione OCR:</span>
+                <button data-demo-scan="cvto" class="px-2 py-0.5 rounded border border-white/20 bg-[#F0F3F1] text-black font-semibold">Tessera CV TO</button>
+                <button data-demo-scan="blsd" class="px-2 py-0.5 rounded bg-[#A61C1C] text-white font-semibold">Brevetto BLSD</button>
+                ${state.draftAccentHex ? `<button id="clearScanColorBtn" class="px-2 py-0.5 rounded border border-white/20">Torna a stile base</button>` : ""}
+              </div>
+              ${state.draftScanHint ? `<div class="text-[11px] text-emerald-500 font-semibold">${state.draftScanHint}</div>` : ""}
+              <select id="wCat" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent">
+                ${["Socio Volontario / Soccorritore", "Autorizzazione AED / DAE", "Brevetto BLSD", "Certificazioni / Corsi"].map(opt => `<option ${ed?.catLabel === opt ? "selected" : ""}>${opt}</option>`).join("")}
+              </select>
+              <input id="wTitle" value="${ed?.title || ""}" placeholder="Titolo (es. Socio Volontario)" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent" />
+              <input id="wHolder" value="${ed?.holderName || ""}" placeholder="Intestatario (Nome Cognome)" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent" />
+              <input id="wNum" value="${ed?.cardNumber || ""}" placeholder="Numero tessera / Matricola" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent" />
+              <input id="wIssuer" value="${ed?.issuer || ""}" placeholder="Ente erogatore (es. Croce Verde Torino)" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="wIssue" value="${ed?.issueDate || ""}" placeholder="Ottenuta (AAAA-MM-GG)" class="w-full px-2 py-1.5 rounded-lg border border-white/20 bg-transparent" />
+                <input id="wExp" value="${ed?.expiry || ""}" placeholder="Scadenza (AAAA-MM-GG)" class="w-full px-2 py-1.5 rounded-lg border border-white/20 bg-transparent" />
+              </div>
+              <button id="saveWalletBtn" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-bold">${ed ? "Aggiorna tessera" : "Salva tessera"}</button>
+            </div>
+          ` : ""}
+
+          <div class="space-y-4">${state.walletCards.map(renderWalletCard).join("")}</div>
+        </div>
+      `;
+    }
+
+    function renderShiftDetail(cardBg, mutedText) {
+      const shift = state.shifts.find(s => s.id === state.activeShiftId);
+      if (!shift) { state.tab = "home"; return renderHome(cardBg, mutedText); }
+      const isAss = shift.kind === "Assistenza sanitaria";
+      if (isAss) {
+        const curSt = shift.stations[0]?.code || "MSA";
+        return `
+          <div class="anim-screen space-y-3 text-xs">
+            <div class="flex items-center justify-between pt-1">
+              <button id="backHomeBtn" class="px-3 py-1.5 rounded-lg ${cardBg} font-semibold">← Indietro</button>
+              <span class="font-bold capitalize">${fmtIt(shift.date)}</span>
+            </div>
+            <div class="rounded-2xl p-4 ${cardBg} space-y-3">
+              <span class="inline-block px-2 py-0.5 rounded text-white font-bold" style="background:${unifiedColor("ASSISTENZA")}">Assistenza sanitaria</span>
+              <input id="detailAssEvent" value="${shift.supportSquad || ""}" placeholder="Evento" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+              <div class="font-semibold">Postazione</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${ASSISTENZA_STATIONS.map(st => `
+                  <button data-detail-ass-st="${st}" class="px-3 py-1 rounded-lg border font-semibold ${curSt === st ? "text-white border-transparent" : "border-white/20"}" style="${curSt === st ? `background:${unifiedColor("ASSISTENZA")}` : ""}">${st}</button>
+                `).join("")}
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="detailAssStart" value="${shift.start}" placeholder="Inizio" class="px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+                <input id="detailAssEnd" value="${shift.end}" placeholder="Fine" class="px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button id="saveAssDetailBtn" class="py-2 rounded-xl text-white font-bold" style="background:${unifiedColor("ASSISTENZA")}">Salva assistenza</button>
+                <button id="delShiftDetailBtn" class="py-2 rounded-xl border border-red-500/50 text-red-400 font-bold">Elimina</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const isPast = shift.date < TODAY;
+      const statusOptions = isPast
+        ? [["COMPLETATA","Presente"],["SALTATA","Assente"]]
+        : [["COMPLETATA","Presente"],["PROGRAMMATA","Programmata"],["SALTATA","Assente"]];
+      const curStatusLabel = shift.status === "COMPLETATA"
+        ? "Presente"
+        : (shift.status === "SALTATA" ? "Assente" : "Programmata");
+      const existingCodes = new Set(shift.stations.map(s => s.code.toUpperCase()));
+      const availableStations = STATIONS.filter(st => !existingCodes.has(st.code.toUpperCase()));
+      const onlySec = isOnlySecondari(shift);
+      const emergIvs = shift.interventions.filter(i => !i.isSecondary);
+      const secTrips = shift.interventions.filter(i => i.isSecondary);
+
+      return `
+        <div class="anim-screen space-y-3">
+          <div class="flex items-center justify-between pt-1">
+            <button id="backHomeBtn" class="px-3 py-1.5 rounded-lg ${cardBg} text-xs font-semibold">← Indietro</button>
+            <span class="text-xs font-bold capitalize">${fmtIt(shift.date)}</span>
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2 relative">
+              <div class="font-bold text-sm flex-1">${shift.kind}${shift.supportSquad ? ` — ${shift.supportSquad}` : ""}</div>
+              <div class="relative">
+                <button id="toggleStatusMenuBtn" class="px-2.5 py-1 rounded-lg border border-white/25 font-semibold inline-flex items-center gap-1">
+                  <span>${curStatusLabel}</span>
+                  <span>▾</span>
+                </button>
+                ${state.statusMenuOpen ? `
+                  <div class="anim-pop absolute right-0 mt-1 w-36 rounded-xl border border-white/20 shadow-lg z-20 overflow-hidden ${phoneDark ? "bg-[#232A25]" : "bg-white"}">
+                    ${statusOptions.map(([code, lbl]) => `
+                      <button data-set-status="${code}" class="w-full text-left px-3 py-2 text-xs font-semibold hover:bg-emerald-700/20 ${shift.status === code ? "text-emerald-500" : ""}">${lbl}</button>
+                    `).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            </div>
+            <div>Orario: <strong>${shift.start} – ${shift.end}</strong></div>
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2 relative">
+              <div class="font-bold text-sm">Postazioni (${shift.stations.length})</div>
+              <div class="relative">
+                <button id="toggleStationMenuBtn" class="px-3 py-1.5 rounded-lg border border-white/20 font-semibold inline-flex items-center gap-1">+ Aggiungi ▾</button>
+                ${state.stationMenuOpen ? `
+                  <div class="anim-pop absolute right-0 mt-1 w-56 max-h-56 overflow-y-auto rounded-xl border border-white/20 shadow-lg z-20 ${phoneDark ? "bg-[#232A25]" : "bg-white"}">
+                    ${availableStations.length ? availableStations.map(st => `
+                      <button data-add-station="${st.code}" class="w-full text-left px-3 py-2 text-xs hover:bg-emerald-700/20 flex items-center justify-between gap-2">
+                        <span><strong>${st.code}</strong> — ${st.location}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] text-white font-bold" style="background:${unifiedColor(st.type)}">${st.type}</span>
+                      </button>
+                    `).join("") : `<div class="px-3 py-2 ${mutedText}">Tutte le postazioni già presenti</div>`}
+                  </div>
+                ` : ""}
+              </div>
+            </div>
+            ${shift.stations.map((st, idx) => `
+              <div class="p-2.5 rounded-xl border border-white/15 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="px-1.5 py-0.5 rounded text-white font-bold mr-1.5" style="background:${unifiedColor(st.type)}">${st.type}</span>
+                    <strong>${st.code}</strong> — ${st.location}
+                  </div>
+                  <button data-rm-station="${idx}" class="text-red-500 font-bold px-2">✕</button>
+                </div>
+                <button data-chk-station="${idx}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold ${st.checklistDone ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">
+                  ${st.checklistDone ? "Checklist mezzo fatta ✓" : "Segna checklist mezzo"}
+                </button>
+              </div>
+            `).join("")}
+          </div>
+
+          ${onlySec ? `
+            <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm">Trasporti Secondari (${secTrips.length})</span>
+                <button id="addSecondaryTripBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">+ Trasporto secondario</button>
+              </div>
+              ${secTrips.map((tr, idx) => `
+                <div class="p-2.5 rounded-lg border border-white/15 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-white font-bold" style="background:${unifiedColor("SECONDARI")}">Secondari</span>
+                    <div>
+                      <div class="font-semibold">Trasporto secondario #${idx + 1}</div>
+                      <div class="${mutedText}">Trasporto interospedaliero (ospedale ↔ ospedale)</div>
+                    </div>
+                  </div>
+                  <button data-del-iv="${tr.id}" class="text-red-500 font-bold">✕</button>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm">Interventi 118 (${emergIvs.length})</span>
+              <div class="flex items-center gap-1.5">
+                <button id="addSecondaryTripBtn" class="px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold">+ Secondario</button>
+                <button id="newInterventionBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">+ Intervento</button>
+              </div>
+            </div>
+            ${emergIvs.map(iv => {
+              const p = PATOLOGIE_B.find(x => x[0] === iv.foundCode);
+              const c = CLASSI_A.find(x => x[0] === iv.classCode);
+              const locObj = LOCATIONS.find(x => x.code === iv.locationCode);
+              const locLet = iv.locationCode || "";
+              const callTxt = iv.classCode ? `${iv.classCode}${locLet}` : (locLet ? `${iv.severity.toUpperCase()} ${locLet}` : iv.severity.toUpperCase());
+              const retCode = iv.foundCode || iv.classCode;
+              const retTxt = retCode ? `${retCode}${locLet}` : (locLet ? `${iv.returnOutcome.toUpperCase()} ${locLet}` : iv.returnOutcome.toUpperCase());
+              const isExp = state.expandedIvId === iv.id;
+              const procListResolved = (iv.proc || []).map(code => {
+                const pr = PRESTAZIONI_BASE.find(x => x[0] === code) || PRESTAZIONI_AVANZATA.find(x => x[0] === code);
+                return pr ? `${pr[0]} ${pr[1]}` : code;
+              });
+              const eqListResolved = iv.equip || [];
+              return `
+                <div class="rounded-lg border border-white/15 overflow-hidden">
+                  <div data-toggle-iv="${iv.id}" class="p-2.5 cursor-pointer space-y-1">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded font-bold ${codeBadgeClass(iv.severity)}">${callTxt}</span>
+                        ${iv.returnOutcome ? `<span>→</span><span class="px-2 py-0.5 rounded font-bold ${codeBadgeClass(iv.returnOutcome)}">${retTxt}</span>` : ""}
+                        ${iv.station ? `<span class="${mutedText}">Post. ${iv.station}</span>` : ""}
+                      </div>
+                      <span class="${mutedText} font-bold px-1">${isExp ? "▲" : "▼"}</span>
+                    </div>
+                    <div class="font-semibold">${p ? `${p[0]} ${p[2]}` : (c ? `${c[0]} ${c[1]}` : "Codice 118")}</div>
+                    <div class="${mutedText}">${procListResolved.length} prestazioni • ${eqListResolved.length} presidi</div>
+                  </div>
+                  ${isExp ? `
+                    <div class="px-2.5 pb-2.5 pt-2 border-t border-white/10 space-y-1.5 anim-pop">
+                      ${locObj ? `<div><strong>Luogo:</strong> ${locObj.code} (${locObj.label})</div>` : ""}
+                      ${c ? `<div><strong>Classe presunta (Tab. A):</strong> ${c[0]} ${c[1]}</div>` : ""}
+                      ${p ? `<div><strong>Patologia riscontrata (Tab. B):</strong> ${p[0]} ${p[2]}</div>` : ""}
+                      <div><strong>Prestazioni:</strong> ${procListResolved.length ? procListResolved.join(" • ") : "nessuna"}</div>
+                      <div><strong>Presidi:</strong> ${eqListResolved.length ? eqListResolved.join(", ") : "nessuno"}</div>
+                      <div class="grid grid-cols-2 gap-2 pt-1.5">
+                        <button data-edit-iv="${iv.id}" class="py-1.5 rounded-lg border border-white/25 font-semibold">Modifica</button>
+                        <button data-del-iv="${iv.id}" class="py-1.5 rounded-lg border border-red-500/50 text-red-400 font-semibold">Elimina</button>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("")}
+            ${(shift.stations.some(s => s.type === "SECONDARI") || secTrips.length) ? `
+              <div class="pt-2 border-t border-white/10 space-y-2">
+                <div class="font-bold text-sm">Trasporti Secondari (${secTrips.length})</div>
+                ${secTrips.map((tr, idx) => `
+                  <div class="p-2.5 rounded-lg border border-white/15 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded text-white font-bold" style="background:${unifiedColor("SECONDARI")}">Secondari</span>
+                      <div>
+                        <div class="font-semibold">Trasporto secondario #${idx + 1}</div>
+                        <div class="${mutedText}">Trasporto interospedaliero (ospedale ↔ ospedale)</div>
+                      </div>
+                    </div>
+                    <button data-del-iv="${tr.id}" class="text-red-500 font-bold">✕</button>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderInterventionForm(cardBg, mutedText) {
+      const shift = state.shifts.find(s => s.id === state.activeShiftId);
+      if (!shift) { state.tab = "home"; return renderHome(cardBg, mutedText); }
+      const f = state.formDraft;
+
+      const stationObj = shift.stations.find(s => s.code === f.station) || STATIONS.find(s => s.code === f.station);
+      const isSecSelected = stationObj?.type === "SECONDARI";
+      const showAdv = stationObj ? (stationObj.type === "MSA1" || stationObj.type === "MSA2") : false;
+      const equipGroups = showAdv
+        ? [["Avanzata (MSA1/MSA2)", PRESIDI_AVANZATA], ["Base", PRESIDI_BASE]]
+        : [["Base (solo presidi Base)", PRESIDI_BASE]];
+      const procList = showAdv ? [...PRESTAZIONI_BASE, ...PRESTAZIONI_AVANZATA] : PRESTAZIONI_BASE;
+      const locSel = LOCATIONS.find(x => x.code === f.locationCode);
+
+      return `
+        <div class="anim-screen space-y-3 text-xs">
+          <div class="flex items-center justify-between pt-1">
+            <button id="backShiftBtn" class="px-3 py-1.5 rounded-lg ${cardBg} font-semibold">← Annulla</button>
+            <span class="font-bold">${state.editingIvId ? "Modifica Intervento" : "Nuovo Intervento / Trasporto"}</span>
+          </div>
+
+          <div>
+            <div class="font-semibold mb-1">Postazione / Tipo</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${shift.stations.map(st => `
+                <button data-iv-station="${st.code}" class="px-2.5 py-1 rounded-full border font-semibold ${f.station === st.code ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">
+                  ${st.code} (${st.type})
+                </button>
+              `).join("")}
+              ${!shift.stations.some(st => st.type === "SECONDARI") ? `
+                <button data-iv-station="Secondari" class="px-2.5 py-1 rounded-full border font-semibold ${isSecSelected ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">
+                  Trasporto Secondario
+                </button>
+              ` : ""}
+            </div>
+          </div>
+
+          ${isSecSelected ? `
+            <div class="rounded-2xl p-4 ${cardBg} space-y-2">
+              <div class="font-bold text-sm">Trasporto Secondario</div>
+              <div class="${mutedText}">Trasporto interospedaliero (ospedale ↔ ospedale): non richiede codice gravità, patologia, località o presidi.</div>
+            </div>
+            <button id="saveSecondaryIvBtn" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-bold">Salva trasporto secondario</button>
+          ` : `
+          <div class="rounded-2xl p-3.5 ${cardBg} space-y-2">
+            <div class="font-bold">Chiamata (default Verde)</div>
+            <div class="flex items-center gap-1.5">
+              ${["Bianco","Verde","Giallo","Rosso"].map(sev => `
+                <button data-sev="${sev}" class="flex-1 py-2 rounded-lg font-bold ${codeBadgeClass(sev)} ${f.severity === sev ? "ring-2 ring-emerald-700" : "opacity-45"}">${sev[0]}</button>
+              `).join("")}
+              <select id="ivClass" class="w-24 px-1.5 py-2 rounded-lg border border-white/20 bg-transparent font-bold">
+                <option value="">Cod. --</option>
+                ${CLASSI_A.map(([c, l]) => `<option value="${c}" ${f.classCode === c ? "selected" : ""}>${c} ${l}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2 text-xs">
+            <div class="font-bold">Rientro / Esito <span class="font-normal ${mutedText}">(copia Chiamata se non modificato)</span></div>
+            <div class="flex items-center gap-1">
+              ${["Bianco","Verde","Giallo","Rosso","Nero"].map(ret => `
+                <button data-ret="${ret}" class="flex-1 py-2 rounded-lg font-bold ${codeBadgeClass(ret)} ${f.returnOutcome === ret ? "ring-2 ring-emerald-700" : "opacity-45"}">${ret[0]}</button>
+              `).join("")}
+              <select id="ivFound" class="w-24 px-1.5 py-2 rounded-lg border border-white/20 bg-transparent font-bold">
+                <option value="">${f.classCode ? `Cod. ${f.classCode}` : "Cod. --"}</option>
+                ${PATOLOGIE_B.filter(p => !f.classCode || p[1] === f.classCode).map(([c, , l]) => `<option value="${c}" ${f.foundCode === c ? "selected" : ""}>${c} ${l}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-2xl p-3.5 ${cardBg} space-y-2">
+            <div class="font-bold">Località (default K)</div>
+            <div class="grid grid-cols-7 gap-1">
+              ${LOCATIONS.map(l => `
+                <button data-loc="${l.code}" class="py-2 rounded-lg border font-bold ${f.locationCode === l.code ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">${l.code}</button>
+              `).join("")}
+            </div>
+            <div class="${locSel ? "text-emerald-500 font-semibold" : mutedText}">
+              ${locSel ? `${locSel.code} — ${locSel.label}` : "S strada • P pubbl. • Y sport • K casa • L lavoro • Q scuola • Z altro"}
+            </div>
+          </div>
+
+          <div class="rounded-2xl p-3.5 ${cardBg} space-y-2">
+            <div class="font-bold">${showAdv ? `Prestazioni 118 — Base + Avanzata (selezionate in cima)` : `Prestazioni 118 — solo Base (selezionate in cima)`}</div>
+            <div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto">
+              ${[...procList].sort((a, b) => Number(f.proc.includes(b[0])) - Number(f.proc.includes(a[0]))).map(([c, l]) => {
+                const on = f.proc.includes(c);
+                return `<button data-proc="${c}" class="px-2 py-1 rounded-full border ${on ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">${c} ${l}</button>`;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="rounded-2xl p-3.5 ${cardBg} space-y-2">
+            <div class="font-bold">${showAdv ? "Presidi utilizzati (Base + Avanzata)" : "Presidi utilizzati (solo Base)"}</div>
+            ${equipGroups.map(([title, list]) => `
+              <div class="${mutedText} font-semibold pt-1">${title}</div>
+              <div class="flex flex-wrap gap-1">
+                ${[...list].sort((a, b) => Number(f.equip.includes(b)) - Number(f.equip.includes(a))).map(eq => {
+                  const on = f.equip.includes(eq);
+                  return `<button data-eq="${eq}" class="px-2 py-1 rounded-full border ${on ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">${eq}</button>`;
+                }).join("")}
+              </div>
+            `).join("")}
+          </div>
+
+          <button id="saveIvBtn" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-bold">${state.editingIvId ? "Aggiorna intervento" : "Salva intervento"}</button>
+          `}
+        </div>
+      `;
+    }
+
+    function renderCodiciRef(cardBg, mutedText) {
+      const q = (state.refQuery || "").trim().toLowerCase();
+      const allProcs = [...PRESTAZIONI_BASE.map(p => [...p, false]), ...PRESTAZIONI_AVANZATA.map(p => [...p, true])];
+      const findProc = code => allProcs.find(p => p[0] === code);
+
+      return `
+        <div class="anim-screen space-y-3 text-xs">
+          <div class="flex items-center justify-between pt-1">
+            <button id="backHomeBtn" class="px-3 py-1.5 rounded-lg ${cardBg} font-semibold">← Home</button>
+            <span class="text-sm font-bold">Codici e Prestazioni 118</span>
+          </div>
+
+          <input id="refSearchInput" value="${state.refQuery || ""}" placeholder="Cerca codice, patologia o prestazione..." class="w-full px-3 py-2 rounded-xl border border-white/20 bg-transparent text-xs" />
+
+          <div class="grid grid-cols-3 gap-1.5">
+            ${[["PATHOLOGIES","Patologie"],["PROCEDURES","Prestazioni"],["DYNAMICS","Dinamiche/Luoghi"]].map(([k, l]) => `
+              <button data-ref-tab="${k}" class="py-1.5 rounded-xl border font-semibold ${state.refTab === k ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">${l}</button>
+            `).join("")}
+          </div>
+
+          ${state.refTab === "PATHOLOGIES" ? CLASSI_A.filter(([cc, cl]) => {
+            if (!q) return true;
+            if (cc.toLowerCase().includes(q) || cl.toLowerCase().includes(q)) return true;
+            return PATOLOGIE_B.filter(p => p[1] === cc).some(p => p[0].toLowerCase().includes(q) || p[2].toLowerCase().includes(q));
+          }).map(([cc, cl]) => {
+            const foundList = PATOLOGIE_B.filter(p => p[1] === cc && (!q || p[0].toLowerCase().includes(q) || p[2].toLowerCase().includes(q)));
+            const shownFound = foundList.length ? foundList : PATOLOGIE_B.filter(p => p[1] === cc);
+            const baseProcs = (PROC_BY_CLASS[cc] || []).map(findProc).filter(p => p && !p[2]);
+            const open = Boolean(q) || Boolean(state.refExpanded[cc]);
+            return `
+              <div class="rounded-2xl p-3 ${cardBg} space-y-2">
+                <button data-ref-cls="${cc}" class="w-full flex items-center justify-between text-left">
+                  <div>
+                    <div class="font-bold text-sm">${cc} — ${cl}</div>
+                    <div class="${mutedText}">${PATOLOGIE_B.filter(p => p[1] === cc).length} patologie Tab. B (tocca per prestazioni Base)</div>
+                  </div>
+                  <span class="font-bold">${open ? "▲" : "▼"}</span>
+                </button>
+                ${open ? `
+                  <div class="pt-1 space-y-1.5 border-t border-white/10">
+                    ${shownFound.map(([code, , lbl]) => {
+                      const patOpen = Boolean(state.refPatExpanded[code]);
+                      return `
+                        <div class="border-b border-white/10 pb-1.5 last:border-b-0">
+                          <button data-ref-pat="${code}" class="w-full flex items-center justify-between text-left py-1">
+                            <span class="flex gap-2"><strong class="w-10">${code}</strong><span>${lbl}</span></span>
+                            <span class="text-[10px] ${mutedText}">${patOpen ? "▲" : "▼"}</span>
+                          </button>
+                          ${patOpen ? `
+                            <div class="mt-1 ml-2 p-2.5 rounded-xl bg-black/20 space-y-1">
+                              <div class="text-[11px] font-bold" style="color:${unifiedColor("BASE")}">Prestazioni correlate (solo Base)</div>
+                              ${baseProcs.map(([pc, pl]) => `<div class="flex gap-2 text-[11px]"><strong class="w-16">${pc}</strong><span>${pl}</span></div>`).join("")}
+                            </div>
+                          ` : ""}
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("") : (state.refTab === "PROCEDURES" ? `
+            <div class="space-y-1.5">
+              ${PRESTAZIONI_BASE.filter(([c, l]) => !q || c.toLowerCase().includes(q) || l.toLowerCase().includes(q)).map(([c, l]) => `
+                <div class="rounded-xl p-2.5 ${cardBg} flex items-center gap-2">
+                  <strong class="w-10" style="color:${unifiedColor("BASE")}">${c}</strong>
+                  <span>${l}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+            <div class="space-y-3">
+              <div class="rounded-2xl p-3.5 ${cardBg} space-y-1.5">
+                <div class="font-bold text-sm mb-1">Località 118</div>
+                ${LOCATIONS.filter(l => !q || l.code.toLowerCase().includes(q) || l.label.toLowerCase().includes(q)).map(l => `<div><strong class="text-emerald-500 mr-2">${l.code}</strong>${l.label}</div>`).join("")}
+              </div>
+              <div class="rounded-2xl p-3.5 ${cardBg} space-y-1.5">
+                <div class="font-bold text-sm mb-1">Dinamiche riscontrate (Tab. C)</div>
+                ${DINAMICHE.filter(([c, l]) => !q || c.toLowerCase().includes(q) || l.toLowerCase().includes(q)).map(([c, l]) => `<div><strong class="text-emerald-500 mr-2">${c}</strong>${l}</div>`).join("")}
+              </div>
+            </div>
+          `)}
+        </div>
+      `;
+    }
+
+    function upcomingNightsForAnchor(anchorIso, count = 2) {
+      const out = [];
+      for (let i = 0; i < 60 && out.length < count; i++) {
+        const d = addDays(TODAY, i);
+        const diff = daysBetween(anchorIso, d);
+        if (((diff % 9) + 9) % 9 === 0) out.push(d);
+      }
+      return out;
+    }
+
+    function renderOnboarding(cardBg, mutedText) {
+      const onbAnchor = addDays("2026-12-06", state.onbSquad % 9);
+      const nextDates = upcomingNightsForAnchor(onbAnchor, 2);
+      return `
+        <div class="anim-screen space-y-4 text-xs pt-2">
+          <div class="space-y-1">
+            <div class="text-xs font-semibold text-emerald-500">Croce Verde Torino</div>
+            <h2 class="text-xl font-bold">Configurazione iniziale</h2>
+            <p class="${mutedText}">Imposta il tuo profilo locale oppure carica una configurazione salvata (.json). Tutti i dati restano esclusivamente sul tuo dispositivo.</p>
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-3">
+            <div class="font-bold text-sm">Nuova configurazione</div>
+            <input id="onbNameInput" value="${state.onbName}" placeholder="Nome (opzionale — vuoto = solo Ciao)" class="w-full px-2.5 py-2 rounded-lg border border-white/20 bg-transparent text-xs" />
+            <div class="font-semibold">Seleziona la tua squadra (1 – 9)</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${[1,2,3,4,5,6,7,8,9].map(sq => `
+                <button data-onb-squad="${sq}" class="px-2.5 py-1 rounded-lg border font-semibold ${state.onbSquad === sq ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">Sq. ${sq}</button>
+              `).join("")}
+            </div>
+            <div class="space-y-0.5">
+              <div class="text-[11px] font-semibold text-emerald-500">Prossime notti (Squadra ${state.onbSquad}):</div>
+              ${nextDates.map(d => `<div class="${mutedText}">• ${fmtIt(d)}</div>`).join("")}
+            </div>
+            <button id="onbStartBtn" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-bold">Inizia</button>
+          </div>
+
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5">
+            <div class="font-bold text-sm">Carica configurazione esistente</div>
+            <div class="${mutedText}">Hai già esportato un file profilo (.json) da un altro telefono?</div>
+            <label class="block w-full py-2 rounded-xl border border-white/20 font-semibold text-center cursor-pointer">
+              Carica file profilo (.json)
+              <input id="onbUploadInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            ${state.onbErr ? `<div class="text-red-400 font-semibold">${state.onbErr}</div>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInfo(cardBg, mutedText) {
+      const blocks = [
+        ["1. Natura dell'applicazione", "Diario personale indipendente per volontari soccorritori. Non è un'applicazione ufficiale di Azienda Zero / 118 Piemonte né di Croce Verde Torino ODV e non sostituisce schede 118 o registri ufficiali."],
+        ["2. Privacy e conformità GDPR (Reg. UE 2016/679)", "Progettata secondo il principio Privacy by Design: nessun dato personale o sanitario di pazienti o terzi viene mai raccolto (zero nomi, CF, indirizzi, date di nascita o referti). Vengono salvati solo codici statistici anonimi (Considerando 26 GDPR). Non inserire mai dati identificativi nei campi Note."],
+        ["3. Architettura 100% offline", "Nessun account, nessun server remoto, nessuna telemetria. Zero permessi INTERNET o CAMERA nel manifest Android. Tutti i dati restano nella memoria locale del dispositivo; eventuale backup (.json) sotto esclusiva responsabilità dell'utente."],
+        ["4. Tessere personali", "Promemoria digitale per il solo titolare del dispositivo (OCR eseguito interamente on-device). Non sostituisce i documenti fisici ufficiali."],
+        ["5. Limitazione di responsabilità", "Cataloghi codici/prestazioni 118 a scopo puramente consultivo. Applicazione fornita «così com'è» (as is)."]
+      ];
+      return `
+        <div class="anim-screen space-y-3 text-xs">
+          <div class="flex items-center justify-between pt-1">
+            <button id="backSettingsFromInfoBtn" class="px-3 py-1.5 rounded-lg ${cardBg} font-semibold">← Impostazioni</button>
+            <span class="text-sm font-bold">Info, Privacy e Note Legali</span>
+          </div>
+          ${blocks.map(([t, b]) => `
+            <div class="rounded-2xl p-4 ${cardBg} space-y-1.5">
+              <div class="font-bold text-sm">${t}</div>
+              <div class="${mutedText} leading-relaxed">${b}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderSettings(cardBg, mutedText) {
+      const nextPreview = upcomingNightsForAnchor(state.anchorDate, 3);
+      return `
+        <div class="anim-screen space-y-3 text-xs">
+          <div class="flex items-center justify-between pt-1">
+            <button id="backHomeBtn" class="px-3 py-1.5 rounded-lg ${cardBg} font-semibold">← Home</button>
+            <span class="text-sm font-bold">Impostazioni</span>
+          </div>
+
+          <!-- 1. Profilo -->
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5">
+            <div class="font-bold text-sm">Profilo</div>
+            <input id="userNameInput" value="${state.userName}" placeholder="Nome (opzionale — vuoto = solo Ciao)" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
+            <div class="font-semibold pt-1">La tua squadra (1 – 9)</div>
+            <div class="${mutedText}">Squadra 9 = notturna domenica 06/12/2026 (1 notte ogni 9 giorni).</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${[1,2,3,4,5,6,7,8,9].map(sq => `
+                <button data-my-squad="${sq}" class="px-2.5 py-1 rounded-lg border font-semibold ${state.squadNumber === sq ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">Sq. ${sq}</button>
+              `).join("")}
+            </div>
+            <div class="pt-1 space-y-0.5">
+              <div class="font-semibold">Prossime notti (Squadra ${state.squadNumber}):</div>
+              ${nextPreview.map(d => `<div class="${mutedText}">• ${fmtIt(d)}</div>`).join("")}
+            </div>
+          </div>
+
+          <!-- 2. Tessere -->
+          <button id="openTessereBtn" class="w-full text-left rounded-2xl p-4 ${cardBg} flex items-center justify-between hover:opacity-90 transition">
+            <div>
+              <div class="font-bold text-sm">Tessere (${state.walletCards.length})</div>
+              <div class="${mutedText}">Socio, BLSD/DAE, certificazioni con scansione OCR →</div>
+            </div>
+            <span class="font-bold text-emerald-500">Apri</span>
+          </button>
+
+          <!-- 3. Modalità (intero tile cliccabile: Scuro -> Chiaro -> Sistema) -->
+          <button id="cycleThemeModeBtn" class="w-full text-left rounded-2xl p-4 ${cardBg} flex items-center justify-between hover:opacity-90 transition">
+            <div>
+              <div class="font-bold text-sm">Modalità — ${state.themeMode === "DARK" ? "Default: Scuro" : (state.themeMode === "LIGHT" ? "Default: Chiaro" : "Default: Sistema")}</div>
+              <div class="${mutedText}">${state.themeMode === "SYSTEM" ? "Sincronizzata con il sistema Android" : "Tocca l'intero riquadro per cambiare (Scuro → Chiaro → Sistema)"}</div>
+            </div>
+            <span class="font-bold text-emerald-500">${state.themeMode === "DARK" ? "Scuro" : (state.themeMode === "LIGHT" ? "Chiaro" : "Sistema")}</span>
+          </button>
+
+          <!-- 4. Caricamento dati -->
+          <div class="rounded-2xl p-4 ${cardBg} space-y-2.5">
+            <div class="font-bold text-sm">Caricamento dati</div>
+            <div class="${mutedText}">Non avendo un account, tutti i dati restano salvati in locale sul dispositivo. Puoi scaricare il file profilo (.json) e caricarlo su una nuova installazione.</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="downloadProfileBtn" class="py-2 rounded-xl bg-emerald-700 text-white font-semibold">Scarica profilo</button>
+              <label class="py-2 rounded-xl border border-white/20 font-semibold text-center cursor-pointer">
+                Carica profilo
+                <input id="uploadProfileInput" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+            </div>
+            ${state.profileMsg ? `<div class="text-emerald-500 font-semibold">${state.profileMsg}</div>` : ""}
+          </div>
+
+          <!-- 5. Info, Privacy e Note Legali -->
+          <button id="openInfoBtn" class="w-full text-left rounded-2xl p-4 ${cardBg} flex items-center justify-between hover:opacity-90 transition">
+            <div>
+              <div class="font-bold text-sm">Info, Privacy e Note Legali</div>
+              <div class="${mutedText}">Conformità GDPR, funzionamento offline e disclaimer →</div>
+            </div>
+            <span class="font-bold text-emerald-500">Apri</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function extractDominantColorFromFile(file, callback) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 64; canvas.height = 64;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, 64, 64);
+          const data = ctx.getImageData(12, 12, 40, 40).data;
+          const counts = {}, sumR = {}, sumG = {}, sumB = {};
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i+1], b = data[i+2];
+            const k = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+            counts[k] = (counts[k] || 0) + 1;
+            sumR[k] = (sumR[k] || 0) + r;
+            sumG[k] = (sumG[k] || 0) + g;
+            sumB[k] = (sumB[k] || 0) + b;
+          }
+          let topK = null, topC = -1;
+          for (const k in counts) { if (counts[k] > topC) { topC = counts[k]; topK = k; } }
+          if (topK !== null) {
+            const rr = Math.round(sumR[topK] / topC).toString(16).padStart(2, "0");
+            const gg = Math.round(sumG[topK] / topC).toString(16).padStart(2, "0");
+            const bb = Math.round(sumB[topK] / topC).toString(16).padStart(2, "0");
+            callback(`#${rr}${gg}${bb}`.toUpperCase());
+          }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function render() {
+      syncPhoneDark();
+      const frame = document.getElementById("phoneFrame");
+      frame.className = `w-full max-w-[390px] rounded-[38px] border-[5px] border-neutral-800 shadow-2xl overflow-hidden transition-colors flex flex-col ${
+        phoneDark ? "bg-[#111412] text-[#E1E3DF]" : "bg-[#F7F9F7] text-[#191C1A]"
+      }`;
+      document.getElementById("togglePhoneTheme").textContent = `Modalità: ${phoneDark ? "Scura" : "Chiara"}`;
+
+      const cardBg = phoneDark ? "bg-[#1C221E]" : "bg-white shadow-sm";
+      const mutedText = phoneDark ? "text-[#A7B2A8]" : "text-[#4D574F]";
+      const screen = document.getElementById("phoneScreen");
+
+      if (state.tab === "onboarding") screen.innerHTML = renderOnboarding(cardBg, mutedText);
+      else if (state.tab === "home") screen.innerHTML = renderHome(cardBg, mutedText);
+      else if (state.tab === "calendar") screen.innerHTML = renderCalendar(cardBg, mutedText);
+      else if (state.tab === "stats") screen.innerHTML = renderStats(cardBg, mutedText);
+      else if (state.tab === "wallet") screen.innerHTML = renderWallet(cardBg, mutedText);
+      else if (state.tab === "shiftDetail") screen.innerHTML = renderShiftDetail(cardBg, mutedText);
+      else if (state.tab === "interventionForm") screen.innerHTML = renderInterventionForm(cardBg, mutedText);
+      else if (state.tab === "codiciRef") screen.innerHTML = renderCodiciRef(cardBg, mutedText);
+      else if (state.tab === "info") screen.innerHTML = renderInfo(cardBg, mutedText);
+      else screen.innerHTML = renderSettings(cardBg, mutedText);
+
+      const nav = document.getElementById("bottomNav");
+      nav.style.display = ["home", "calendar", "stats"].includes(state.tab) ? "grid" : "none";
+      const navMeta = {
+        home: ["Home", ICONS.home],
+        calendar: ["Calendario", ICONS.calendar],
+        stats: ["Statistiche", ICONS.stats]
+      };
+      nav.querySelectorAll(".nav-btn").forEach(btn => {
+        const key = btn.dataset.tab;
+        const active = key === state.tab;
+        const [label, iconSvg] = navMeta[key];
+        const pillBg = active ? (phoneDark ? "bg-[#0A5127] text-[#C6F7D4]" : "bg-[#D7F3DF] text-[#072914]") : "bg-transparent";
+        const txtCls = active ? "font-bold text-emerald-700" : mutedText;
+        btn.className = `nav-btn flex flex-col items-center gap-0.5 py-1 rounded-xl transition ${txtCls}`;
+        btn.innerHTML = `<span class="px-4 py-1 rounded-full ${pillBg} transition-all">${iconSvg}</span><span>${label}</span>`;
+      });
+
+      wireEvents();
+    }
+
+    function wireEvents() {
+      document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+      document.querySelectorAll("[data-open-stats]").forEach(b => b.onclick = () => { state.tab = "stats"; render(); });
+      const os = document.getElementById("openSettingsBtn");
+      if (os) os.onclick = () => { state.tab = "settings"; render(); };
+      const itb = document.getElementById("inlineThemeBtn");
+      if (itb) itb.onclick = () => { state.themeMode = phoneDark ? "LIGHT" : "DARK"; render(); };
+
+      document.querySelectorAll("[data-grid-date]").forEach(b => b.onclick = () => {
+        state.selectedGridDate = state.selectedGridDate === b.dataset.gridDate ? null : b.dataset.gridDate;
+        render();
+      });
+      const closeGrid = document.getElementById("closeGridPreview");
+      if (closeGrid) closeGrid.onclick = () => { state.selectedGridDate = null; render(); };
+
+      document.querySelectorAll("[data-open-id]").forEach(b => b.onclick = () => {
+        state.activeShiftId = Number(b.dataset.openId); state.tab = "shiftDetail"; render();
+      });
+      document.querySelectorAll("[data-open-night]").forEach(b => b.onclick = () => openOrCreateNight(b.dataset.openNight));
+      document.querySelectorAll("[data-skip-night]").forEach(b => b.onclick = () => {
+        const iso = b.dataset.skipNight;
+        const hrs = nightHours(iso);
+        state.shifts.unshift({ id: state.nextId++, date: iso, kind: "Guardia notturna", supportSquad: "", start: hrs.start, end: hrs.end, role: state.defaultRole, status: "SALTATA", stations: [], interventions: [] });
+        render();
+      });
+      document.querySelectorAll("[data-clear-skip]").forEach(b => b.onclick = () => {
+        const sid = Number(b.dataset.clearSkip);
+        const s = state.shifts.find(x => x.id === sid);
+        if (s) {
+          if (!s.stations.length && !s.interventions.length) {
+            state.shifts = state.shifts.filter(x => x.id !== sid);
+          } else {
+            s.status = s.date < TODAY ? "COMPLETATA" : "PROGRAMMATA";
+          }
+          render();
+        }
+      });
+
+      const openNext = document.getElementById("openNextShiftBtn");
+      if (openNext) openNext.onclick = () => openOrCreateNight(openNext.dataset.iso);
+
+      document.querySelectorAll("[data-cal-date]").forEach(b => b.onclick = () => { state.selectedCalDate = b.dataset.calDate; state.showSupportDialog = false; state.showAssistenzaDialog = false; render(); });
+      const prevM = document.getElementById("prevMonthBtn");
+      if (prevM) prevM.onclick = () => { if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--; render(); };
+      const nextM = document.getElementById("nextMonthBtn");
+      if (nextM) nextM.onclick = () => { if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++; render(); };
+
+      const addFest = document.getElementById("addFestiveBtn");
+      if (addFest) addFest.onclick = () => {
+        const st = state.selectedCalDate < TODAY ? "SALTATA" : "PROGRAMMATA";
+        const ns = { id: state.nextId++, date: state.selectedCalDate, kind: "Guardia festiva diurna", supportSquad: "", start: "08:00", end: "19:00", role: state.defaultRole, status: st, stations: [], interventions: [] };
+        state.shifts.unshift(ns); state.activeShiftId = ns.id; state.tab = "shiftDetail"; render();
+      };
+      const addSupp = document.getElementById("addSupportBtn");
+      if (addSupp) addSupp.onclick = () => { state.showSupportDialog = !state.showSupportDialog; state.showAssistenzaDialog = false; render(); };
+      document.querySelectorAll("[data-sq-num]").forEach(b => b.onclick = () => { state.supportSquadNum = Number(b.dataset.sqNum); render(); });
+      const cancelSupp = document.getElementById("cancelSupportBtn");
+      if (cancelSupp) cancelSupp.onclick = () => { state.showSupportDialog = false; render(); };
+      const confirmSupp = document.getElementById("confirmSupportBtn");
+      if (confirmSupp) confirmSupp.onclick = () => {
+        const hrs = nightHours(state.selectedCalDate);
+        const st = state.selectedCalDate < TODAY ? "SALTATA" : "PROGRAMMATA";
+        const ns = { id: state.nextId++, date: state.selectedCalDate, kind: "Supporto altra squadra", supportSquad: `Squadra ${state.supportSquadNum}`, start: hrs.start, end: hrs.end, role: state.defaultRole, status: st, stations: [], interventions: [] };
+        state.shifts.unshift(ns); state.showSupportDialog = false; state.activeShiftId = ns.id; state.tab = "shiftDetail"; render();
+      };
+      const addAss = document.getElementById("addAssistenzaBtn");
+      if (addAss) addAss.onclick = () => { state.showAssistenzaDialog = !state.showAssistenzaDialog; state.showSupportDialog = false; render(); };
+      document.querySelectorAll("[data-ass-st]").forEach(b => b.onclick = () => { state.assStation = b.dataset.assSt; render(); });
+      const cancelAss = document.getElementById("cancelAssBtn");
+      if (cancelAss) cancelAss.onclick = () => { state.showAssistenzaDialog = false; render(); };
+      const confirmAss = document.getElementById("confirmAssBtn");
+      if (confirmAss) confirmAss.onclick = () => {
+        const ev = (document.getElementById("assEventInput")?.value || "").trim() || "Assistenza sanitaria";
+        const sTime = (document.getElementById("assStartInput")?.value || "").trim() || "08:00";
+        const eTime = (document.getElementById("assEndInput")?.value || "").trim() || "18:00";
+        const st = state.selectedCalDate < TODAY ? "COMPLETATA" : "PROGRAMMATA";
+        state.shifts.unshift({
+          id: state.nextId++,
+          date: state.selectedCalDate,
+          kind: "Assistenza sanitaria",
+          supportSquad: ev,
+          start: sTime,
+          end: eTime,
+          role: state.defaultRole,
+          status: st,
+          stations: [{ code: state.assStation, type: "ASSISTENZA", location: ev, checklistDone: false }],
+          interventions: []
+        });
+        state.showAssistenzaDialog = false;
+        render();
+      };
+
+      document.querySelectorAll("[data-stat-period]").forEach(b => b.onclick = () => { state.statsPeriod = b.dataset.statPeriod; render(); });
+      const prevSP = document.getElementById("prevStatPeriod");
+      if (prevSP) prevSP.onclick = () => {
+        if (state.statsPeriod === "YEAR") state.statsYear--;
+        else { if (state.statsMonth === 0) { state.statsMonth = 11; state.statsYear--; } else state.statsMonth--; }
+        render();
+      };
+      const nextSP = document.getElementById("nextStatPeriod");
+      if (nextSP) nextSP.onclick = () => {
+        if (state.statsPeriod === "YEAR") state.statsYear++;
+        else { if (state.statsMonth === 11) { state.statsMonth = 0; state.statsYear++; } else state.statsMonth++; }
+        render();
+      };
+
+      document.querySelectorAll("[data-chart]").forEach(b => b.onclick = () => {
+        const c = b.dataset.chart, seg = b.dataset.seg;
+        state.statsSelected[c] = state.statsSelected[c] === seg ? null : seg;
+        render();
+      });
+
+      const backHome = document.getElementById("backHomeBtn");
+      if (backHome) backHome.onclick = () => { state.statusMenuOpen = false; state.stationMenuOpen = false; state.tab = "home"; render(); };
+
+      const tsm = document.getElementById("toggleStatusMenuBtn");
+      if (tsm) tsm.onclick = () => { state.statusMenuOpen = !state.statusMenuOpen; state.stationMenuOpen = false; render(); };
+      const tstm = document.getElementById("toggleStationMenuBtn");
+      if (tstm) tstm.onclick = () => { state.stationMenuOpen = !state.stationMenuOpen; state.statusMenuOpen = false; render(); };
+
+      document.querySelectorAll("[data-add-station]").forEach(b => b.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        const st = STATIONS.find(x => x.code === b.dataset.addStation);
+        if (shift && st && !shift.stations.some(x => x.code.toUpperCase() === st.code.toUpperCase())) {
+          shift.stations.push({ ...st, checklistDone: false });
+          if (shift.date < TODAY && shift.kind !== "Assistenza sanitaria") shift.status = "COMPLETATA";
+        }
+        state.stationMenuOpen = false;
+        render();
+      });
+      document.querySelectorAll("[data-chk-station]").forEach(b => b.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        const st = shift?.stations[Number(b.dataset.chkStation)];
+        if (st) { st.checklistDone = !st.checklistDone; render(); }
+      });
+      document.querySelectorAll("[data-rm-station]").forEach(b => b.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift) {
+          shift.stations.splice(Number(b.dataset.rmStation), 1);
+          if (shift.date < TODAY && shift.kind !== "Assistenza sanitaria" && !shift.stations.length) {
+            shift.status = "SALTATA";
+          }
+          render();
+        }
+      });
+      document.querySelectorAll("[data-detail-ass-st]").forEach(b => b.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift && shift.kind === "Assistenza sanitaria") {
+          shift.stations = [{ code: b.dataset.detailAssSt, type: "ASSISTENZA", location: shift.supportSquad || "Evento", checklistDone: false }];
+          render();
+        }
+      });
+      const saveAssD = document.getElementById("saveAssDetailBtn");
+      if (saveAssD) saveAssD.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift) {
+          shift.supportSquad = (document.getElementById("detailAssEvent")?.value || "").trim() || "Assistenza sanitaria";
+          shift.start = (document.getElementById("detailAssStart")?.value || "").trim() || shift.start;
+          shift.end = (document.getElementById("detailAssEnd")?.value || "").trim() || shift.end;
+          if (shift.stations[0]) shift.stations[0].location = shift.supportSquad;
+          state.tab = "calendar";
+          render();
+        }
+      };
+      const delShiftD = document.getElementById("delShiftDetailBtn");
+      if (delShiftD) delShiftD.onclick = () => {
+        state.shifts = state.shifts.filter(s => s.id !== state.activeShiftId);
+        state.activeShiftId = null;
+        state.tab = "calendar";
+        render();
+      };
+      document.querySelectorAll("[data-toggle-iv]").forEach(el => el.onclick = () => {
+        const id = Number(el.dataset.toggleIv);
+        state.expandedIvId = state.expandedIvId === id ? null : id;
+        render();
+      });
+      document.querySelectorAll("[data-edit-iv]").forEach(b => b.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        const iv = shift?.interventions.find(i => i.id === Number(b.dataset.editIv));
+        if (iv) {
+          state.editingIvId = iv.id;
+          state.formDraft = {
+            station: iv.station || shift.stations[0]?.code || "410",
+            severity: iv.severity || "Verde",
+            returnOutcome: iv.returnOutcome ?? iv.severity ?? "Verde",
+            returnCustomized: Boolean(iv.returnOutcome && iv.returnOutcome !== iv.severity),
+            locationCode: iv.locationCode ?? "K",
+            classCode: iv.classCode || "",
+            foundCode: iv.foundCode || "",
+            proc: [...(iv.proc || [])],
+            equip: [...(iv.equip || [])]
+          };
+          state.tab = "interventionForm";
+          render();
+        }
+      });
+      document.querySelectorAll("[data-del-iv]").forEach(b => b.onclick = () => {
+        const id = Number(b.dataset.delIv);
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift) {
+          shift.interventions = shift.interventions.filter(i => i.id !== id);
+          if (state.expandedIvId === id) state.expandedIvId = null;
+          render();
+        }
+      });
+
+      const ocr = document.getElementById("openCodiciRefBtn");
+      if (ocr) ocr.onclick = () => { state.tab = "codiciRef"; render(); };
+
+      const qAddSec = document.getElementById("quickAddSecHomeBtn");
+      if (qAddSec) qAddSec.onclick = () => {
+        const sid = Number(qAddSec.dataset.shiftId);
+        const shift = state.shifts.find(s => s.id === sid);
+        if (shift) {
+          shift.interventions.push({ id: state.nextId++, isSecondary: true, station: "Secondari" });
+          render();
+        }
+      };
+
+      document.querySelectorAll("[data-set-status]").forEach(b => b.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift) { shift.status = b.dataset.setStatus; }
+        state.statusMenuOpen = false;
+        render();
+      });
+
+      const addSecDetail = document.getElementById("addSecondaryTripBtn");
+      if (addSecDetail) addSecDetail.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift) {
+          shift.interventions.push({ id: state.nextId++, isSecondary: true, station: "Secondari" });
+          render();
+        }
+      };
+
+      const rsi = document.getElementById("refSearchInput");
+      if (rsi) rsi.oninput = () => {
+        const pos = rsi.selectionStart;
+        state.refQuery = rsi.value;
+        render();
+        const el = document.getElementById("refSearchInput");
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      };
+      document.querySelectorAll("[data-ref-tab]").forEach(b => b.onclick = () => { state.refTab = b.dataset.refTab; render(); });
+      document.querySelectorAll("[data-ref-cls]").forEach(b => b.onclick = () => {
+        const c = b.dataset.refCls;
+        state.refExpanded[c] = !state.refExpanded[c];
+        render();
+      });
+
+      document.querySelectorAll("[data-ref-pat]").forEach(b => b.onclick = () => {
+        const pc = b.dataset.refPat;
+        state.refPatExpanded[pc] = !state.refPatExpanded[pc];
+        render();
+      });
+
+      const act1 = document.getElementById("openActiveShiftTile1");
+      if (act1) act1.onclick = () => openOrCreateNight(act1.dataset.iso);
+      const act2 = document.getElementById("openActiveShiftTile2");
+      if (act2) act2.onclick = () => openOrCreateNight(act2.dataset.iso);
+      const qAddHome = document.getElementById("quickAddIvHomeBtn");
+      if (qAddHome) qAddHome.onclick = () => {
+        const sid = Number(qAddHome.dataset.shiftId);
+        const shift = state.shifts.find(s => s.id === sid);
+        if (shift) {
+          state.activeShiftId = sid;
+          state.editingIvId = null;
+          state.formDraft = {
+            station: shift.stations[0]?.code || "410",
+            severity: "Verde", returnOutcome: "Verde", returnCustomized: false,
+            locationCode: "K", classCode: "", foundCode: "", proc: ["66"], equip: []
+          };
+          state.tab = "interventionForm";
+          render();
+        }
+      };
+
+      const newIv = document.getElementById("newInterventionBtn");
+      if (newIv) newIv.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        state.editingIvId = null;
+        // Default: Verde, Rientro=Verde (auto-copia), K (casa), 66 Supporto psicologico
+        state.formDraft = {
+          station: shift?.stations[0]?.code || "410",
+          severity: "Verde", returnOutcome: "Verde", returnCustomized: false,
+          locationCode: "K", classCode: "", foundCode: "", proc: ["66"], equip: []
+        };
+        state.tab = "interventionForm";
+        render();
+      };
+
+      const backShift = document.getElementById("backShiftBtn");
+      if (backShift) backShift.onclick = () => { state.tab = "shiftDetail"; render(); };
+
+      document.querySelectorAll("[data-iv-station]").forEach(b => b.onclick = () => { state.formDraft.station = b.dataset.ivStation; render(); });
+      document.querySelectorAll("[data-sev]").forEach(b => b.onclick = () => {
+        state.formDraft.severity = b.dataset.sev;
+        if (!state.formDraft.returnCustomized) {
+          state.formDraft.returnOutcome = b.dataset.sev;
+        }
+        render();
+      });
+      document.querySelectorAll("[data-ret]").forEach(b => b.onclick = () => {
+        state.formDraft.returnCustomized = true;
+        state.formDraft.returnOutcome = state.formDraft.returnOutcome === b.dataset.ret ? "" : b.dataset.ret;
+        render();
+      });
+      document.querySelectorAll("[data-loc]").forEach(b => b.onclick = () => {
+        state.formDraft.locationCode = state.formDraft.locationCode === b.dataset.loc ? "" : b.dataset.loc;
+        render();
+      });
+      document.querySelectorAll("[data-proc]").forEach(b => b.onclick = () => {
+        const c = b.dataset.proc;
+        state.formDraft.proc = state.formDraft.proc.includes(c) ? state.formDraft.proc.filter(x => x !== c) : [...state.formDraft.proc, c];
+        render();
+      });
+      document.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => {
+        const eq = b.dataset.eq;
+        state.formDraft.equip = state.formDraft.equip.includes(eq) ? state.formDraft.equip.filter(x => x !== eq) : [...state.formDraft.equip, eq];
+        render();
+      });
+
+      const ivCls = document.getElementById("ivClass");
+      if (ivCls) ivCls.onchange = () => { state.formDraft.classCode = ivCls.value; state.formDraft.foundCode = ""; render(); };
+      const ivFnd = document.getElementById("ivFound");
+      if (ivFnd) ivFnd.onchange = () => { state.formDraft.foundCode = ivFnd.value; };
+
+      const saveIv = document.getElementById("saveIvBtn");
+      if (saveIv) saveIv.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        if (shift) {
+          if (state.editingIvId) {
+            const idx = shift.interventions.findIndex(i => i.id === state.editingIvId);
+            if (idx >= 0) {
+              shift.interventions[idx] = { id: state.editingIvId, ...state.formDraft };
+              state.expandedIvId = state.editingIvId;
+            }
+            state.editingIvId = null;
+          } else {
+            const newId = state.nextId++;
+            shift.interventions.push({ id: newId, ...state.formDraft });
+            state.expandedIvId = null;
+          }
+          state.tab = "shiftDetail";
+          render();
+        }
+      };
+      const saveSecIv = document.getElementById("saveSecondaryIvBtn");
+      if (saveSecIv) saveSecIv.onclick = () => {
+        const shift = state.shifts.find(s => s.id === state.activeShiftId);
+        state.editingIvId = null;
+        if (shift) { shift.interventions.push({ id: state.nextId++, isSecondary: true, station: "Secondari" }); state.tab = "shiftDetail"; render(); }
+      };
+
+      const bsBtn = document.getElementById("backSettingsBtn");
+      if (bsBtn) bsBtn.onclick = () => { state.tab = "settings"; render(); };
+      const otsBtn = document.getElementById("openTessereBtn");
+      if (otsBtn) otsBtn.onclick = () => { state.tab = "wallet"; state.showWalletForm = false; render(); };
+
+      const twf = document.getElementById("toggleWalletFormBtn");
+      if (twf) twf.onclick = () => {
+        state.showWalletForm = !state.showWalletForm;
+        state.editingCardId = null;
+        state.draftAccentHex = "";
+        state.draftScanHint = "";
+        render();
+      };
+      document.querySelectorAll("[data-edit-card]").forEach(b => b.onclick = () => {
+        const id = Number(b.dataset.editCard);
+        const card = state.walletCards.find(c => c.id === id);
+        if (card) {
+          state.editingCardId = id;
+          state.showWalletForm = true;
+          state.draftAccentHex = card.accentHex || "";
+          state.draftScanHint = "";
+          render();
+        }
+      });
+      document.querySelectorAll("[data-del-card]").forEach(b => b.onclick = () => {
+        const id = Number(b.dataset.delCard);
+        state.walletCards = state.walletCards.filter(c => c.id !== id);
+        if (state.editingCardId === id) {
+          state.editingCardId = null;
+          state.showWalletForm = false;
+        }
+        render();
+      });
+      const sfi = document.getElementById("scanFileInput");
+      if (sfi) sfi.onchange = e => {
+        const f = e.target.files?.[0];
+        if (f) extractDominantColorFromFile(f, hex => {
+          state.draftAccentHex = hex;
+          state.draftScanHint = "Colore reale estratto dalla foto (su Android l'OCR legge anche intestatario, matricola, ente e scadenza)";
+          render();
+        });
+      };
+      document.querySelectorAll("[data-demo-scan]").forEach(b => b.onclick = () => {
+        const kind = b.dataset.demoScan;
+        if (kind === "cvto") {
+          state.draftAccentHex = "#F0F3F1";
+          state.draftScanHint = "OCR offline simulato: estratti dati Tessera Socio CV Torino";
+          document.getElementById("wCat").value = "Socio Volontario / Soccorritore";
+          document.getElementById("wTitle").value = "Tessera Socio Volontario";
+          document.getElementById("wHolder").value = "Nome Cognome";
+          document.getElementById("wNum").value = "V0000";
+          document.getElementById("wIssuer").value = "Croce Verde Torino • ANPAS";
+          document.getElementById("wIssue").value = "2026-05-19";
+          document.getElementById("wExp").value = "";
+        } else {
+          state.draftAccentHex = "#A61C1C";
+          state.draftScanHint = "OCR offline simulato: estratti dati Brevetto BLSD";
+          document.getElementById("wCat").value = "Brevetto BLSD";
+          document.getElementById("wTitle").value = "Brevetto BLSD";
+          document.getElementById("wHolder").value = "Nome Cognome";
+          document.getElementById("wNum").value = "290000/BLSD";
+          document.getElementById("wIssuer").value = "Ente Formatore BLSD";
+          document.getElementById("wIssue").value = "2024-12-02";
+          document.getElementById("wExp").value = "2026-12-20";
+        }
+      });
+      const csc = document.getElementById("clearScanColorBtn");
+      if (csc) csc.onclick = () => { state.draftAccentHex = ""; state.draftScanHint = ""; render(); };
+      const swb = document.getElementById("saveWalletBtn");
+      if (swb) swb.onclick = () => {
+        const catLabel = document.getElementById("wCat").value;
+        const title = document.getElementById("wTitle").value.trim() || catLabel;
+        const holderName = document.getElementById("wHolder").value.trim();
+        const cardNumber = document.getElementById("wNum").value.trim();
+        const issuer = document.getElementById("wIssuer").value.trim() || "Ente erogatore";
+        const issueDate = document.getElementById("wIssue").value.trim();
+        const expiry = document.getElementById("wExp").value.trim();
+        if (state.editingCardId) {
+          const idx = state.walletCards.findIndex(c => c.id === state.editingCardId);
+          if (idx >= 0) {
+            state.walletCards[idx] = {
+              id: state.editingCardId, title, catLabel, holderName, cardNumber, issuer, issueDate, expiry,
+              accentHex: state.draftAccentHex, scanned: Boolean(state.draftAccentHex)
+            };
+          }
+        } else {
+          state.walletCards.unshift({
+            id: state.nextId++, title, catLabel, holderName, cardNumber, issuer, issueDate, expiry,
+            accentHex: state.draftAccentHex, scanned: Boolean(state.draftAccentHex)
+          });
+        }
+        state.showWalletForm = false;
+        state.editingCardId = null;
+        render();
+      };
+
+      const unInput = document.getElementById("userNameInput");
+      if (unInput) unInput.oninput = () => {
+        const pos = unInput.selectionStart;
+        state.userName = unInput.value;
+        render();
+        const el = document.getElementById("userNameInput");
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      };
+      document.querySelectorAll("[data-my-squad]").forEach(b => b.onclick = () => {
+        const sq = Number(b.dataset.mySquad);
+        state.squadNumber = sq;
+        state.anchorDate = addDays("2026-12-06", sq % 9);
+        const upcoming = upcomingNightsForAnchor(state.anchorDate, 1);
+        if (upcoming.length) state.selectedCalDate = upcoming[0];
+        render();
+      });
+      const oib = document.getElementById("openInfoBtn");
+      if (oib) oib.onclick = () => { state.tab = "info"; render(); };
+      const bsf = document.getElementById("backSettingsFromInfoBtn");
+      if (bsf) bsf.onclick = () => { state.tab = "settings"; render(); };
+
+      const onbName = document.getElementById("onbNameInput");
+      if (onbName) onbName.oninput = () => {
+        const pos = onbName.selectionStart;
+        state.onbName = onbName.value;
+        render();
+        const el = document.getElementById("onbNameInput");
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      };
+      document.querySelectorAll("[data-onb-squad]").forEach(b => b.onclick = () => {
+        state.onbSquad = Number(b.dataset.onbSquad);
+        render();
+      });
+      const onbStart = document.getElementById("onbStartBtn");
+      if (onbStart) onbStart.onclick = () => {
+        state.userName = state.onbName.trim();
+        state.squadNumber = state.onbSquad;
+        state.anchorDate = addDays("2026-12-06", state.onbSquad % 9);
+        const upcoming = upcomingNightsForAnchor(state.anchorDate, 1);
+        if (upcoming.length) state.selectedCalDate = upcoming[0];
+        state.tab = "home";
+        render();
+      };
+      const onbUp = document.getElementById("onbUploadInput");
+      if (onbUp) onbUp.onchange = e => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          try {
+            const p = JSON.parse(ev.target.result);
+            if (typeof p.userName === "string") state.userName = p.userName;
+            if (p.squadNumber >= 1 && p.squadNumber <= 9) {
+              state.squadNumber = p.squadNumber;
+              state.anchorDate = addDays("2026-12-06", p.squadNumber % 9);
+            }
+            if (Array.isArray(p.walletCards)) state.walletCards = p.walletCards;
+            if (Array.isArray(p.shifts)) state.shifts = p.shifts;
+            state.onbErr = "";
+            state.tab = "home";
+          } catch (_) {
+            state.onbErr = "File JSON non valido";
+          }
+          render();
+        };
+        r.readAsText(f);
+      };
+      const ctm = document.getElementById("cycleThemeModeBtn");
+      if (ctm) ctm.onclick = () => {
+        state.themeMode = state.themeMode === "DARK" ? "LIGHT" : (state.themeMode === "LIGHT" ? "SYSTEM" : "DARK");
+        render();
+      };
+
+      const dpb = document.getElementById("downloadProfileBtn");
+      if (dpb) dpb.onclick = () => {
+        const payload = JSON.stringify({
+          userName: state.userName,
+          squadNumber: state.squadNumber,
+          anchorDate: state.anchorDate,
+          walletCards: state.walletCards,
+          shifts: state.shifts
+        }, null, 2);
+        const blob = new Blob([payload], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `profilo_cv_torino_${TODAY}.json`;
+        a.click();
+        state.profileMsg = "File profilo scaricato (.json)";
+        render();
+      };
+      const upi = document.getElementById("uploadProfileInput");
+      if (upi) upi.onchange = e => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          try {
+            const p = JSON.parse(ev.target.result);
+            if (typeof p.userName === "string") state.userName = p.userName;
+            if (p.squadNumber >= 1 && p.squadNumber <= 9) {
+              state.squadNumber = p.squadNumber;
+              state.anchorDate = addDays("2026-12-06", p.squadNumber % 9);
+            }
+            if (Array.isArray(p.walletCards)) state.walletCards = p.walletCards;
+            if (Array.isArray(p.shifts)) state.shifts = p.shifts;
+            state.profileMsg = "Profilo caricato con successo!";
+          } catch (_) {
+            state.profileMsg = "File JSON non valido";
+          }
+          render();
+        };
+        r.readAsText(f);
+      };
+    }
+
+    document.getElementById("openOnboardingDemoBtn").onclick = () => {
+      state.onbName = state.userName || "";
+      state.onbSquad = state.squadNumber || 9;
+      state.onbErr = "";
+      state.tab = "onboarding";
+      render();
+    };
+    document.getElementById("toggleSimShiftBtn").onclick = () => {
+      state.simulateInGuardia = !state.simulateInGuardia;
+      if (state.simulateInGuardia && !state.shifts.some(s => s.date === TODAY)) {
+        state.shifts.unshift({
+          id: state.nextId++,
+          date: TODAY,
+          kind: "Guardia notturna",
+          supportSquad: "",
+          start: "20:00",
+          end: "07:00",
+          role: state.defaultRole,
+          status: "PROGRAMMATA",
+          stations: [{ code: "410", type: "MSB", location: "Sede CV TO", checklistDone: true }],
+          interventions: [
+            { id: state.nextId++, station: "410", severity: "Giallo", returnOutcome: "Giallo", locationCode: "K", classCode: "03", foundCode: "033", proc: ["09", "65", "66"], equip: ["Ossigeno (O2)"] },
+            { id: state.nextId++, station: "410", severity: "Verde", returnOutcome: "Verde", locationCode: "K", classCode: "01", foundCode: "004", proc: ["48", "66"], equip: ["Sedia portantina"] }
+          ]
+        });
+      }
+      const btn = document.getElementById("toggleSimShiftBtn");
+      btn.textContent = state.simulateInGuardia ? "Stato: IN GUARDIA" : "Stato: Fuori turno";
+      state.tab = "home";
+      render();
+    };
+    document.getElementById("togglePhoneTheme").onclick = () => {
+      state.themeMode = phoneDark ? "LIGHT" : "DARK";
+      render();
+    };
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        if (state.themeMode === "SYSTEM") render();
+      });
+    }
+    document.getElementById("resetDemoBtn").onclick = () => {
+      initDemoState();
+      document.getElementById("toggleSimShiftBtn").textContent = "Stato: Fuori turno";
+      render();
+    };
+
+    initDemoState();
+    render();
+  </script>
+</body>
+</html>

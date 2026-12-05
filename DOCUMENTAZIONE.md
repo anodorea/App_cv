@@ -97,17 +97,19 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 - Estricatore per traumatizzati (KED)
 - Set di collari cervicali (varie misure)
 - Steccobende a depressione (tre misure e pompa)
+- Pedimate
 
 ### Base — Vie Aeree, Ossigeno e Rianimazione
 - Impianto / bombole di ossigeno (fisse e portatili)
 - Aspiratore portatile a batteria
+- Ambu
 - DAE (Defibrillatore Semiautomatico Esterno)
 
 ### Avanzata (`MSA1` / `MSA2`) — solo azioni di competenza del soccorritore
 - Monitoraggio base LP15
 - Monitoraggio 12 derivazioni LP15
 - Deflussaggio
-- LUCAS 3
+- Lucas
 
 *(Su postazione **Base** l'app mostra solo i presidi Base; su postazione **MSA** mostra sia quelli Base che questi 4 presidi Avanzata. Altre manovre sanitarie, es. intubazione, restano annotabili nelle **Prestazioni 118**. In **Impostazioni** è sempre possibile aggiungere presidi personalizzati.)*
 
@@ -115,17 +117,20 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 
 ## 6. Schermate Principali (Home, Calendario, Statistiche, Portafoglio)
 
+- **Configurazione iniziale (Onboarding al primo avvio)**:
+  - Solo al primo avvio su una nuova installazione compare la schermata di benvenuto per impostare **Nome (opzionale)** e **Squadra (1–9)** oppure caricare subito un file di configurazione (`.json`). A ogni apertura successiva l'app entra direttamente in **Home**.
 - **Home**:
   - Header in **modalità scura predefinita**: in alto **Croce Verde Torino** in verde, sotto **Ciao** in bianco (eventualmente seguito dal proprio nome se impostato nelle **Impostazioni**), switch rapido **Modalità Scura / Chiara** e accesso alle **Impostazioni**.
   - Card principale e layout dinamico:
-    - **Fuori guardia**: card **PROSSIMA GUARDIA** (conto alla rovescia, data, tipologia, orario ufficiale + ritrovo `-15 min`, postazioni e pulsante rapido), griglia **Ultime guardie** a quadretti bicolore in diagonale e riepilogo **Basi vs Avanzate** / **Interventi totali** cliccabili per aprire le Statistiche.
-    - **IN GUARDIA**: card compatta con ore/minuti rimanenti, orario di fine e tasto rapido **+ Aggiungi intervento** (o **+ Aggiungi uscita** su Secondari); subito sotto compaiono due riquadri dedicati in diretta: **Interventi stasera** (sui **codici di chiamata** `R`, `G`, `V`, `B`) e **Postazione** (lievemente colorata in tinta Base/Avanzata/Secondari) con stato checklist.
+    - **Fuori guardia**: card **PROSSIMA GUARDIA** (conto alla rovescia, data, tipologia, orario ufficiale + ritrovo `-15 min`, postazioni e pulsante rapido), griglia **Ultime guardie** a quadretti bicolore in diagonale e riepilogo **Basi vs Avanzate** / **Interventi 118** calcolati sull'**anno corrente** cliccabili per aprire le Statistiche.
+    - **IN GUARDIA**: card compatta con ore/minuti rimanenti, orario di fine e tasto rapido **+ Aggiungi intervento** (o **+ Aggiungi uscita** su Secondari); subito sotto compaiono due riquadri dedicati in diretta: **Interventi stasera** (sui **codici di chiamata** `R`, `G`, `V`, `B`) e **Postazione** (intero riquadro leggermente colorato in tinta Base/Avanzata/Secondari) con stato checklist.
   - Tile di accesso rapido **Tabella Codici & Prestazioni 118**: sezioni separate per **Patologie** (toccando una singola patologia si apre a tendina l'elenco delle **prestazioni correlate solo Base**), **Prestazioni** (elenco filtrato alle **sole prestazioni Base**) e **Dinamiche & Luoghi**.
 - **Calendario**:
   - Vista mensile a cubetti con **tutti i giorni del mese**, dove i giorni di guardia riempiono l'intera casella con gli stessi identici colori e tagli diagonali della Home (e bordo colorato per le guardie future).
   - Pulsanti rapidi su ogni data per aggiungere **+ Festivo**, **+ Supporto squadra** (da `Squadra 1` a `Squadra 9`) e **+ Assistenza sanitaria (evento)** in colore **violetto** (campo Evento + postazione `MSA`, `MSB`, `PMA`, `SAP`, completamente separata dalle statistiche 118), oltre a **Rimuovi assenza** per ripristinare subito una guardia segnata assente per errore.
 - **Scheda Guardia e Interventi 118**:
-  - Modifica immediata dello **Stato guardia** con 1 tap direttamente in testa alla scheda; per le **guardie passate** non compare l'opzione *Programmata* e lo stato si aggiorna in automatico (**Assente / Non registrata** senza postazione, **Presente** non appena si assegna una postazione).
+  - Menu a tendina/popup compatto in testa alla scheda per selezionare lo stato (`Presente` / `Assente` sulle guardie passate; `Programmata` / `Presente` / `Assente` sulle future).
+  - Popup **Aggiungi postazione** filtrato automaticamente per non consentire l'inserimento di postazioni duplicate nello stesso turno.
   - Per turni o corse occasionali **Secondari**, aggiunta in 1 tap tramite **+ Secondario** / **+ Trasporto secondario** senza campi 118 superflui.
   - Nel riepilogo intervento 118 compaiono direttamente i riquadri colorati con codice e lettera località (es. `02K → 024K`); toccando la riga si apre **a tendina** il dettaglio completo (luogo, patologia presunta/riscontrata, dinamica, elenco prestazioni, presidi utilizzati e note) con i pulsanti **Modifica** (riapre il modulo precompilato) ed **Elimina**.
   - Nel modulo intervento, località predefinita `K`, chiamata predefinita `Verde` e prestazione `66 Supporto psicologico`; se non modificato manualmente, il **Rientro** copia automaticamente codice e colore della **Chiamata**; prestazioni e presidi selezionati salgono automaticamente in cima all'elenco.
@@ -135,7 +140,7 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
   - Sezione **Interventi per guardia** in fondo alla schermata: su **Totale** e **Anno** mostra la **media interventi per guardia** (generale, Base e Avanzata); su **Mese** mostra un **grafico a barre verticali** per ogni singola guardia del mese, colorato in base alla postazione e alto in proporzione al numero di interventi.
 - **Impostazioni e Tessere**:
   - Barra inferiore a **3 schede** (`Home`, `Calendario`, `Statistiche`); la sezione **Tessere** è accessibile dalle **Impostazioni**.
-  - 4 aree chiare in Impostazioni: **Profilo** (Nome opzionale + Squadra 1–9), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled per estrarre colore reale, intestatario, matricola, istituto e scadenza — mostrate direttamente con le date senza badge *Valida/Scaduta* — più modifica/eliminazione diretta), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android) e **Caricamento dati** (**Scarica profilo** e **Carica profilo** in `.json`, senza necessità di account).
+  - 5 aree chiare in Impostazioni: **Profilo** (Nome opzionale + Squadra 1–9), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled per estrarre colore reale, intestatario, matricola, istituto e scadenza — mostrate direttamente con le date senza badge *Valida/Scaduta* — più modifica/eliminazione diretta), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Caricamento dati** (**Scarica profilo** e **Carica profilo** in `.json`, senza necessità di account) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR senza alcun dato identificativo di pazienti, funzionamento 100% offline e note legali).
 
 ---
 
@@ -153,38 +158,41 @@ App_cv/
 │       ├── data/db/                  # Database SQLite locale (Room)
 │       ├── data/backup/              # Export/Import JSON per cambio telefono
 │       ├── ui/components/            # Griglia stile GitHub, selettori codici/postazioni
-│       ├── ui/screens/               # Home, Calendario, Statistiche, Portafoglio, Guardia, Intervento, Impostazioni
+│       ├── ui/screens/               # Onboarding, Home, Calendario, Statistiche, Tessere, Guardia, Intervento, Impostazioni, Info
 │       └── ui/viewmodel/             # Stato reattivo e azioni app
+├── app_preview.html                  # Simulatore interattivo apribile direttamente nel browser
 ├── Codici118CVTO.pdf                 # Tabella ufficiale codici 118 di riferimento
 └── DOCUMENTAZIONE.md                 # Questo documento
 ```
 
 ---
 
-## 8. Come Ottenere e Installare l'APK (Guida Semplice)
+## 8. Come Installare l'App da GitHub e Provarla Subito (Guida Rapida)
 
-Non serve essere programmatori. Ci sono due modi semplicissimi:
+### 0) Prova immediata senza installare nulla (Simulatore HTML)
+- Apri il file `app_preview.html` direttamente nel browser del PC o del telefono per testare subito tutte le schermate (Home, Calendario, Scheda Guardia, Statistiche, Tessere, Impostazioni, Onboarding e Info).
 
-### Metodo A — Il più facile (senza installare nulla sul PC, tramite GitHub)
-1. Crea un repository privato su **GitHub** (es. `diario-cv-torino`) e carica questa cartella `App_cv`.
-2. Apri la scheda **Actions** del repository su GitHub: partirà automaticamente il workflow **Build Android APK** (`.github/workflows/build-apk.yml`).
-3. Quando compare la spunta verde (circa 2–3 minuti), clicca sull'esecuzione completata, scorri in fondo su **Artifacts** e scarica **`Diario-CV-Torino-APK`**.
-4. Estrai il file `app-debug.apk`, invialo sul tuo **Samsung S21** (cavo USB, Drive locale o cavo diretto) e aprilo per installarlo (alla prima volta Android chiede di consentire *"Installa app sconosciute"*).
+### 1) Installazione su Android da GitHub (senza Android Studio e senza SDK sul PC)
+Il progetto è già configurato con **GitHub Actions** (`.github/workflows/build-apk.yml`), che compila automaticamente l'APK Android ad ogni *push* su `main` / `master` (oppure su richiesta manuale):
 
-### Metodo B — Da VS Code senza Android Studio (solo JDK 17 + Command-Line Tools)
-1. Installa **JDK 17**, **Android SDK Command-Line Tools** (senza l'intero Android Studio) e **`adb`** (`platform-tools`).
-2. Da terminale in VS Code compili con `gradle assembleDebug` e installi direttamente sul Samsung S21 collegato via USB con `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
-3. Se vuoi vedere lo schermo del Samsung S21 sul monitor del PC mentre testi l'app, puoi usare **`scrcpy`**.
+1. Apri il tuo repository su **GitHub** (anche direttamente dall'app o dal browser del telefono).
+2. Tocca la scheda **Actions** e seleziona il workflow **Build Android APK**.
+   - Se non vedi una compilazione recente, tocca **Run workflow → Run workflow** sul ramo `main` (o `master`) e attendi circa 2–3 minuti finché compare la spunta verde.
+3. Apri l'ultima esecuzione completata (con spunta verde), scorri in fondo alla pagina nella sezione **Artifacts** e scarica **`Diario-CV-Torino-APK`** *(richiede l'accesso al tuo account GitHub)*.
+4. Estrai il file `.zip` scaricato (su Samsung *Archivio / I miei file* basta toccare lo `.zip` → *Estrai*) per ottenere **`app-debug.apk`**.
+5. Tocca **`app-debug.apk`** per installarlo su **Samsung S21** (o sul futuro **Pixel / GrapheneOS**):
+   - Al primo avvio dell'installazione Android chiederà di consentire *"Installa app sconosciute"* per l'app Archivio/Browser usata: abilita l'opzione e conferma **Installa**.
+   - Alla prima apertura dell'app scegli **Nome (opzionale)** e **Squadra (1–9)** oppure importa un file `.json` già salvato.
+6. **Aggiornamenti futuri senza perdere i dati**: quando scarichi una nuova versione di `app-debug.apk` e la installi sopra quella esistente, tutti i turni, le tessere e le impostazioni restano conservati (per ulteriore sicurezza puoi comunque fare **Impostazioni → Scarica profilo (.json)**).
 
-### Metodo C — Con Android Studio sul PC
-1. Installa **Android Studio** (gratuito, ufficiale Google).
-2. Fai **Open** sulla cartella `App_cv` e attendi che completi il *Gradle Sync* automatico.
-3. Collega il Samsung S21 con il cavo USB (Debug USB attivo) e premi il tasto verde **Play**, oppure dal menu scegli **Build → Build Bundle(s) / APK(s) → Build APK(s)** per ottenere il file `.apk`.
+### Metodi alternativi (compilazione in locale da PC)
+- **Da terminale (JDK 17 + Android SDK Command-Line Tools)**: esegui `gradle assembleDebug` e installa via USB con `adb install -r app/build/outputs/apk/debug/app-debug.apk` (opzionale `scrcpy` per vedere lo schermo sul PC).
+- **Da Android Studio**: **Open** sulla cartella `App_cv` → attendi il *Gradle Sync* → **Play** con Debug USB attivo oppure **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 
-### Come spostare tutti i dati sul futuro Pixel 11 Pro (GrapheneOS)
-1. Sul Samsung S21 apri l'app → **Impostazioni** → **Esporta backup (.json)** e salva il file.
-2. Sul Pixel 11 Pro (GrapheneOS) installa lo stesso `.apk` e copia il file `.json`.
-3. Apri l'app → **Impostazioni** → **Importa backup (.json)** e seleziona il file: in un secondo ritroverai tutte le guardie, le postazioni, gli interventi e i presidi personalizzati.
+### Come spostare tutti i dati su un nuovo telefono (es. Pixel / GrapheneOS)
+1. Sul telefono attuale apri **Impostazioni → Caricamento dati → Scarica profilo** e salva il file `.json`.
+2. Sul nuovo telefono installa `app-debug.apk`.
+3. Alla schermata iniziale (o in **Impostazioni → Caricamento dati**) scegli **Carica file profilo (.json)** e seleziona il file esportato.
 
 ---
 

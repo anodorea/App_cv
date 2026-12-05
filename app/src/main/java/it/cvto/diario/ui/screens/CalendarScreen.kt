@@ -59,6 +59,8 @@ import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.ui.components.ShiftColorBox
 import it.cvto.diario.ui.components.resolveDayServiceBuckets
 import it.cvto.diario.ui.theme.ColorAssistenzaViolet
+import it.cvto.diario.ui.theme.ColorFutureShift
+import it.cvto.diario.ui.theme.ColorFutureShiftDark
 import it.cvto.diario.ui.theme.ColorGrayShift
 import it.cvto.diario.ui.theme.ColorGrayShiftDark
 import it.cvto.diario.ui.theme.pastelGridBgColor
@@ -120,11 +122,19 @@ fun CalendarScreen(
                     IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
                         Icon(Icons.Default.ChevronLeft, contentDescription = "Mese precedente")
                     }
-                    Text(
-                        text = currentMonth.format(monthTitleFmt).replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = currentMonth.format(monthTitleFmt).replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Squadra ${state.settings.squadNumber}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
                         Icon(Icons.Default.ChevronRight, contentDescription = "Mese successivo")
                     }
@@ -178,13 +188,16 @@ fun CalendarScreen(
                                         savedShifts.isNotEmpty() -> resolveDayServiceBuckets(savedShifts)
                                         else -> emptyList()
                                     }
-                                    val isFutureAuto = savedShifts.isEmpty() && autoNight != null && date.isAfter(today)
-                                    val isPastUnassigned = (savedShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
-                                        (savedShifts.isEmpty() && autoNight != null && !date.isAfter(today))
+                                    val nonAssShifts = savedShifts.filterNot { it.isAssistenza }
+                                    val isFutureAuto = nonAssShifts.isEmpty() && autoNight != null && date.isAfter(today)
+                                    val isPastUnassigned = (nonAssShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
+                                        (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
 
+                                    val futureBgColor = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift
                                     val primaryColor = when {
                                         dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
                                         isPastUnassigned -> grayColor
+                                        isFutureAuto -> futureBgColor
                                         else -> nonShiftCellBg
                                     }
                                     val secondaryColor = dayBuckets.getOrNull(1)?.let {
@@ -220,7 +233,7 @@ fun CalendarScreen(
                                             .then(
                                                 if (borderColor != Color.Transparent) {
                                                     Modifier.border(
-                                                        width = if (isSelected) 2.2.dp else 1.4.dp,
+                                                        width = if (isSelected) 2.2.dp else 1.6.dp,
                                                         color = borderColor,
                                                         shape = RoundedCornerShape(8.dp)
                                                     )

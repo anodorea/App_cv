@@ -44,7 +44,9 @@ import it.cvto.diario.navigation.AppRoute
 import it.cvto.diario.ui.screens.CalendarScreen
 import it.cvto.diario.ui.screens.CodiciReferenceScreen
 import it.cvto.diario.ui.screens.HomeScreen
+import it.cvto.diario.ui.screens.InfoScreen
 import it.cvto.diario.ui.screens.InterventionFormScreen
+import it.cvto.diario.ui.screens.OnboardingScreen
 import it.cvto.diario.ui.screens.SettingsScreen
 import it.cvto.diario.ui.screens.ShiftDetailScreen
 import it.cvto.diario.ui.screens.StatsScreen
@@ -91,6 +93,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 launchSingleTop = true
                 restoreState = true
             }
+        }
+
+        val startDestination = remember {
+            if (uiState.settings.onboardingCompleted) AppRoute.Home.route else AppRoute.Onboarding.route
         }
 
         Scaffold(
@@ -147,13 +153,30 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
         ) { innerPadding ->
             NavHost(
                 navController = navController,
-                startDestination = AppRoute.Home.route,
+                startDestination = startDestination,
                 modifier = Modifier.padding(innerPadding),
                 enterTransition = { fadeIn(animationSpec = tween(220)) },
                 exitTransition = { fadeOut(animationSpec = tween(160)) },
                 popEnterTransition = { fadeIn(animationSpec = tween(220)) },
                 popExitTransition = { fadeOut(animationSpec = tween(160)) }
             ) {
+                composable(AppRoute.Onboarding.route) {
+                    OnboardingScreen(
+                        onComplete = { name, squad ->
+                            viewModel.completeOnboarding(name, squad)
+                            navController.navigate(AppRoute.Home.route) {
+                                popUpTo(AppRoute.Onboarding.route) { inclusive = true }
+                            }
+                        },
+                        onImportBackup = viewModel::importBackupJson,
+                        onImportedSuccess = {
+                            navController.navigate(AppRoute.Home.route) {
+                                popUpTo(AppRoute.Onboarding.route) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+
                 composable(AppRoute.Home.route) {
                     HomeScreen(
                         state = uiState,
@@ -245,8 +268,19 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         onUpdateUserName = viewModel::updateUserName,
                         onUpdateSquadNumber = viewModel::updateSquadNumber,
                         onOpenTessere = { navController.navigate(AppRoute.Wallet.route) },
+                        onOpenInfo = { navController.navigate(AppRoute.Info.route) },
                         onExportBackup = viewModel::exportBackupJson,
                         onImportBackup = viewModel::importBackupJson
+                    )
+                }
+
+                composable(
+                    route = AppRoute.Info.route,
+                    enterTransition = { slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)) },
+                    popExitTransition = { slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(160)) }
+                ) {
+                    InfoScreen(
+                        onBack = { navController.popBackStack() }
                     )
                 }
 

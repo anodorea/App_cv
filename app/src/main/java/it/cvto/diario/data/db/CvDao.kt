@@ -37,6 +37,9 @@ interface CvDao {
     @Query("SELECT COUNT(*) FROM shift_stations WHERE shiftId = :shiftId")
     suspend fun countStationsForShift(shiftId: Long): Int
 
+    @Query("SELECT COUNT(*) FROM shift_stations WHERE shiftId = :shiftId AND UPPER(TRIM(stationCode)) = UPPER(TRIM(:stationCode))")
+    suspend fun countStationByCode(shiftId: Long, stationCode: String): Int
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM shift_stations WHERE shiftId = :shiftId")
     suspend fun nextStationOrder(shiftId: Long): Int
 

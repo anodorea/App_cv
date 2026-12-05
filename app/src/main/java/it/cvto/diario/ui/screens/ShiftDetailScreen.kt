@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -36,6 +38,8 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -315,49 +319,61 @@ fun ShiftDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val squadSuffix = if (shift.supportSquad.isNotBlank()) " — ${shift.supportSquad}" else ""
-                        Text(
-                            text = "${ShiftKind.fromCode(shift.kind).label}$squadSuffix",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text("Stato guardia (tocca per modificare subito)", style = MaterialTheme.typography.labelMedium)
                         val availableStatuses = if (isPastShift) {
                             listOf(ShiftStatus.COMPLETATA, ShiftStatus.SALTATA)
                         } else {
                             ShiftStatus.entries
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            availableStatuses.forEach { st ->
-                                val chipLabel = when {
-                                    isPastShift && st == ShiftStatus.COMPLETATA -> "Presente"
-                                    isPastShift && st == ShiftStatus.SALTATA -> "Assente / Non registrata"
-                                    else -> st.label
-                                }
-                                FilterChip(
-                                    selected = status == st.code,
-                                    onClick = {
-                                        status = st.code
-                                        onUpdateShift(
-                                            shift.copy(
-                                                startTime = startTime.trim(),
-                                                endTime = endTime.trim(),
-                                                role = role,
-                                                status = st.code,
-                                                notes = notes.trim()
-                                            )
-                                        )
-                                    },
-                                    label = { Text(chipLabel) }
-                                )
+                        val statusChipText: (ShiftStatus) -> String = { st ->
+                            when (st) {
+                                ShiftStatus.COMPLETATA -> "Presente"
+                                ShiftStatus.SALTATA -> "Assente"
+                                ShiftStatus.PROGRAMMATA -> "Programmata"
                             }
                         }
-                        if (isPastShift) {
+                        var statusMenuExpanded by remember { mutableStateOf(false) }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "Guardia passata: senza postazione resta assente/non registrata; scegliendo una postazione diventa automaticamente Presente.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "${ShiftKind.fromCode(shift.kind).label}$squadSuffix",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box {
+                                OutlinedButton(onClick = { statusMenuExpanded = true }) {
+                                    Text(statusChipText(ShiftStatus.fromCode(status)))
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                }
+                                DropdownMenu(
+                                    expanded = statusMenuExpanded,
+                                    onDismissRequest = { statusMenuExpanded = false }
+                                ) {
+                                    availableStatuses.forEach { st ->
+                                        DropdownMenuItem(
+                                            text = { Text(statusChipText(st)) },
+                                            onClick = {
+                                                statusMenuExpanded = false
+                                                status = st.code
+                                                onUpdateShift(
+                                                    shift.copy(
+                                                        startTime = startTime.trim(),
+                                                        endTime = endTime.trim(),
+                                                        role = role,
+                                                        status = st.code,
+                                                        notes = notes.trim()
+                                                    )
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -436,24 +452,7 @@ fun ShiftDetailScreen(
                 }
             }
 
-            if (bundle.orderedStations.isEmpty()) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        tonalElevation = 1.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showAddStation = true }
-                    ) {
-                        Text(
-                            text = "Nessuna postazione ancora segnata. Tocca \"Aggiungi\" per scegliere tra 003, 007, 011, 055 (CTO), 360, 400, 410, 430 o inserire un'altra postazione.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                }
-            } else {
+            if (bundle.orderedStations.isNotEmpty()) {
                 items(bundle.orderedStations, key = { it.id }) { st ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -542,22 +541,7 @@ fun ShiftDetailScreen(
                     }
                 }
 
-                if (bundle.secondaryTrips.isEmpty()) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            tonalElevation = 1.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Nessun trasporto secondario registrato. Tocca \"Trasporto secondario\" per segnarne uno.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                    }
-                } else {
+                if (bundle.secondaryTrips.isNotEmpty()) {
                     itemsIndexed(bundle.secondaryTrips, key = { _, it -> it.id }) { idx, trip ->
                         SecondaryTripCard(
                             index = idx + 1,
@@ -590,22 +574,7 @@ fun ShiftDetailScreen(
                     }
                 }
 
-                if (bundle.emergencyInterventions.isEmpty()) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            tonalElevation = 1.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Nessun intervento registrato in questa guardia.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                    }
-                } else {
+                if (bundle.emergencyInterventions.isNotEmpty()) {
                     items(bundle.emergencyInterventions, key = { it.id }) { iv ->
                         InterventionSummaryCard(
                             intervention = iv,
@@ -651,6 +620,7 @@ fun ShiftDetailScreen(
 
     if (showAddStation) {
         AddStationDialog(
+            existingStationCodes = bundle.orderedStations.map { it.stationCode }.toSet(),
             onDismiss = { showAddStation = false },
             onAddPreset = onAddPresetStation,
             onAddCustom = onAddCustomStation
