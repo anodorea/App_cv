@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -60,8 +61,10 @@ import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.ServiceBucket
 import it.cvto.diario.data.db.ShiftWithDetails
+import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSegmentedTabs
 import it.cvto.diario.ui.components.ShiftColorBox
+import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorAvanzataRed
 import it.cvto.diario.ui.theme.ColorBaseBlue
 import it.cvto.diario.ui.theme.ColorGrayShift
@@ -101,16 +104,6 @@ fun StatsScreen(
     val italianLocale = remember { Locale("it", "IT") }
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy", italianLocale) }
 
-    val stats = remember(allShifts, customEquipment, selectedPeriod, selectedYear, selectedMonth) {
-        DiarioViewModel.computeStatsForPeriod(
-            shifts = allShifts,
-            customEquipment = customEquipment,
-            period = selectedPeriod,
-            year = selectedYear,
-            yearMonth = selectedMonth
-        )
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -133,7 +126,11 @@ fun StatsScreen(
                 onSelect = { selectedPeriod = it }
             )
 
-            AnimatedVisibility(visible = selectedPeriod != StatsPeriod.TOTAL) {
+            AnimatedVisibility(
+                visible = selectedPeriod != StatsPeriod.TOTAL,
+                enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
+                exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+            ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     tonalElevation = 1.dp,
@@ -177,11 +174,24 @@ fun StatsScreen(
         }
 
         AnimatedContent(
-            targetState = selectedPeriod,
-            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(140)) },
+            targetState = Triple(selectedPeriod, selectedYear, selectedMonth),
+            transitionSpec = {
+                (fadeIn(tween(240, easing = CvMotionEasing)) +
+                    scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = CvMotionEasing))) togetherWith
+                    fadeOut(tween(140))
+            },
             label = "statsPeriodAnim",
             modifier = Modifier.weight(1f)
-        ) { _ ->
+        ) { (period, year, month) ->
+            val stats = remember(allShifts, customEquipment, period, year, month) {
+                DiarioViewModel.computeStatsForPeriod(
+                    shifts = allShifts,
+                    customEquipment = customEquipment,
+                    period = period,
+                    year = year,
+                    yearMonth = month
+                )
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 20.dp),
@@ -316,7 +326,7 @@ fun StatsScreen(
 
         item {
             InterventionsPerShiftCard(
-                period = selectedPeriod,
+                period = period,
                 stats = stats,
                 isDarkTheme = isDarkTheme
             )

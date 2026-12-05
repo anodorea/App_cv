@@ -2,6 +2,8 @@ package it.cvto.diario.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,12 +29,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
@@ -58,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,8 @@ import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.ui.components.CvCompactTopBar
+import it.cvto.diario.ui.components.CvMotionEasing
+import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorAssistenzaViolet
 import it.cvto.diario.ui.theme.ColorSecondariGreen
 import it.cvto.diario.ui.theme.CvGreenSelected
@@ -282,7 +285,9 @@ fun ShiftDetailScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(cvSpring())
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -360,7 +365,9 @@ fun ShiftDetailScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(cvSpring())
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -510,7 +517,7 @@ fun ShiftDetailScreen(
                 }
             }
 
-            // Sezione Interventi / Uscite Secondari
+            // Sezione Servizi / Trasporti Secondari
             if (bundle.isOnlySecondari) {
                 item {
                     Row(
@@ -519,14 +526,28 @@ fun ShiftDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Trasporti Secondari (${bundle.secondaryTrips.size})",
+                            text = "Servizi (${bundle.secondaryTrips.size})",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
-                        Button(onClick = onAddSecondaryTrip) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Trasporto secondario")
+                        Button(
+                            onClick = onAddSecondaryTrip,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CvGreenSelected,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Text(
+                                text = "+ Secondario",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -547,18 +568,47 @@ fun ShiftDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Interventi 118 (${bundle.emergencyInterventions.size})",
+                            text = "Servizi (${bundle.emergencyInterventions.size + bundle.secondaryTrips.size})",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = onAddSecondaryTrip) {
-                                Text("+ Secondario")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onAddSecondaryTrip,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Text(
+                                    text = "+ Secondario",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
-                            Button(onClick = onNewIntervention) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Intervento")
+                            Button(
+                                onClick = onNewIntervention,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CvGreenSelected,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Text(
+                                    text = "+ 118",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
@@ -577,22 +627,12 @@ fun ShiftDetailScreen(
                 if (bundle.hasSecondariStation || bundle.secondaryTrips.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Trasporti Secondari (${bundle.secondaryTrips.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            OutlinedButton(onClick = onAddSecondaryTrip) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Secondario")
-                            }
-                        }
+                        Text(
+                            text = "Trasporti secondari (${bundle.secondaryTrips.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     itemsIndexed(bundle.secondaryTrips, key = { _, it -> it.id }) { idx, trip ->
                         SecondaryTripCard(
@@ -706,7 +746,7 @@ private fun InterventionSummaryCard(
         tonalElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize()
+            .animateContentSize(cvSpring())
             .clickable { expanded = !expanded }
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -786,17 +826,23 @@ private fun InterventionSummaryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (expanded) 180f else 0f,
+                    animationSpec = cvSpring(),
+                    label = "ivExpandRot"
+                )
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = Icons.Default.ExpandMore,
                     contentDescription = if (expanded) "Comprimi dettaglio" else "Espandi dettaglio",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(chevronRotation)
                 )
             }
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
+                exit = shrinkVertically(cvSpring()) + fadeOut(tween(150))
             ) {
                 Column(
                     modifier = Modifier.padding(top = 10.dp),

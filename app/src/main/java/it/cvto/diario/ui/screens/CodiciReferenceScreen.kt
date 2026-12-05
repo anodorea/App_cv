@@ -3,9 +3,14 @@ package it.cvto.diario.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,14 +40,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ProcedureCode
 import it.cvto.diario.ui.components.CvCompactTopBar
+import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSearchField
 import it.cvto.diario.ui.components.CvSegmentedTabs
+import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorBaseBlue
 
 private enum class ReferenceTab(val label: String) {
@@ -91,7 +98,14 @@ fun CodiciReferenceScreen(
 
         AnimatedContent(
             targetState = activeTab,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(130)) },
+            transitionSpec = {
+                val forward = ReferenceTab.entries.indexOf(targetState) >
+                    ReferenceTab.entries.indexOf(initialState)
+                (slideInHorizontally(tween(240, easing = CvMotionEasing)) { if (forward) it / 10 else -it / 10 } +
+                    fadeIn(tween(220, easing = CvMotionEasing))) togetherWith
+                    (slideOutHorizontally(tween(180, easing = CvMotionEasing)) { if (forward) -it / 10 else it / 10 } +
+                        fadeOut(tween(140)))
+            },
             label = "codiciTabAnim",
             modifier = Modifier.weight(1f)
         ) { currentTab ->
@@ -140,7 +154,7 @@ fun CodiciReferenceScreen(
                                     tonalElevation = 2.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .animateContentSize()
+                                        .animateContentSize(cvSpring())
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(
@@ -168,13 +182,24 @@ fun CodiciReferenceScreen(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
+                                            val clsRotation by animateFloatAsState(
+                                                targetValue = if (isExpanded) 180f else 0f,
+                                                animationSpec = cvSpring(),
+                                                label = "clsChevronRot"
+                                            )
                                             Icon(
-                                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                contentDescription = null
+                                                imageVector = Icons.Default.ExpandMore,
+                                                contentDescription = null,
+                                                modifier = Modifier.rotate(clsRotation)
                                             )
                                         }
 
-                                        AnimatedVisibility(visible = isExpanded) {
+                                        AnimatedVisibility(
+                                            visible = isExpanded,
+                                            enter = expandVertically(cvSpring()) +
+                                                fadeIn(tween(220, easing = CvMotionEasing)),
+                                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+                                        ) {
                                             Column(
                                                 modifier = Modifier.padding(top = 10.dp),
                                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -211,14 +236,25 @@ fun CodiciReferenceScreen(
                                                                     style = MaterialTheme.typography.bodySmall
                                                                 )
                                                             }
+                                                            val patRotation by animateFloatAsState(
+                                                                targetValue = if (isPatExpanded) 180f else 0f,
+                                                                animationSpec = cvSpring(),
+                                                                label = "patChevronRot"
+                                                            )
                                                             Icon(
-                                                                imageVector = if (isPatExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                                imageVector = Icons.Default.ExpandMore,
                                                                 contentDescription = "Prestazioni correlate",
-                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.rotate(patRotation)
                                                             )
                                                         }
 
-                                                        AnimatedVisibility(visible = isPatExpanded) {
+                                                        AnimatedVisibility(
+                                                            visible = isPatExpanded,
+                                                            enter = expandVertically(cvSpring()) +
+                                                                fadeIn(tween(220, easing = CvMotionEasing)),
+                                                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+                                                        ) {
                                                             Surface(
                                                                 shape = RoundedCornerShape(10.dp),
                                                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),

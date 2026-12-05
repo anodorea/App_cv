@@ -5,9 +5,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import it.cvto.diario.ui.components.CvMotionEasing
+import it.cvto.diario.ui.components.cvSpring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -156,8 +159,10 @@ fun CalendarScreen(
                     targetState = currentMonth,
                     transitionSpec = {
                         val forward = targetState > initialState
-                        (slideInHorizontally(tween(220)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(180))) togetherWith
-                            (slideOutHorizontally(tween(180)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140)))
+                        (slideInHorizontally(tween(280, easing = CvMotionEasing)) { if (forward) it / 6 else -it / 6 } +
+                            fadeIn(tween(240, easing = CvMotionEasing))) togetherWith
+                            (slideOutHorizontally(tween(220, easing = CvMotionEasing)) { if (forward) -it / 6 else it / 6 } +
+                                fadeOut(tween(160)))
                     },
                     label = "calMonthAnim"
                 ) { monthToDraw ->
@@ -304,41 +309,190 @@ fun CalendarScreen(
 
             // Dettaglio giorno selezionato
             item {
-                val savedForDay = state.shiftsByDate[selectedDate].orEmpty()
-                val autoNight = ShiftScheduleEngine.scheduledNightForDate(selectedDate, state.settings.anchorDate)
-
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     tonalElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateContentSize()
+                        .animateContentSize(cvSpring())
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = selectedDate.format(selectedDayFmt).replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                    AnimatedContent(
+                        targetState = selectedDate,
+                        transitionSpec = {
+                            (fadeIn(tween(220, easing = CvMotionEasing)) +
+                                scaleIn(initialScale = 0.985f, animationSpec = tween(220, easing = CvMotionEasing))) togetherWith
+                                fadeOut(tween(130))
+                        },
+                        label = "calDayDetailAnim"
+                    ) { day ->
+                        val savedForDay = state.shiftsByDate[day].orEmpty()
+                        val autoNight = ShiftScheduleEngine.scheduledNightForDate(day, state.settings.anchorDate)
 
-                        if (savedForDay.isNotEmpty()) {
-                            savedForDay.forEach { bundle ->
-                                if (bundle.isAssistenza) {
-                                    val stCode = bundle.orderedStations.firstOrNull()?.stationCode.orEmpty()
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = day.format(selectedDayFmt).replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            if (savedForDay.isNotEmpty()) {
+                                savedForDay.forEach { bundle ->
+                                    if (bundle.isAssistenza) {
+                                        val stCode = bundle.orderedStations.firstOrNull()?.stationCode.orEmpty()
+                                        val assAccent = serviceBucketColor(ServiceBucket.ASSISTENZA, isDarkTheme)
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = assAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                            border = BorderStroke(1.dp, assAccent.copy(alpha = 0.35f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = assAccent
+                                                    ) {
+                                                        Text(
+                                                            text = "Assistenza",
+                                                            color = Color.White,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = bundle.eventName.ifBlank { "Assistenza sanitaria" },
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "${bundle.shift.startTime} – ${bundle.shift.endTime}" +
+                                                        if (stCode.isNotBlank()) " • Postazione $stCode" else "",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
+                                                    Text("Apri dettaglio")
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        val status = ShiftStatus.fromCode(bundle.shift.status)
+                                        val statusText = when (status) {
+                                            ShiftStatus.COMPLETATA -> "Presente"
+                                            ShiftStatus.SALTATA -> "Assente"
+                                            ShiftStatus.PROGRAMMATA -> "Programmata"
+                                        }
+                                        val kindText = ShiftKind.fromCode(bundle.shift.kind).label
+                                        val squadText = if (bundle.shift.supportSquad.isNotBlank()) {
+                                            " • ${bundle.shift.supportSquad}"
+                                        } else {
+                                            ""
+                                        }
+                                        val hasDetails = bundle.stations.isNotEmpty() || bundle.interventions.isNotEmpty()
+                                        val shiftAccent = resolveDayServiceBuckets(listOf(bundle))
+                                            .firstOrNull()
+                                            ?.let { serviceBucketColor(it, isDarkTheme) }
+                                            ?: MaterialTheme.colorScheme.primary
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = shiftAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                            border = BorderStroke(1.dp, shiftAccent.copy(alpha = 0.35f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = shiftAccent
+                                                    ) {
+                                                        Text(
+                                                            text = kindText,
+                                                            color = Color.White,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                                    ) {
+                                                        Text(
+                                                            text = statusText,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Medium,
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                val countLabel = if (bundle.isOnlySecondari) {
+                                                    "${bundle.secondaryTrips.size} uscite"
+                                                } else {
+                                                    "${bundle.emergencyInterventions.size} interventi"
+                                                }
+                                                Text(
+                                                    text = "${bundle.shift.startTime} – ${bundle.shift.endTime}$squadText • ${bundle.orderedStations.size} postazioni • $countLabel",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
+                                                        Text("Apri dettaglio")
+                                                    }
+                                                    if (status == ShiftStatus.SALTATA) {
+                                                        OutlinedButton(
+                                                            onClick = { onClearSkippedShift(bundle.shift, hasDetails) }
+                                                        ) {
+                                                            Text("Rimuovi assenza")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (autoNight != null && savedForDay.none { it.shift.kind == autoNight.kind.code }) {
+                                val timeFmt = ShiftScheduleEngine.timeFormatter
+                                val autoAccent = MaterialTheme.colorScheme.primary
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = autoAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                    border = BorderStroke(1.dp, autoAccent.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = serviceBucketColor(ServiceBucket.ASSISTENZA, isDarkTheme)
+                                                color = autoAccent
                                             ) {
                                                 Text(
-                                                    text = "Assistenza",
+                                                    text = "Turnazione",
                                                     color = Color.White,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
@@ -346,137 +500,81 @@ fun CalendarScreen(
                                                 )
                                             }
                                             Text(
-                                                text = bundle.eventName.ifBlank { "Assistenza sanitaria" },
+                                                text = autoNight.kind.label,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                         Text(
-                                            text = "${bundle.shift.startTime} – ${bundle.shift.endTime}" +
-                                                if (stCode.isNotBlank()) " • Postazione $stCode" else "",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
-                                            Text("Apri dettaglio")
-                                        }
-                                    }
-                                } else {
-                                    val status = ShiftStatus.fromCode(bundle.shift.status)
-                                    val kindText = ShiftKind.fromCode(bundle.shift.kind).label
-                                    val squadText = if (bundle.shift.supportSquad.isNotBlank()) {
-                                        " — ${bundle.shift.supportSquad}"
-                                    } else {
-                                        ""
-                                    }
-                                    val hasDetails = bundle.stations.isNotEmpty() || bundle.interventions.isNotEmpty()
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            text = "$kindText$squadText (${status.label})",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        val countLabel = if (bundle.isOnlySecondari) {
-                                            "${bundle.secondaryTrips.size} uscite"
-                                        } else {
-                                            "${bundle.emergencyInterventions.size} interventi"
-                                        }
-                                        Text(
-                                            text = "${bundle.shift.startTime} – ${bundle.shift.endTime} • ${bundle.orderedStations.size} postazioni • $countLabel",
+                                            text = "Orario ufficiale: ${autoNight.startTime.format(timeFmt)} – ${autoNight.endTime.format(timeFmt)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
-                                                Text("Apri dettaglio")
-                                            }
-                                            if (status == ShiftStatus.SALTATA) {
-                                                OutlinedButton(
-                                                    onClick = { onClearSkippedShift(bundle.shift, hasDetails) }
-                                                ) {
-                                                    Text("Rimuovi assenza")
+                                            Button(
+                                                onClick = {
+                                                    onOpenOrCreateScheduled(
+                                                        day,
+                                                        autoNight.kind,
+                                                        autoNight.startTime,
+                                                        autoNight.endTime
+                                                    )
                                                 }
+                                            ) {
+                                                Text("Segna postazione")
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    onMarkNightSkipped(
+                                                        day,
+                                                        autoNight.kind,
+                                                        autoNight.startTime,
+                                                        autoNight.endTime
+                                                    )
+                                                }
+                                            ) {
+                                                Text("Segna assente")
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        if (autoNight != null && savedForDay.none { it.shift.kind == autoNight.kind.code }) {
-                            val timeFmt = ShiftScheduleEngine.timeFormatter
-                            Text(
-                                text = "${autoNight.kind.label} (Turnazione 9 squadre)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Orario ufficiale: ${autoNight.startTime.format(timeFmt)} – ${autoNight.endTime.format(timeFmt)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
-                                        onOpenOrCreateScheduled(
-                                            selectedDate,
-                                            autoNight.kind,
-                                            autoNight.startTime,
-                                            autoNight.endTime
-                                        )
-                                    }
+                            if (savedForDay.isEmpty() && autoNight == null) {
+                                Text(
+                                    text = "Giorno di riposo nella turnazione a 9 squadre.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { addDialogInitialKind = ShiftKind.FESTIVA_DIURNA },
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Segna postazione")
+                                    Text("+ Festivo")
                                 }
                                 OutlinedButton(
-                                    onClick = {
-                                        onMarkNightSkipped(
-                                            selectedDate,
-                                            autoNight.kind,
-                                            autoNight.startTime,
-                                            autoNight.endTime
-                                        )
-                                    }
+                                    onClick = { addDialogInitialKind = ShiftKind.SUPPORTO },
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Segna assente")
+                                    Text("+ Supporto")
                                 }
                             }
-                        }
-
-                        if (savedForDay.isEmpty() && autoNight == null) {
-                            Text(
-                                text = "Giorno di riposo nella turnazione a 9 squadre.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
                             OutlinedButton(
-                                onClick = { addDialogInitialKind = ShiftKind.FESTIVA_DIURNA },
-                                modifier = Modifier.weight(1f)
+                                onClick = { showAssistenzaDialog = true },
+                                border = BorderStroke(1.dp, ColorAssistenzaViolet),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("+ Festivo")
+                                Text(
+                                    text = "+ Assistenza sanitaria (evento)",
+                                    color = ColorAssistenzaViolet
+                                )
                             }
-                            OutlinedButton(
-                                onClick = { addDialogInitialKind = ShiftKind.SUPPORTO },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("+ Supporto")
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = { showAssistenzaDialog = true },
-                            border = BorderStroke(1.dp, ColorAssistenzaViolet),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "+ Assistenza sanitaria (evento)",
-                                color = ColorAssistenzaViolet
-                            )
                         }
                     }
                 }

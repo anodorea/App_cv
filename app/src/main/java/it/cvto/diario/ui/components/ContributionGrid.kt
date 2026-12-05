@@ -2,6 +2,7 @@ package it.cvto.diario.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -107,7 +108,7 @@ fun ContributionGridCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .animateContentSize(cvSpring()),
         shape = RoundedCornerShape(16.dp),
         tonalElevation = 2.dp
     ) {
@@ -176,11 +177,11 @@ fun ContributionGridCard(
             ) {
                 LegendItem(
                     color = pastelGridBgColor(ShiftGridCategory.BASE_BLUE, isDarkTheme, emptyCellColor),
-                    label = "Base (MSB)"
+                    label = "MSB"
                 )
                 LegendItem(
                     color = pastelGridBgColor(ShiftGridCategory.AVANZATA_RED, isDarkTheme, emptyCellColor),
-                    label = "Avanzata (MSA)"
+                    label = "MSA"
                 )
                 LegendItem(
                     color = pastelGridBgColor(ShiftGridCategory.SECONDARI_GREEN, isDarkTheme, emptyCellColor),
@@ -188,14 +189,14 @@ fun ContributionGridCard(
                 )
                 LegendItem(
                     color = pastelGridBgColor(ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT, isDarkTheme, emptyCellColor),
-                    label = "Assente / N.S."
+                    label = "Assente"
                 )
             }
 
             AnimatedVisibility(
                 visible = selectedItem != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+                enter = fadeIn(tween(220, easing = CvMotionEasing)) + expandVertically(cvSpring()),
+                exit = fadeOut(tween(150)) + shrinkVertically(cvSpring())
             ) {
                 selectedItem?.let { item ->
                     Column {

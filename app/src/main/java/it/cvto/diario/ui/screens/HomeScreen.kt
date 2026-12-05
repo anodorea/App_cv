@@ -1,9 +1,11 @@
 package it.cvto.diario.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,15 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -53,12 +52,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.SeverityCode
-import it.cvto.diario.data.db.ShiftStatus
-import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.ui.components.ContributionGridCard
+import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.ShiftColorBox
+import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.components.resolveDayServiceBuckets
 import it.cvto.diario.ui.theme.ColorAvanzataRed
 import it.cvto.diario.ui.theme.ColorBaseBlue
@@ -92,9 +91,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val today = remember { LocalDate.now() }
-    val recentSavedShifts = remember(state.allShifts) {
-        state.allShifts.filterNot { it.isAssistenza }.take(8)
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -150,7 +146,6 @@ fun HomeScreen(
                 NextShiftCard(
                     nextShift = next,
                     today = today,
-                    showEarlyArrival = state.settings.showEarlyArrival,
                     onClickOpen = {
                         val saved = next.savedShift
                         if (saved != null) {
@@ -180,7 +175,11 @@ fun HomeScreen(
         item {
             AnimatedContent(
                 targetState = isInGuardiaNow,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                transitionSpec = {
+                    (fadeIn(tween(260, easing = CvMotionEasing)) +
+                        scaleIn(initialScale = 0.98f, animationSpec = tween(260, easing = CvMotionEasing))) togetherWith
+                        fadeOut(tween(160))
+                },
                 label = "homeGuardiaSwitch"
             ) { inGuardia ->
                 if (inGuardia) {
@@ -309,22 +308,6 @@ fun HomeScreen(
                 }
             }
         }
-
-        if (!isInGuardiaNow && recentSavedShifts.isNotEmpty()) {
-            item {
-                Text(
-                    text = "Ultime guardie registrate",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            items(recentSavedShifts, key = { it.shift.id }) { bundle ->
-                RecentShiftRow(
-                    bundle = bundle,
-                    onClick = { onOpenSavedShift(bundle.shift.id) }
-                )
-            }
-        }
     }
 }
 
@@ -333,7 +316,6 @@ fun HomeScreen(
 private fun NextShiftCard(
     nextShift: NextShiftUi,
     today: LocalDate,
-    showEarlyArrival: Boolean,
     onClickOpen: () -> Unit,
     onClickQuickAdd: () -> Unit,
     onClickQuickAddSecondary: () -> Unit
@@ -363,7 +345,9 @@ private fun NextShiftCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(cvSpring())
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -371,20 +355,12 @@ private fun NextShiftCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (nextShift.isInProgress) Icons.Default.DirectionsCar else Icons.Default.EventAvailable,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (nextShift.isInProgress) "IN GUARDIA" else "PROSSIMA GUARDIA",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                Text(
+                    text = if (nextShift.isInProgress) "IN GUARDIA" else "PROSSIMA GUARDIA",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = if (nextShift.isInProgress) ColorSecondariGreen else MaterialTheme.colorScheme.primary
@@ -426,13 +402,10 @@ private fun NextShiftCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 val officialRange = "${nextShift.startTime.format(timeFmt)} – ${nextShift.endTime.format(timeFmt)}"
-                val early = ShiftScheduleEngine.earlyArrivalTime(nextShift.startTime).format(timeFmt)
                 val endLabel = nextShift.endTime.format(timeFmt)
                 Text(
                     text = if (nextShift.isInProgress) {
                         "Fine alle $endLabel"
-                    } else if (showEarlyArrival) {
-                        "$officialRange (ritrovo $early • Via Dorè, 4)"
                     } else {
                         officialRange
                     },
@@ -742,92 +715,6 @@ private fun StatPillCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RecentShiftRow(
-    bundle: ShiftWithDetails,
-    onClick: () -> Unit
-) {
-    val italianLocale = remember { Locale("it", "IT") }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("EEE dd MMM yyyy", italianLocale) }
-    val parsedDate = remember(bundle.shift.dateIso) {
-        runCatching { LocalDate.parse(bundle.shift.dateIso) }.getOrNull()
-    }
-    val status = ShiftStatus.fromCode(bundle.shift.status)
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        tonalElevation = 1.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = parsedDate?.format(dateFmt)?.replaceFirstChar { it.uppercase() }
-                        ?: bundle.shift.dateIso,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = when {
-                        status == ShiftStatus.SALTATA -> "Assente"
-                        bundle.isOnlySecondari -> "${bundle.secondaryTrips.size} uscite"
-                        else -> "${bundle.emergencyInterventions.size} interv."
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (status == ShiftStatus.SALTATA) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            val squadInfo = if (bundle.shift.supportSquad.isNotBlank()) " (${bundle.shift.supportSquad})" else ""
-            Text(
-                text = "${ShiftKind.fromCode(bundle.shift.kind).label}$squadInfo • ${bundle.shift.startTime}-${bundle.shift.endTime} • ${bundle.shift.role}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (bundle.orderedStations.isNotEmpty() && status != ShiftStatus.SALTATA) {
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    bundle.orderedStations.forEach { st ->
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = vehicleColorFromCode(st.vehicleType)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DirectionsCar,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.height(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "${st.stationCode} ${st.vehicleType}${if (st.checklistDone) " ✓" else ""}",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }

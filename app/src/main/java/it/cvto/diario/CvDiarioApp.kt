@@ -1,10 +1,13 @@
 package it.cvto.diario
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -15,13 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,10 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -42,6 +38,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import it.cvto.diario.data.db.InterventionEntity
 import it.cvto.diario.navigation.AppRoute
+import it.cvto.diario.ui.components.CvBottomBar
+import it.cvto.diario.ui.components.CvBottomNavItem
+import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.screens.CalendarScreen
 import it.cvto.diario.ui.screens.CodiciReferenceScreen
 import it.cvto.diario.ui.screens.HomeScreen
@@ -78,13 +77,30 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
         )
         val showBottomBar = currentRoute in topLevelRoutes
 
-        val navItemColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        val bottomItems = remember {
+            listOf(
+                CvBottomNavItem(AppRoute.Home.route, "Home", Icons.Default.Home),
+                CvBottomNavItem(AppRoute.Calendar.route, "Calendario", Icons.Default.CalendarMonth),
+                CvBottomNavItem(AppRoute.Stats.route, "Statistiche", Icons.Default.BarChart)
+            )
+        }
+
+        val subEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+            slideInHorizontally(tween(300, easing = CvMotionEasing)) { it / 5 } +
+                fadeIn(tween(260, easing = CvMotionEasing))
+        }
+        val subExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+            slideOutHorizontally(tween(220, easing = CvMotionEasing)) { -it / 10 } +
+                fadeOut(tween(180))
+        }
+        val subPopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+            slideInHorizontally(tween(280, easing = CvMotionEasing)) { -it / 10 } +
+                fadeIn(tween(240, easing = CvMotionEasing))
+        }
+        val subPopExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+            slideOutHorizontally(tween(260, easing = CvMotionEasing)) { it / 5 } +
+                fadeOut(tween(200))
+        }
 
         fun navigateTopLevel(route: String) {
             navController.navigate(route) {
@@ -104,51 +120,17 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
             bottomBar = {
                 AnimatedVisibility(
                     visible = showBottomBar,
-                    enter = slideInVertically(tween(220)) { it } + fadeIn(tween(180)),
-                    exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140))
+                    enter = slideInVertically(tween(260, easing = CvMotionEasing)) { it } +
+                        fadeIn(tween(220, easing = CvMotionEasing)),
+                    exit = slideOutVertically(tween(200, easing = CvMotionEasing)) { it } +
+                        fadeOut(tween(150))
                 ) {
-                    NavigationBar(tonalElevation = 6.dp) {
-                        val homeSelected = currentRoute == AppRoute.Home.route
-                        val calSelected = currentRoute == AppRoute.Calendar.route
-                        val statsSelected = currentRoute == AppRoute.Stats.route
-
-                        NavigationBarItem(
-                            selected = homeSelected,
-                            onClick = { navigateTopLevel(AppRoute.Home.route) },
-                            colors = navItemColors,
-                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                            label = {
-                                Text(
-                                    text = "Home",
-                                    fontWeight = if (homeSelected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        )
-                        NavigationBarItem(
-                            selected = calSelected,
-                            onClick = { navigateTopLevel(AppRoute.Calendar.route) },
-                            colors = navItemColors,
-                            icon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                            label = {
-                                Text(
-                                    text = "Calendario",
-                                    fontWeight = if (calSelected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        )
-                        NavigationBarItem(
-                            selected = statsSelected,
-                            onClick = { navigateTopLevel(AppRoute.Stats.route) },
-                            colors = navItemColors,
-                            icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                            label = {
-                                Text(
-                                    text = "Statistiche",
-                                    fontWeight = if (statsSelected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        )
-                    }
+                    CvBottomBar(
+                        items = bottomItems,
+                        currentRoute = currentRoute,
+                        isDarkTheme = isDarkTheme,
+                        onSelect = ::navigateTopLevel
+                    )
                 }
             }
         ) { innerPadding ->
@@ -157,13 +139,13 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 startDestination = startDestination,
                 modifier = Modifier.padding(innerPadding),
                 enterTransition = {
-                    fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 16 }
+                    fadeIn(tween(240, easing = CvMotionEasing)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = CvMotionEasing))
                 },
                 exitTransition = { fadeOut(tween(150)) },
                 popEnterTransition = {
-                    fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 16 }
+                    fadeIn(tween(240, easing = CvMotionEasing)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = CvMotionEasing))
                 },
                 popExitTransition = { fadeOut(tween(150)) }
             ) {
@@ -252,10 +234,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.Wallet.route,
-                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
-                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
-                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
+                    enterTransition = subEnter,
+                    exitTransition = subExit,
+                    popEnterTransition = subPopEnter,
+                    popExitTransition = subPopExit
                 ) {
                     WalletScreen(
                         cards = uiState.walletCards,
@@ -267,10 +249,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.Settings.route,
-                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
-                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
-                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
+                    enterTransition = subEnter,
+                    exitTransition = subExit,
+                    popEnterTransition = subPopEnter,
+                    popExitTransition = subPopExit
                 ) {
                     SettingsScreen(
                         state = uiState,
@@ -287,10 +269,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.Info.route,
-                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
-                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
-                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
+                    enterTransition = subEnter,
+                    exitTransition = subExit,
+                    popEnterTransition = subPopEnter,
+                    popExitTransition = subPopExit
                 ) {
                     InfoScreen(
                         onBack = { navController.popBackStack() }
@@ -299,10 +281,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                 composable(
                     route = AppRoute.CodiciReference.route,
-                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
-                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
-                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
+                    enterTransition = subEnter,
+                    exitTransition = subExit,
+                    popEnterTransition = subPopEnter,
+                    popExitTransition = subPopExit
                 ) {
                     CodiciReferenceScreen(
                         onBack = { navController.popBackStack() }
@@ -312,10 +294,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 composable(
                     route = AppRoute.ShiftDetail.route,
                     arguments = listOf(navArgument("shiftId") { type = NavType.LongType }),
-                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
-                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
-                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
+                    enterTransition = subEnter,
+                    exitTransition = subExit,
+                    popEnterTransition = subPopEnter,
+                    popExitTransition = subPopExit
                 ) { entry ->
                     val shiftId = entry.arguments?.getLong("shiftId") ?: return@composable
                     val shiftBundle by viewModel.observeShift(shiftId)
@@ -361,10 +343,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                             defaultValue = -1L
                         }
                     ),
-                    enterTransition = { slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) },
-                    exitTransition = { slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(150)) },
-                    popEnterTransition = { slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } + fadeIn(tween(200)) },
-                    popExitTransition = { slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(180)) }
+                    enterTransition = subEnter,
+                    exitTransition = subExit,
+                    popEnterTransition = subPopEnter,
+                    popExitTransition = subPopExit
                 ) { entry ->
                     val shiftId = entry.arguments?.getLong("shiftId") ?: return@composable
                     val interventionId = entry.arguments?.getLong("interventionId") ?: -1L
