@@ -1,0 +1,708 @@
+package it.cvto.diario.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import it.cvto.diario.data.catalog.CvTorinoCatalog
+import it.cvto.diario.data.db.ServiceBucket
+import it.cvto.diario.data.db.ShiftEntity
+import it.cvto.diario.data.db.ShiftGridCategory
+import it.cvto.diario.data.db.ShiftStatus
+import it.cvto.diario.data.schedule.ShiftKind
+import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.ui.components.ShiftColorBox
+import it.cvto.diario.ui.components.resolveDayServiceBuckets
+import it.cvto.diario.ui.theme.ColorAssistenzaViolet
+import it.cvto.diario.ui.theme.ColorGrayShift
+import it.cvto.diario.ui.theme.ColorGrayShiftDark
+import it.cvto.diario.ui.theme.pastelGridBgColor
+import it.cvto.diario.ui.theme.serviceBucketColor
+import it.cvto.diario.ui.viewmodel.DiarioUiState
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CalendarScreen(
+    state: DiarioUiState,
+    isDarkTheme: Boolean,
+    onOpenSavedShift: (Long) -> Unit,
+    onOpenOrCreateScheduled: (LocalDate, ShiftKind, LocalTime, LocalTime) -> Unit,
+    onCreateExtraShift: (LocalDate, ShiftKind, LocalTime, LocalTime, String) -> Unit,
+    onCreateAssistenza: (LocalDate, String, String, LocalTime, LocalTime) -> Unit,
+    onMarkNightSkipped: (LocalDate, ShiftKind, LocalTime, LocalTime) -> Unit,
+    onClearSkippedShift: (ShiftEntity, Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var currentMonth by remember { mutableStateOf(YearMonth.now()) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var addDialogInitialKind by remember { mutableStateOf<ShiftKind?>(null) }
+    var showAssistenzaDialog by remember { mutableStateOf(false) }
+
+    val italianLocale = remember { Locale("it", "IT") }
+    val monthTitleFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy", italianLocale) }
+    val selectedDayFmt = remember { DateTimeFormatter.ofPattern("EEEE dd MMMM yyyy", italianLocale) }
+
+    val autoNights = remember(currentMonth, state.settings.anchorDate) {
+        ShiftScheduleEngine.scheduledNightsInMonth(currentMonth, state.settings.anchorDate)
+    }
+
+    Scaffold(
+        modifier = modifier,
+        floatingActionButton = {
+            FloatingActionButton(onClick = { addDialogInitialKind = ShiftKind.FESTIVA_DIURNA }) {
+                Icon(Icons.Default.Add, contentDescription = "Aggiungi guardia festiva o supporto")
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = "Mese precedente")
+                    }
+                    Text(
+                        text = currentMonth.format(monthTitleFmt).replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = "Mese successivo")
+                    }
+                }
+            }
+
+            item {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom").forEach { d ->
+                        Text(
+                            text = d,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Vista mensile a cubetti: i giorni di guardia sono chiaramente colorati in pastello leggero
+            item {
+                val firstOfMonth = currentMonth.atDay(1)
+                val leadingEmpty = firstOfMonth.dayOfWeek.value - 1
+                val daysInMonth = currentMonth.lengthOfMonth()
+                val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
+                val today = LocalDate.now()
+                val nonShiftCellBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    for (row in 0 until (totalCells / 7)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            for (col in 0..6) {
+                                val cellIdx = row * 7 + col
+                                val dayNum = cellIdx - leadingEmpty + 1
+                                if (dayNum !in 1..daysInMonth) {
+                                    Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
+                                } else {
+                                    val date = currentMonth.atDay(dayNum)
+                                    val savedShifts = state.shiftsByDate[date].orEmpty()
+                                    val autoNight = autoNights[date]
+                                    val isSelected = date == selectedDate
+                                    val isToday = date == today
+                                    val isFestivo = ShiftScheduleEngine.isFestivo(date)
+
+                                    val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
+                                    val dayBuckets: List<ServiceBucket> = when {
+                                        savedShifts.isNotEmpty() -> resolveDayServiceBuckets(savedShifts)
+                                        else -> emptyList()
+                                    }
+                                    val isFutureAuto = savedShifts.isEmpty() && autoNight != null && date.isAfter(today)
+                                    val isPastUnassigned = (savedShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
+                                        (savedShifts.isEmpty() && autoNight != null && !date.isAfter(today))
+
+                                    val primaryColor = when {
+                                        dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
+                                        isPastUnassigned -> grayColor
+                                        else -> nonShiftCellBg
+                                    }
+                                    val secondaryColor = dayBuckets.getOrNull(1)?.let {
+                                        serviceBucketColor(it, isDarkTheme)
+                                    }
+                                    val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureAuto
+
+                                    val defaultTextColor = if (isFestivo) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                    val dayTextColor = when {
+                                        dayBuckets.isNotEmpty() -> Color.White
+                                        isPastUnassigned -> if (isDarkTheme) Color(0xFFE1E3DF) else Color(0xFF263238)
+                                        else -> defaultTextColor
+                                    }
+
+                                    val borderColor = when {
+                                        isSelected -> MaterialTheme.colorScheme.onSurface
+                                        isFutureAuto -> MaterialTheme.colorScheme.primary
+                                        isToday -> MaterialTheme.colorScheme.primary
+                                        else -> Color.Transparent
+                                    }
+
+                                    ShiftColorBox(
+                                        primaryColor = primaryColor,
+                                        secondaryColor = secondaryColor,
+                                        cornerRadius = 8.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .then(
+                                                if (borderColor != Color.Transparent) {
+                                                    Modifier.border(
+                                                        width = if (isSelected) 2.2.dp else 1.4.dp,
+                                                        color = borderColor,
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .clickable { selectedDate = date },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = dayNum.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = if (isSelected || isToday || isShiftDay) FontWeight.Bold else FontWeight.Normal,
+                                            color = dayTextColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Legenda colori
+            item {
+                val empty = MaterialTheme.colorScheme.surfaceVariant
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CalLegendDot(
+                        color = pastelGridBgColor(ShiftGridCategory.BASE_BLUE, isDarkTheme, empty),
+                        label = "Base"
+                    )
+                    CalLegendDot(
+                        color = pastelGridBgColor(ShiftGridCategory.AVANZATA_RED, isDarkTheme, empty),
+                        label = "Avanzata"
+                    )
+                    CalLegendDot(
+                        color = pastelGridBgColor(ShiftGridCategory.SECONDARI_GREEN, isDarkTheme, empty),
+                        label = "Secondari"
+                    )
+                    CalLegendDot(
+                        color = pastelGridBgColor(ShiftGridCategory.ASSISTENZA_VIOLET, isDarkTheme, empty),
+                        label = "Assistenza"
+                    )
+                    CalLegendDot(
+                        color = MaterialTheme.colorScheme.primary,
+                        label = "Futura",
+                        outlined = true
+                    )
+                    CalLegendDot(
+                        color = pastelGridBgColor(ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT, isDarkTheme, empty),
+                        label = "Ass./N.S."
+                    )
+                }
+            }
+
+            // Dettaglio giorno selezionato
+            item {
+                val savedForDay = state.shiftsByDate[selectedDate].orEmpty()
+                val autoNight = ShiftScheduleEngine.scheduledNightForDate(selectedDate, state.settings.anchorDate)
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = selectedDate.format(selectedDayFmt).replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        if (savedForDay.isNotEmpty()) {
+                            savedForDay.forEach { bundle ->
+                                if (bundle.isAssistenza) {
+                                    val stCode = bundle.orderedStations.firstOrNull()?.stationCode.orEmpty()
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = serviceBucketColor(ServiceBucket.ASSISTENZA, isDarkTheme)
+                                            ) {
+                                                Text(
+                                                    text = "Assistenza",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = bundle.eventName.ifBlank { "Assistenza sanitaria" },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Text(
+                                            text = "${bundle.shift.startTime} – ${bundle.shift.endTime}" +
+                                                if (stCode.isNotBlank()) " • Postazione $stCode" else "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
+                                            Text("Apri dettaglio")
+                                        }
+                                    }
+                                } else {
+                                    val status = ShiftStatus.fromCode(bundle.shift.status)
+                                    val kindText = ShiftKind.fromCode(bundle.shift.kind).label
+                                    val squadText = if (bundle.shift.supportSquad.isNotBlank()) {
+                                        " — ${bundle.shift.supportSquad}"
+                                    } else {
+                                        ""
+                                    }
+                                    val hasDetails = bundle.stations.isNotEmpty() || bundle.interventions.isNotEmpty()
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(
+                                            text = "$kindText$squadText (${status.label})",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        val countLabel = if (bundle.isOnlySecondari) {
+                                            "${bundle.secondaryTrips.size} uscite"
+                                        } else {
+                                            "${bundle.emergencyInterventions.size} interventi"
+                                        }
+                                        Text(
+                                            text = "${bundle.shift.startTime} – ${bundle.shift.endTime} • ${bundle.orderedStations.size} postazioni • $countLabel",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
+                                                Text("Apri dettaglio")
+                                            }
+                                            if (status == ShiftStatus.SALTATA) {
+                                                OutlinedButton(
+                                                    onClick = { onClearSkippedShift(bundle.shift, hasDetails) }
+                                                ) {
+                                                    Text("Rimuovi assenza")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (autoNight != null && savedForDay.none { it.shift.kind == autoNight.kind.code }) {
+                            val timeFmt = ShiftScheduleEngine.timeFormatter
+                            Text(
+                                text = "${autoNight.kind.label} (Turnazione 9 squadre)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Orario ufficiale: ${autoNight.startTime.format(timeFmt)} – ${autoNight.endTime.format(timeFmt)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        onOpenOrCreateScheduled(
+                                            selectedDate,
+                                            autoNight.kind,
+                                            autoNight.startTime,
+                                            autoNight.endTime
+                                        )
+                                    }
+                                ) {
+                                    Text("Segna postazione")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        onMarkNightSkipped(
+                                            selectedDate,
+                                            autoNight.kind,
+                                            autoNight.startTime,
+                                            autoNight.endTime
+                                        )
+                                    }
+                                ) {
+                                    Text("Segna assente")
+                                }
+                            }
+                        }
+
+                        if (savedForDay.isEmpty() && autoNight == null) {
+                            Text(
+                                text = "Giorno di riposo nella turnazione a 9 squadre.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { addDialogInitialKind = ShiftKind.FESTIVA_DIURNA },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("+ Festivo")
+                            }
+                            OutlinedButton(
+                                onClick = { addDialogInitialKind = ShiftKind.SUPPORTO },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("+ Supporto")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { showAssistenzaDialog = true },
+                            border = BorderStroke(1.dp, ColorAssistenzaViolet),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "+ Assistenza sanitaria (evento)",
+                                color = ColorAssistenzaViolet
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    addDialogInitialKind?.let { initialKind ->
+        AddFestiveOrSupportDialog(
+            date = selectedDate,
+            initialKind = initialKind,
+            onDismiss = { addDialogInitialKind = null },
+            onConfirm = { kind, start, end, supportSquad ->
+                addDialogInitialKind = null
+                onCreateExtraShift(selectedDate, kind, start, end, supportSquad)
+            }
+        )
+    }
+
+    if (showAssistenzaDialog) {
+        AddAssistenzaDialog(
+            date = selectedDate,
+            onDismiss = { showAssistenzaDialog = false },
+            onConfirm = { eventName, postazione, start, end ->
+                showAssistenzaDialog = false
+                onCreateAssistenza(selectedDate, eventName, postazione, start, end)
+            }
+        )
+    }
+}
+
+@Composable
+private fun CalLegendDot(color: Color, label: String, outlined: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .then(
+                    if (outlined) {
+                        Modifier.border(1.4.dp, color, RoundedCornerShape(3.dp))
+                    } else {
+                        Modifier.background(color)
+                    }
+                )
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(text = label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddFestiveOrSupportDialog(
+    date: LocalDate,
+    initialKind: ShiftKind,
+    onDismiss: () -> Unit,
+    onConfirm: (ShiftKind, LocalTime, LocalTime, String) -> Unit
+) {
+    val timeFmt = ShiftScheduleEngine.timeFormatter
+    val defaultNight = remember(date) { ShiftScheduleEngine.calculateNightShiftHours(date) }
+
+    var selectedKind by remember(initialKind) { mutableStateOf(initialKind) }
+    var selectedSquadNumber by remember { mutableStateOf(1) }
+    var startText by remember(initialKind, date) {
+        mutableStateOf(
+            if (initialKind == ShiftKind.FESTIVA_DIURNA) "08:00"
+            else defaultNight.first.format(timeFmt)
+        )
+    }
+    var endText by remember(initialKind, date) {
+        mutableStateOf(
+            if (initialKind == ShiftKind.FESTIVA_DIURNA) "19:00"
+            else defaultNight.second.format(timeFmt)
+        )
+    }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Aggiungi guardia (${date.format(ShiftScheduleEngine.dateFormatterIt)})") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = selectedKind == ShiftKind.FESTIVA_DIURNA,
+                        onClick = {
+                            selectedKind = ShiftKind.FESTIVA_DIURNA
+                            startText = "08:00"
+                            endText = "19:00"
+                        },
+                        label = { Text("Festiva diurna") }
+                    )
+                    FilterChip(
+                        selected = selectedKind == ShiftKind.SUPPORTO,
+                        onClick = {
+                            selectedKind = ShiftKind.SUPPORTO
+                            startText = defaultNight.first.format(timeFmt)
+                            endText = defaultNight.second.format(timeFmt)
+                        },
+                        label = { Text("Supporto squadra") }
+                    )
+                }
+
+                if (selectedKind == ShiftKind.SUPPORTO) {
+                    Text(
+                        text = "Quale squadra supporti?",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..9).forEach { sq ->
+                            FilterChip(
+                                selected = selectedSquadNumber == sq,
+                                onClick = { selectedSquadNumber = sq },
+                                label = { Text("Sq. $sq") }
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = startText,
+                        onValueChange = { startText = it; errorMsg = null },
+                        label = { Text("Inizio (HH:mm)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = endText,
+                        onValueChange = { endText = it; errorMsg = null },
+                        label = { Text("Fine (HH:mm)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                errorMsg?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val s = runCatching { LocalTime.parse(startText.trim(), timeFmt) }.getOrNull()
+                    val e = runCatching { LocalTime.parse(endText.trim(), timeFmt) }.getOrNull()
+                    if (s == null || e == null) {
+                        errorMsg = "Inserisci gli orari nel formato HH:mm (es. 08:00)"
+                    } else {
+                        val squadLabel = if (selectedKind == ShiftKind.SUPPORTO) {
+                            "Squadra $selectedSquadNumber"
+                        } else {
+                            ""
+                        }
+                        onConfirm(selectedKind, s, e, squadLabel)
+                    }
+                }
+            ) {
+                Text("Crea guardia")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annulla")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddAssistenzaDialog(
+    date: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String, LocalTime, LocalTime) -> Unit
+) {
+    val timeFmt = ShiftScheduleEngine.timeFormatter
+    var eventName by remember { mutableStateOf("") }
+    var selectedStation by remember { mutableStateOf(CvTorinoCatalog.assistenzaStations.first()) }
+    var startText by remember { mutableStateOf("08:00") }
+    var endText by remember { mutableStateOf("18:00") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nuova assistenza (${date.format(ShiftScheduleEngine.dateFormatterIt)})") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = eventName,
+                    onValueChange = { eventName = it; errorMsg = null },
+                    label = { Text("Evento") },
+                    placeholder = { Text("es. Concerto, Maratona, Partita") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "Postazione",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CvTorinoCatalog.assistenzaStations.forEach { st ->
+                        FilterChip(
+                            selected = selectedStation == st,
+                            onClick = { selectedStation = st },
+                            label = { Text(st) }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = startText,
+                        onValueChange = { startText = it; errorMsg = null },
+                        label = { Text("Inizio (HH:mm)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = endText,
+                        onValueChange = { endText = it; errorMsg = null },
+                        label = { Text("Fine (HH:mm)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                errorMsg?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val s = runCatching { LocalTime.parse(startText.trim(), timeFmt) }.getOrNull()
+                    val e = runCatching { LocalTime.parse(endText.trim(), timeFmt) }.getOrNull()
+                    when {
+                        eventName.isBlank() -> errorMsg = "Inserisci il nome dell'evento"
+                        s == null || e == null -> errorMsg = "Inserisci gli orari nel formato HH:mm (es. 08:00)"
+                        else -> onConfirm(eventName.trim(), selectedStation, s, e)
+                    }
+                }
+            ) {
+                Text("Salva assistenza")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annulla")
+            }
+        }
+    )
+}

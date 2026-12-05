@@ -1,0 +1,195 @@
+# Diario CV Torino — App Android Soccorritore
+
+Documentazione funzionale, tecnica e guida operativa per l'applicazione Android personale dedicata al servizio volontario presso la **Croce Verde di Torino** (Sede Via Tommaso Dorè, 4).
+
+---
+
+## 1. Panoramica e Target Dispositivi
+
+- **Dispositivi target**: attualmente **Samsung Galaxy S21**, con futura migrazione su **Google Pixel 11 Pro con GrapheneOS**.
+- **Design Privacy & GrapheneOS-ready**:
+  - **100% offline-first**: tutti i dati restano nel database locale del telefono (`Room` / SQLite).
+  - **Zero Google Play Services**, zero Firebase, zero tracker, zero SDK proprietari.
+  - **Nessun permesso di rete** (`INTERNET` non è nemmeno presente nel `AndroidManifest.xml`).
+  - **Backup e cambio telefono in 1 minuto**: esportazione e importazione completa in file `.json` tramite il selettore di sistema Android (Storage Access Framework, senza bisogno di permessi invasivi).
+
+---
+
+## 2. Turnazione a 9 Squadre e Orari Ufficiali CV Torino
+
+### 2.1 Regola della turnazione notturna
+- Le guardie notturne seguono un **ciclo fisso ogni 9 giorni**:
+  - **1 notte di guardia**
+  - **8 notti di riposo**
+  - *(Nota: Google Calendar mostra la singola notte divisa su due righe giornaliere, sera + mattina successiva, ma il servizio è una sola guardia ogni 9 giorni.)*
+- **Data di ancoraggio predefinita**: **06 dicembre 2026** per la **Squadra 9** (notturna ogni 9 giorni: Squadra 9 dom `06/12/2026`, Squadra 1 lun `07/12/2026`, ..., Squadra 8 lun `14/12/2026`).
+- In **Impostazioni** si seleziona direttamente la propria squadra (`Sq. 1` – `Sq. 9`) aggiornando subito calendario e prossima guardia.
+- **Guardie festive e supporti**: gestite fuori dalla rotazione fissa a 9 giorni; dal **Calendario** si aggiungono con un tap sia le **Guardie festive diurne (`08:00–19:00`)** sia eventuali turni di **Supporto altra squadra**.
+
+### 2.2 Orari ufficiali di guardia (Sede Via Tommaso Dorè, 4)
+
+| Tipologia guardia | Condizione | Inizio | Termine | Durata |
+| :--- | :--- | :---: | :---: | :---: |
+| **Notturna** | Giorni feriali (giorno successivo feriale) | `20:00` | `06:00` | 10h |
+| **Notturna** | Giorni feriali (giorno successivo festivo) | `20:00` | `08:00` | 12h |
+| **Notturna** | Venerdì notte | `20:00` | `07:00` | 11h |
+| **Notturna** | Giorni festivi (giorno successivo feriale) | `19:00` | `06:00` | 11h |
+| **Notturna** | Giorni festivi (giorno successivo sabato) | `19:00` | `07:00` | 12h |
+| **Notturna** | Giorni festivi (giorno successivo festivo) | `19:00` | `08:00` | 13h |
+| **Festiva diurna** | Domenica o altra festività | `08:00` | `19:00` | 11h |
+
+- L'app calcola automaticamente domeniche, festività nazionali italiane (incluse Pasqua e Lunedì dell'Angelo) e **San Giovanni (24 giugno, patrono di Torino)**.
+- È attiva l'opzione **Ritrovo anticipato (-15 min)** (`19:45`, `18:45`, `07:45`) mostrabile nella scheda della guardia, ed ogni turno resta modificabile manualmente se un orario cambia.
+
+---
+
+## 3. Postazioni Torino Precaricate e Tipologie Mezzo
+
+### Legenda 118 Torino
+- **MSB**: Mezzo di Soccorso di Base (almeno 2 soccorritori abilitati 118)
+- **MSA1 (*India*)**: Mezzo di Soccorso Avanzato (almeno 2 soccorritori abilitati 118 + 1 sanitario/infermiere)
+- **MSA2 (*Tango*)**: Mezzo di Soccorso Avanzato (2 soccorritori 118 + 1 medico *Mike* + 1 infermiere *India*)
+- **Secondari**: Trasporti programmati da ospedale ad ospedale (colore verde `#52A869`), con semplice aggiunta di **+ Aggiungi uscita** senza necessità di codici colore, patologie o presidi 118.
+- Centrale Operativa 118 Torino: **Tango Zero**
+
+### Elenco postazioni integrate
+
+| Postazione | Tipo | Ubicazione | Note |
+| :---: | :---: | :--- | :--- |
+| **003** | `MSA1` | Sede CV TO | H24 |
+| **007** | `MSA2` | Sede CV TO | H24 |
+| **011** | `MSA2` | Sede CV TO | H24 |
+| **055** | `MSA2` | CTO | H24 (distaccata) |
+| **360** | `MSB` | Sede CV TO | Estemporanea |
+| **400** | `MSB` | Sede CV TO | H24 |
+| **410** | `MSB` | Sede CV TO | H24 |
+| **430** | `MSB` | Sede CV TO | H24 |
+| **Secondari** | `SECONDARI` | Trasporti interospedalieri | Ospedale ↔ Ospedale |
+
+Ogni guardia supporta **1 o più postazioni** (con orari opzionali per ciascuna fascia e spunta **Checklist mezzo eseguita**) per gestire gli spostamenti di postazione o di mezzo durante la stessa notte.
+
+---
+
+## 4. Codici Scheda Intervento 118 (da `Codici118CVTO.pdf`)
+
+Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///mnt/servermeow/Progetti/App_cv/Codici118CVTO.pdf) sono precaricate e ricercabili direttamente nel modulo intervento:
+
+1. **A) Classe patologia presunta (`01` – `20`)**: codice evento e valutazione arrivo (17 classi: *Traumatica*, *Cardiocircolatoria*, *Respiratoria*, *Neurologica*, *Psichiatrica*, *Neoplastica*, *Intossicazione*, *Metabolica*, *Gastroenterologica*, *Urologica*, *Oculistica*, *Otorinolaringoiatrica*, *Dermatologica*, *Ostetrico-ginecologica*, *Infettiva*, *Altra patologia*, *Patologia non identificata*).
+2. **B) Patologia riscontrata (`001` – `201`)**: tutte le 84 sottocategorie ufficiali (incluse fasce temporali `024.1`–`024.3` e `026.1`–`026.3`), filtrabili per classe selezionata o ricercabili su tutto l'elenco.
+3. **C) Dinamica riscontrata (`01` – `20`)**: fino a **2 dinamiche** selezionabili per intervento (es. *06 incidente auto*, *13 precipitato < 3 mt*, *16 soccorso a persona*).
+4. **D) Codici prestazioni per il sistema 118 (Base + EMUR Piemonte Avanzata)**: elenco completo di **62 prestazioni** (le 26 voci Base `03`–`73` di `Codici118CVTO.pdf` + `EM93.59.2` materassino a depressione + 35 prestazioni ufficiali Avanzata EMUR Regione Piemonte come `EM93.90` CPAP, `EM96.02` IOT, `EM99.18` accesso venoso periferico, `EM99.29.1` intraosseo, `EM89.65.4` capnometria, `EM99.62` terapie elettriche, ecc.), **filtrate automaticamente** in base alla postazione (su **Base** mostra solo le 27 prestazioni Base; su **MSA** mostra tutte e 62).
+- **Chiamata, Rientro e Località**:
+  - Riga **Chiamata**: bottoni `B`, `V`, `G`, `R` + pulsante codice `Tab. A` in fondo.
+  - Riga **Rientro**: bottoni `B`, `V`, `G`, `R`, **N** (**Nero**) + pulsante codice `Tab. B` in fondo (rimossi *Rifiuto* / *A vuoto*, orario e ospedale).
+  - Riga **Località (luogo intervento)**: selezione rapida con i 7 codici ufficiali `S` (*Sierra — strada*), `P` (*Papa — luogo/esercizio pubblico*), `Y` (*Yankee — impianto sportivo*), `K` (*Kilo — casa*), `L` (*Lima — lavoro*), `Q` (*Quebec — scuola*), `Z` (*Zulu — altro luogo*).
+  - **Predefiniti rapidi nuovo intervento**: gravità **Verde**, località **K (Kilo — casa)** e prestazione **66 (Supporto psicologico al paziente)** già preselezionati.
+
+---
+
+## 5. Catalogo Presidi Precaricati
+
+### Base — Immobilizzazione e Trasporto
+- Telo portaferiti a sei maniglie (coltrino)
+- Barella completa di cinghie di sicurezza
+- Barella atraumatica a cucchiaio (con 3 cinghie di sicurezza)
+- Sedia portantina pieghevole
+- Tavola spinale (con ragno, cuscini fermatesta e fionde)
+- Estricatore per traumatizzati (KED)
+- Set di collari cervicali (varie misure)
+- Steccobende a depressione (tre misure e pompa)
+
+### Base — Vie Aeree, Ossigeno e Rianimazione
+- Impianto / bombole di ossigeno (fisse e portatili)
+- Aspiratore portatile a batteria
+- DAE (Defibrillatore Semiautomatico Esterno)
+
+### Avanzata (`MSA1` / `MSA2`) — solo azioni di competenza del soccorritore
+- Monitoraggio base LP15
+- Monitoraggio 12 derivazioni LP15
+- Deflussaggio
+- LUCAS 3
+
+*(Su postazione **Base** l'app mostra solo i presidi Base; su postazione **MSA** mostra sia quelli Base che questi 4 presidi Avanzata. Altre manovre sanitarie, es. intubazione, restano annotabili nelle **Prestazioni 118**. In **Impostazioni** è sempre possibile aggiungere presidi personalizzati.)*
+
+---
+
+## 6. Schermate Principali (Home, Calendario, Statistiche, Portafoglio)
+
+- **Home**:
+  - Header in **modalità scura predefinita**: in alto **Croce Verde Torino** in verde, sotto **Ciao** in bianco (eventualmente seguito dal proprio nome se impostato nelle **Impostazioni**), switch rapido **Modalità Scura / Chiara** e accesso alle **Impostazioni**.
+  - Card principale e layout dinamico:
+    - **Fuori guardia**: card **PROSSIMA GUARDIA** (conto alla rovescia, data, tipologia, orario ufficiale + ritrovo `-15 min`, postazioni e pulsante rapido), griglia **Ultime guardie** a quadretti bicolore in diagonale e riepilogo **Basi vs Avanzate** / **Interventi totali** cliccabili per aprire le Statistiche.
+    - **IN GUARDIA**: card compatta con ore/minuti rimanenti, orario di fine e tasto rapido **+ Aggiungi intervento** (o **+ Aggiungi uscita** su Secondari); subito sotto compaiono due riquadri dedicati in diretta: **Interventi stasera** (sui **codici di chiamata** `R`, `G`, `V`, `B`) e **Postazione** (lievemente colorata in tinta Base/Avanzata/Secondari) con stato checklist.
+  - Tile di accesso rapido **Tabella Codici & Prestazioni 118**: sezioni separate per **Patologie** (toccando una singola patologia si apre a tendina l'elenco delle **prestazioni correlate solo Base**), **Prestazioni** (elenco filtrato alle **sole prestazioni Base**) e **Dinamiche & Luoghi**.
+- **Calendario**:
+  - Vista mensile a cubetti con **tutti i giorni del mese**, dove i giorni di guardia riempiono l'intera casella con gli stessi identici colori e tagli diagonali della Home (e bordo colorato per le guardie future).
+  - Pulsanti rapidi su ogni data per aggiungere **+ Festivo**, **+ Supporto squadra** (da `Squadra 1` a `Squadra 9`) e **+ Assistenza sanitaria (evento)** in colore **violetto** (campo Evento + postazione `MSA`, `MSB`, `PMA`, `SAP`, completamente separata dalle statistiche 118), oltre a **Rimuovi assenza** per ripristinare subito una guardia segnata assente per errore.
+- **Scheda Guardia e Interventi 118**:
+  - Modifica immediata dello **Stato guardia** con 1 tap direttamente in testa alla scheda; per le **guardie passate** non compare l'opzione *Programmata* e lo stato si aggiorna in automatico (**Assente / Non registrata** senza postazione, **Presente** non appena si assegna una postazione).
+  - Per turni o corse occasionali **Secondari**, aggiunta in 1 tap tramite **+ Secondario** / **+ Trasporto secondario** senza campi 118 superflui.
+  - Nel riepilogo intervento 118 compaiono direttamente i riquadri colorati con codice e lettera località (es. `02K → 024K`); toccando la riga si apre **a tendina** il dettaglio completo (luogo, patologia presunta/riscontrata, dinamica, elenco prestazioni, presidi utilizzati e note) con i pulsanti **Modifica** (riapre il modulo precompilato) ed **Elimina**.
+  - Nel modulo intervento, località predefinita `K`, chiamata predefinita `Verde` e prestazione `66 Supporto psicologico`; se non modificato manualmente, il **Rientro** copia automaticamente codice e colore della **Chiamata**; prestazioni e presidi selezionati salgono automaticamente in cima all'elenco.
+- **Statistiche**:
+  - Selettore temporale **Totale** / **Anno** / **Mese** (con frecce per scorrere anni e mesi) e riquadri numerici dedicati per **Guardie** e **Interventi** (le statistiche sugli interventi 118 considerano **solo le emergenze**, escludendo trasporti Secondari e Assistenze ad eventi).
+  - Nel conteggio **Avanzate vs Basi**, un turno misto Base+Avanzata viene contato una sola volta come Avanzata per garantire piena coerenza tra Home e Statistiche.
+  - Sezione **Interventi per guardia** in fondo alla schermata: su **Totale** e **Anno** mostra la **media interventi per guardia** (generale, Base e Avanzata); su **Mese** mostra un **grafico a barre verticali** per ogni singola guardia del mese, colorato in base alla postazione e alto in proporzione al numero di interventi.
+- **Impostazioni e Tessere**:
+  - Barra inferiore a **3 schede** (`Home`, `Calendario`, `Statistiche`); la sezione **Tessere** è accessibile dalle **Impostazioni**.
+  - 4 aree chiare in Impostazioni: **Profilo** (Nome opzionale + Squadra 1–9), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled per estrarre colore reale, intestatario, matricola, istituto e scadenza — mostrate direttamente con le date senza badge *Valida/Scaduta* — più modifica/eliminazione diretta), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android) e **Caricamento dati** (**Scarica profilo** e **Carica profilo** in `.json`, senza necessità di account).
+
+---
+
+## 7. Struttura del Progetto
+
+```text
+App_cv/
+├── .github/workflows/build-apk.yml   # Compilazione automatica APK su GitHub
+├── gradle/libs.versions.toml         # Versioni librerie Android (Compose, Room, ecc.)
+├── app/src/main/
+│   ├── AndroidManifest.xml           # Offline-first: ZERO permessi di rete
+│   └── java/it/cvto/diario/
+│       ├── data/catalog/             # Postazioni, Presidi, Codici 118 (Tab. A-D)
+│       ├── data/schedule/            # Motore rotazione 9 squadre + festivi + orari
+│       ├── data/db/                  # Database SQLite locale (Room)
+│       ├── data/backup/              # Export/Import JSON per cambio telefono
+│       ├── ui/components/            # Griglia stile GitHub, selettori codici/postazioni
+│       ├── ui/screens/               # Home, Calendario, Statistiche, Portafoglio, Guardia, Intervento, Impostazioni
+│       └── ui/viewmodel/             # Stato reattivo e azioni app
+├── Codici118CVTO.pdf                 # Tabella ufficiale codici 118 di riferimento
+└── DOCUMENTAZIONE.md                 # Questo documento
+```
+
+---
+
+## 8. Come Ottenere e Installare l'APK (Guida Semplice)
+
+Non serve essere programmatori. Ci sono due modi semplicissimi:
+
+### Metodo A — Il più facile (senza installare nulla sul PC, tramite GitHub)
+1. Crea un repository privato su **GitHub** (es. `diario-cv-torino`) e carica questa cartella `App_cv`.
+2. Apri la scheda **Actions** del repository su GitHub: partirà automaticamente il workflow **Build Android APK** (`.github/workflows/build-apk.yml`).
+3. Quando compare la spunta verde (circa 2–3 minuti), clicca sull'esecuzione completata, scorri in fondo su **Artifacts** e scarica **`Diario-CV-Torino-APK`**.
+4. Estrai il file `app-debug.apk`, invialo sul tuo **Samsung S21** (cavo USB, Drive locale o cavo diretto) e aprilo per installarlo (alla prima volta Android chiede di consentire *"Installa app sconosciute"*).
+
+### Metodo B — Da VS Code senza Android Studio (solo JDK 17 + Command-Line Tools)
+1. Installa **JDK 17**, **Android SDK Command-Line Tools** (senza l'intero Android Studio) e **`adb`** (`platform-tools`).
+2. Da terminale in VS Code compili con `gradle assembleDebug` e installi direttamente sul Samsung S21 collegato via USB con `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+3. Se vuoi vedere lo schermo del Samsung S21 sul monitor del PC mentre testi l'app, puoi usare **`scrcpy`**.
+
+### Metodo C — Con Android Studio sul PC
+1. Installa **Android Studio** (gratuito, ufficiale Google).
+2. Fai **Open** sulla cartella `App_cv` e attendi che completi il *Gradle Sync* automatico.
+3. Collega il Samsung S21 con il cavo USB (Debug USB attivo) e premi il tasto verde **Play**, oppure dal menu scegli **Build → Build Bundle(s) / APK(s) → Build APK(s)** per ottenere il file `.apk`.
+
+### Come spostare tutti i dati sul futuro Pixel 11 Pro (GrapheneOS)
+1. Sul Samsung S21 apri l'app → **Impostazioni** → **Esporta backup (.json)** e salva il file.
+2. Sul Pixel 11 Pro (GrapheneOS) installa lo stesso `.apk` e copia il file `.json`.
+3. Apri l'app → **Impostazioni** → **Importa backup (.json)** e seleziona il file: in un secondo ritroverai tutte le guardie, le postazioni, gli interventi e i presidi personalizzati.
+
+---
+
+## 9. Privacy e Riservatezza (118 / GDPR)
+
+- L'app è un diario operativo personale **esclusivamente locale**.
+- **Non inserire mai** nomi, cognomi, codici fiscali, indirizzi, numeri di telefono o targhe di pazienti.
+- Annotare solo codici anonimi di invio/patologia/dinamica/prestazione 118, presidi usati e note formative personali.

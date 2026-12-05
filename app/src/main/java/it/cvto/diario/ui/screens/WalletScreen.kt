@@ -1,0 +1,798 @@
+package it.cvto.diario.ui.screens
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import it.cvto.diario.data.db.WalletCardEntity
+import it.cvto.diario.data.db.WalletCategory
+import it.cvto.diario.data.ocr.WalletCardOcrParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WalletScreen(
+    cards: List<WalletCardEntity>,
+    onBack: () -> Unit,
+    onSaveCard: (WalletCardEntity) -> Unit,
+    onDeleteCard: (WalletCardEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var editingCard by remember { mutableStateOf<WalletCardEntity?>(null) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var viewingCard by remember { mutableStateOf<WalletCardEntity?>(null) }
+
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text("Tessere") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    editingCard = null
+                    showEditDialog = true
+                }
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Aggiungi tessera")
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Text(
+                    text = "Tessere da soccorritore, DAE e certificazioni salvate offline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (cards.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        tonalElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Nessuna tessera salvata",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Aggiungi a mano le tue tessere con stile base oppure scansionale per estrarre automaticamente colore, intestatario, matricola, ente e scadenza.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = {
+                                    editingCard = null
+                                    showEditDialog = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Aggiungi tessera o certificazione")
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(cards, key = { it.id }) { card ->
+                    RescuerWalletCard(
+                        card = card,
+                        onClick = { viewingCard = card },
+                        onEdit = {
+                            editingCard = card
+                            showEditDialog = true
+                        },
+                        onDelete = { onDeleteCard(card) }
+                    )
+                }
+            }
+            item { Spacer(modifier = Modifier.height(64.dp)) }
+        }
+    }
+
+    viewingCard?.let { card ->
+        WalletCardDetailDialog(
+            card = card,
+            onDismiss = { viewingCard = null },
+            onEdit = {
+                viewingCard = null
+                editingCard = card
+                showEditDialog = true
+            },
+            onDelete = {
+                viewingCard = null
+                onDeleteCard(card)
+            }
+        )
+    }
+
+    if (showEditDialog) {
+        WalletCardEditorDialog(
+            existing = editingCard,
+            onDismiss = { showEditDialog = false },
+            onSave = { updated ->
+                onSaveCard(updated)
+                showEditDialog = false
+            }
+        )
+    }
+}
+
+/**
+ * Stile base generico per tessere aggiunte a mano; se presente accentColorHex (estratto
+ * dalla scansione della tessera reale), adatta automaticamente gradiente e contrasto testo.
+ */
+@Composable
+private fun RescuerWalletCard(
+    card: WalletCardEntity,
+    onClick: () -> Unit,
+    onEdit: () -> Unit = {},
+    onDelete: () -> Unit = {},
+    showActions: Boolean = true
+) {
+    val cat = WalletCategory.fromCode(card.category)
+    val scannedBaseColor = remember(card.accentColorHex) { parseHexColorOrNull(card.accentColorHex) }
+
+    val isCustomColored = scannedBaseColor != null
+    val cardBackgroundBrush = if (scannedBaseColor != null) {
+        val darker = Color(
+            red = (scannedBaseColor.red * 0.80f).coerceIn(0f, 1f),
+            green = (scannedBaseColor.green * 0.80f).coerceIn(0f, 1f),
+            blue = (scannedBaseColor.blue * 0.80f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+        Brush.linearGradient(listOf(scannedBaseColor, darker))
+    } else {
+        val base = MaterialTheme.colorScheme.surfaceVariant
+        Brush.linearGradient(listOf(base, base))
+    }
+
+    val contentColor = when {
+        scannedBaseColor != null && scannedBaseColor.luminance() < 0.45f -> Color.White
+        scannedBaseColor != null -> Color(0xFF1A201D)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val secondaryTextColor = contentColor.copy(alpha = 0.78f)
+    val borderColor = if (isCustomColored) {
+        contentColor.copy(alpha = 0.20f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    }
+    val accentStripeColor = if (isCustomColored) {
+        contentColor.copy(alpha = 0.35f)
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(206.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardBackgroundBrush)
+            .border(1.2.dp, borderColor, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+    ) {
+        // Barra laterale discreta
+        Box(
+            modifier = Modifier
+                .width(6.dp)
+                .height(206.dp)
+                .align(Alignment.CenterStart)
+                .background(accentStripeColor)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        tint = if (isCustomColored) contentColor else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column {
+                        Text(
+                            text = card.issuer.ifBlank { "Ente erogatore non specificato" },
+                            color = contentColor,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = cat.label,
+                            color = secondaryTextColor,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = card.title,
+                    color = contentColor,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                if (card.cardNumber.isNotBlank()) {
+                    Text(
+                        text = card.cardNumber,
+                        color = contentColor,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    if (card.holderName.isNotBlank()) {
+                        Text(
+                            text = card.holderName.uppercase(),
+                            color = contentColor,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    val datesLine = listOfNotNull(
+                        card.issueDateIso.takeIf { it.isNotBlank() }?.let { "Ottenuta: $it" },
+                        card.expiryDateIso.takeIf { it.isNotBlank() }?.let { "Scad.: $it" }
+                    ).joinToString(" • ")
+                    if (datesLine.isNotBlank()) {
+                        Text(
+                            text = datesLine,
+                            color = secondaryTextColor,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+                if (showActions) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onEdit,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Modifica tessera",
+                                tint = contentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Elimina tessera",
+                                tint = contentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalletCardDetailDialog(
+    card: WalletCardEntity,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val bitmap = remember(card.photoPath) {
+        if (card.photoPath.isNotBlank() && File(card.photoPath).exists()) {
+            runCatching { BitmapFactory.decodeFile(card.photoPath)?.asImageBitmap() }.getOrNull()
+        } else null
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(card.title, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.Delete, contentDescription = "Elimina tessera")
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                RescuerWalletCard(card = card, onClick = {}, showActions = false)
+
+                if (card.issuer.isNotBlank()) {
+                    Text("Ente erogatore: ${card.issuer}", style = MaterialTheme.typography.bodySmall)
+                }
+                if (card.issueDateIso.isNotBlank()) {
+                    Text("Data di ottenimento: ${card.issueDateIso}", style = MaterialTheme.typography.bodySmall)
+                }
+                if (card.expiryDateIso.isNotBlank()) {
+                    Text("Scadenza: ${card.expiryDateIso}", style = MaterialTheme.typography.bodySmall)
+                }
+                if (card.notes.isNotBlank()) {
+                    Text("Note: ${card.notes}", style = MaterialTheme.typography.bodySmall)
+                }
+                bitmap?.let { img ->
+                    Text(
+                        text = "Scansione allegata",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Image(
+                        bitmap = img,
+                        contentDescription = "Scansione tessera",
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onEdit) {
+                Icon(Icons.Default.Edit, contentDescription = null)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Modifica")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Chiudi")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WalletCardEditorDialog(
+    existing: WalletCardEntity?,
+    onDismiss: () -> Unit,
+    onSave: (WalletCardEntity) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var category by remember { mutableStateOf(WalletCategory.fromCode(existing?.category)) }
+    var title by remember { mutableStateOf(existing?.title ?: category.label) }
+    var holderName by remember { mutableStateOf(existing?.holderName.orEmpty()) }
+    var cardNumber by remember { mutableStateOf(existing?.cardNumber.orEmpty()) }
+    var issuer by remember { mutableStateOf(existing?.issuer.orEmpty()) }
+    var issueDate by remember { mutableStateOf(existing?.issueDateIso.orEmpty()) }
+    var expiryDate by remember { mutableStateOf(existing?.expiryDateIso.orEmpty()) }
+    var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
+    var photoPath by remember { mutableStateOf(existing?.photoPath.orEmpty()) }
+    var accentColorHex by remember { mutableStateOf(existing?.accentColorHex.orEmpty()) }
+    var pendingCameraPath by remember { mutableStateOf<String?>(null) }
+    var isScanningOcr by remember { mutableStateOf(false) }
+    var ocrStatusMsg by remember { mutableStateOf<String?>(null) }
+
+    suspend fun processScannedImage(path: String) {
+        isScanningOcr = true
+        ocrStatusMsg = "Estrazione colore e dati tessera in corso..."
+        val extractedColor = extractDominantColorHex(path)
+        if (!extractedColor.isNullOrBlank()) {
+            accentColorHex = extractedColor
+        }
+        val parsed = WalletCardOcrParser.extractCardDataFromFile(path)
+        if (parsed.holderName.isNotBlank()) holderName = parsed.holderName
+        if (parsed.cardNumber.isNotBlank()) cardNumber = parsed.cardNumber
+        if (parsed.issuer.isNotBlank()) issuer = parsed.issuer
+        if (parsed.issueDateIso.isNotBlank()) issueDate = parsed.issueDateIso
+        if (parsed.expiryDateIso.isNotBlank()) expiryDate = parsed.expiryDateIso
+        val anyFound = listOf(
+            parsed.holderName,
+            parsed.cardNumber,
+            parsed.issuer,
+            parsed.issueDateIso,
+            parsed.expiryDateIso
+        ).any { it.isNotBlank() }
+        ocrStatusMsg = if (anyFound) {
+            "Dati estratti dalla scansione — controlla e salva"
+        } else {
+            "Colore estratto; completa i campi manualmente se non leggibili"
+        }
+        isScanningOcr = false
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val path = pendingCameraPath
+        if (success && path != null && File(path).exists()) {
+            photoPath = path
+            scope.launch { processScannedImage(path) }
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val saved = copyImageToLocalWallet(context, uri)
+                if (saved != null) {
+                    photoPath = saved
+                    processScannedImage(saved)
+                }
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing == null) "Nuova tessera / attestato" else "Modifica documento") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Tipologia", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WalletCategory.entries.forEach { cat ->
+                        FilterChip(
+                            selected = category == cat,
+                            onClick = {
+                                val prevDefault = category.label
+                                category = cat
+                                if (title.isBlank() || title == prevDefault) {
+                                    title = cat.label
+                                }
+                            },
+                            label = { Text(cat.label) }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val dest = createWalletPhotoFile(context)
+                            pendingCameraPath = dest.absolutePath
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                dest
+                            )
+                            cameraLauncher.launch(uri)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Scansiona")
+                    }
+                    OutlinedButton(
+                        onClick = { galleryLauncher.launch(arrayOf("image/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Da galleria")
+                    }
+                }
+
+                ocrStatusMsg?.let { statusText ->
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isScanningOcr) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                parseHexColorOrNull(accentColorHex)?.let { col ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(col)
+                                    .border(1.dp, Color.Gray, CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Colore ripreso dalla tessera ($accentColorHex)",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        TextButton(onClick = { accentColorHex = "" }) {
+                            Text("Stile base")
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Titolo documento") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = holderName,
+                    onValueChange = { holderName = it },
+                    label = { Text("Intestatario (Nome Cognome)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = cardNumber,
+                    onValueChange = { cardNumber = it },
+                    label = { Text("Numero tessera / Matricola") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = issuer,
+                    onValueChange = { issuer = it },
+                    label = { Text("Ente erogatore (es. Croce Verde TO / ANPAS)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = issueDate,
+                        onValueChange = { issueDate = it },
+                        label = { Text("Ottenuta (AAAA-MM-GG)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = expiryDate,
+                        onValueChange = { expiryDate = it },
+                        label = { Text("Scadenza (AAAA-MM-GG)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Note opzionali") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val cleanTitle = title.trim().ifBlank { category.label }
+                    onSave(
+                        WalletCardEntity(
+                            id = existing?.id ?: 0L,
+                            title = cleanTitle,
+                            category = category.code,
+                            holderName = holderName.trim(),
+                            cardNumber = cardNumber.trim(),
+                            issuer = issuer.trim(),
+                            issueDateIso = issueDate.trim(),
+                            expiryDateIso = expiryDate.trim(),
+                            notes = notes.trim(),
+                            photoPath = photoPath,
+                            accentColorHex = accentColorHex
+                        )
+                    )
+                }
+            ) {
+                Text("Salva")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annulla")
+            }
+        }
+    )
+}
+
+private fun createWalletPhotoFile(context: Context): File {
+    val dir = File(context.filesDir, "wallet_photos").apply { mkdirs() }
+    return File(dir, "card_${System.currentTimeMillis()}.jpg")
+}
+
+private suspend fun copyImageToLocalWallet(context: Context, uri: Uri): String? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val dest = createWalletPhotoFile(context)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                dest.outputStream().use { out -> input.copyTo(out) }
+            } ?: return@runCatching null
+            dest.absolutePath
+        }.getOrNull()
+    }
+
+/**
+ * Campiona la zona centrale della tessera scansionata per estrarre il colore dominante reale.
+ */
+private suspend fun extractDominantColorHex(filePath: String): String? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(filePath, bounds)
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+            var sample = 1
+            while (maxDim / sample > 128) sample *= 2
+
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = BitmapFactory.decodeFile(filePath, opts) ?: return@runCatching null
+
+            val xStart = (bmp.width * 0.2f).toInt()
+            val xEnd = (bmp.width * 0.8f).toInt().coerceAtLeast(xStart + 1)
+            val yStart = (bmp.height * 0.2f).toInt()
+            val yEnd = (bmp.height * 0.8f).toInt().coerceAtLeast(yStart + 1)
+
+            val bucketCounts = HashMap<Int, Int>()
+            val bucketR = HashMap<Int, Long>()
+            val bucketG = HashMap<Int, Long>()
+            val bucketB = HashMap<Int, Long>()
+
+            for (y in yStart until yEnd) {
+                for (x in xStart until xEnd) {
+                    val px = bmp.getPixel(x, y)
+                    val r = (px shr 16) and 0xFF
+                    val g = (px shr 8) and 0xFF
+                    val b = px and 0xFF
+                    val key = ((r shr 5) shl 6) or ((g shr 5) shl 3) or (b shr 5)
+                    bucketCounts[key] = (bucketCounts[key] ?: 0) + 1
+                    bucketR[key] = (bucketR[key] ?: 0L) + r
+                    bucketG[key] = (bucketG[key] ?: 0L) + g
+                    bucketB[key] = (bucketB[key] ?: 0L) + b
+                }
+            }
+            bmp.recycle()
+
+            val topKey = bucketCounts.maxByOrNull { it.value }?.key ?: return@runCatching null
+            val cnt = bucketCounts[topKey] ?: 1
+            val avgR = (bucketR[topKey]!! / cnt).toInt().coerceIn(0, 255)
+            val avgG = (bucketG[topKey]!! / cnt).toInt().coerceIn(0, 255)
+            val avgB = (bucketB[topKey]!! / cnt).toInt().coerceIn(0, 255)
+            String.format("#%02X%02X%02X", avgR, avgG, avgB)
+        }.getOrNull()
+    }
+
+private fun parseHexColorOrNull(hex: String): Color? {
+    val clean = hex.trim()
+    if (!clean.startsWith("#") || clean.length != 7) return null
+    return runCatching {
+        val rgb = clean.substring(1).toInt(16)
+        Color(0xFF000000.toInt() or rgb)
+    }.getOrNull()
+}
