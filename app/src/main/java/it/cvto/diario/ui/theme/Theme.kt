@@ -1,8 +1,5 @@
 package it.cvto.diario.ui.theme
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -78,47 +75,14 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-private fun Color.animateTheme(): Color = animateColorAsState(
-    targetValue = this,
-    animationSpec = tween(320, easing = FastOutSlowInEasing),
-    label = "themeColor"
-).value
-
-@Composable
 fun DiarioCvTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val target = if (darkTheme) DarkColors else LightColors
-    val animatedScheme = target.copy(
-        primary = target.primary.animateTheme(),
-        onPrimary = target.onPrimary.animateTheme(),
-        primaryContainer = target.primaryContainer.animateTheme(),
-        onPrimaryContainer = target.onPrimaryContainer.animateTheme(),
-        secondary = target.secondary.animateTheme(),
-        onSecondary = target.onSecondary.animateTheme(),
-        secondaryContainer = target.secondaryContainer.animateTheme(),
-        onSecondaryContainer = target.onSecondaryContainer.animateTheme(),
-        background = target.background.animateTheme(),
-        onBackground = target.onBackground.animateTheme(),
-        surface = target.surface.animateTheme(),
-        onSurface = target.onSurface.animateTheme(),
-        surfaceVariant = target.surfaceVariant.animateTheme(),
-        onSurfaceVariant = target.onSurfaceVariant.animateTheme(),
-        outline = target.outline.animateTheme(),
-        outlineVariant = target.outlineVariant.animateTheme()
-    )
     MaterialTheme(
-        colorScheme = animatedScheme,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         content = content
     )
-}
-
-fun vehicleColor(type: VehicleType): Color = when (type) {
-    VehicleType.MSB -> ColorBaseBlue
-    VehicleType.MSA1, VehicleType.MSA2 -> ColorAvanzataRed
-    VehicleType.SECONDARI -> ColorSecondariGreen
-    VehicleType.ASSISTENZA -> ColorAssistenzaViolet
 }
 
 fun vehicleColorFromCode(code: String): Color = when (code) {
@@ -148,21 +112,6 @@ fun pastelGridBgColor(
     ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT -> if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
     ShiftGridCategory.SCHEDULED_FUTURE -> emptyColor
     ShiftGridCategory.EMPTY -> emptyColor
-}
-
-fun pastelGridContentColor(
-    category: ShiftGridCategory,
-    isDarkTheme: Boolean,
-    defaultColor: Color
-): Color = when (category) {
-    ShiftGridCategory.BASE_BLUE,
-    ShiftGridCategory.AVANZATA_RED,
-    ShiftGridCategory.SECONDARI_GREEN,
-    ShiftGridCategory.ASSISTENZA_VIOLET -> Color.White
-    ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT ->
-        if (isDarkTheme) Color(0xFFE1E3DF) else Color(0xFF263238)
-    ShiftGridCategory.SCHEDULED_FUTURE -> defaultColor
-    ShiftGridCategory.EMPTY -> defaultColor
 }
 
 fun severityBgColor(severity: SeverityCode): Color = when (severity) {

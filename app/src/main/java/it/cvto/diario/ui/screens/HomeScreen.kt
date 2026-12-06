@@ -11,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -52,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.SeverityCode
+import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.ui.components.ContributionGridCard
@@ -90,7 +90,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
+    val today = state.currentDate
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -182,140 +182,172 @@ fun HomeScreen(
 
         val isInGuardiaNow = state.nextShift?.isInProgress == true
 
-        item {
-            AnimatedContent(
-                targetState = isInGuardiaNow,
-                transitionSpec = {
-                    (fadeIn(tween(260, easing = CvMotionEasing)) +
-                        scaleIn(initialScale = 0.98f, animationSpec = tween(260, easing = CvMotionEasing))) togetherWith
-                        fadeOut(tween(160))
-                },
-                label = "homeGuardiaSwitch"
-            ) { inGuardia ->
-                if (inGuardia) {
-                    state.nextShift?.let { activeShift ->
-                        InGuardiaTilesRow(
-                            nextShift = activeShift,
-                            isDarkTheme = isDarkTheme,
-                            onOpenActiveShift = {
-                                val saved = activeShift.savedShift
-                                if (saved != null) {
-                                    onOpenSavedShift(saved.shift.id)
-                                } else {
-                                    onOpenOrCreateScheduled(
-                                        activeShift.date,
-                                        activeShift.kind,
-                                        activeShift.startTime,
-                                        activeShift.endTime
-                                    )
-                                }
+        if (isInGuardiaNow) {
+            item(key = "in_guardia_tiles") {
+                state.nextShift?.let { activeShift ->
+                    InGuardiaTilesRow(
+                        nextShift = activeShift,
+                        isDarkTheme = isDarkTheme,
+                        onOpenActiveShift = {
+                            val saved = activeShift.savedShift
+                            if (saved != null) {
+                                onOpenSavedShift(saved.shift.id)
+                            } else {
+                                onOpenOrCreateScheduled(
+                                    activeShift.date,
+                                    activeShift.kind,
+                                    activeShift.startTime,
+                                    activeShift.endTime
+                                )
                             }
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        ContributionGridCard(
-                            shiftsByDate = state.shiftsByDate,
-                            anchorDate = state.settings.anchorDate,
-                            isDarkTheme = isDarkTheme,
-                            onOpenSavedShift = onOpenSavedShift,
-                            onOpenOrCreateScheduled = { date, kind ->
-                                val (start, end) = ShiftScheduleEngine.calculateNightShiftHours(date)
-                                onOpenOrCreateScheduled(date, kind, start, end)
-                            }
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable(onClick = onOpenStats),
-                                shape = RoundedCornerShape(14.dp),
-                                tonalElevation = 2.dp
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Text(
-                                        text = "Basi vs Avanzate",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "${state.stats.baseCount}",
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ColorBaseBlue
-                                        )
-                                        Text(
-                                            text = " / ",
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "${state.stats.avanzataCount}",
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ColorAvanzataRed
-                                        )
-                                    }
-                                    Text(
-                                        text = if (state.stats.secondariCount > 0) {
-                                            "${state.stats.secondariCount} secondari • Anno ${today.year}"
-                                        } else {
-                                            "Anno ${today.year}"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            StatPillCard(
-                                title = "Interventi 118",
-                                value = state.stats.totalInterventions.toString(),
-                                subtitle = "Anno ${today.year}",
-                                onClick = onOpenStats,
-                                modifier = Modifier.weight(1f)
-                            )
                         }
-                    }
+                    )
                 }
             }
-        }
 
-        item {
+            item(key = "codici_ref") {
+                CodiciReferenceTile(onClick = onOpenCodiciReference)
+            }
+
+            item(key = "summary_section") {
+                HomeSummarySection(
+                    state = state,
+                    today = today,
+                    isDarkTheme = isDarkTheme,
+                    onOpenSavedShift = onOpenSavedShift,
+                    onOpenOrCreateScheduled = onOpenOrCreateScheduled,
+                    onOpenStats = onOpenStats
+                )
+            }
+        } else {
+            item(key = "summary_section") {
+                HomeSummarySection(
+                    state = state,
+                    today = today,
+                    isDarkTheme = isDarkTheme,
+                    onOpenSavedShift = onOpenSavedShift,
+                    onOpenOrCreateScheduled = onOpenOrCreateScheduled,
+                    onOpenStats = onOpenStats
+                )
+            }
+
+            item(key = "codici_ref") {
+                CodiciReferenceTile(onClick = onOpenCodiciReference)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSummarySection(
+    state: DiarioUiState,
+    today: LocalDate,
+    isDarkTheme: Boolean,
+    onOpenSavedShift: (Long) -> Unit,
+    onOpenOrCreateScheduled: (LocalDate, ShiftKind, LocalTime, LocalTime) -> Unit,
+    onOpenStats: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ContributionGridCard(
+            shiftsByDate = state.shiftsByDate,
+            anchorDate = state.settings.anchorDate,
+            isDarkTheme = isDarkTheme,
+            today = today,
+            onOpenSavedShift = onOpenSavedShift,
+            onOpenOrCreateScheduled = { date, kind ->
+                val (start, end) = ShiftScheduleEngine.calculateNightShiftHours(date)
+                onOpenOrCreateScheduled(date, kind, start, end)
+            }
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenCodiciReference),
+                    .weight(1f)
+                    .clickable(onClick = onOpenStats),
                 shape = RoundedCornerShape(14.dp),
                 tonalElevation = 2.dp
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Basi vs Avanzate",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Tabella Codici & Prestazioni 118",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            text = "${state.stats.baseCount}",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = ColorBaseBlue
                         )
                         Text(
-                            text = "Patologie (Tab. A/B), prestazioni per patologia, dinamiche e località →",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = " / ",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${state.stats.avanzataCount}",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = ColorAvanzataRed
                         )
                     }
+                    Text(
+                        text = if (state.stats.secondariCount > 0) {
+                            "${state.stats.secondariCount} secondari • Anno ${today.year}"
+                        } else {
+                            "Anno ${today.year}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
+            StatPillCard(
+                title = "Interventi 118",
+                value = state.stats.totalInterventions.toString(),
+                subtitle = "Anno ${today.year}",
+                onClick = onOpenStats,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CodiciReferenceTile(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tabella Codici & Prestazioni 118",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Patologie (Tab. A/B), prestazioni per patologia, dinamiche e località →",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -335,13 +367,7 @@ private fun NextShiftCard(
     val timeFmt = ShiftScheduleEngine.timeFormatter
 
     val daysDiff = ChronoUnit.DAYS.between(today, nextShift.date)
-    val remH = nextShift.remainingMinutes / 60
-    val remM = nextShift.remainingMinutes % 60
-    val remainingShort = when {
-        remH > 0 && remM > 0 -> "Mancano ${remH}h ${remM}m"
-        remH > 0 -> "Mancano ${remH}h"
-        else -> "Mancano ${remM}m"
-    }
+    val remainingShort = NextShiftResolver.formatRemaining(nextShift.remainingMinutes)
     val countdownText = when {
         nextShift.isInProgress -> remainingShort
         daysDiff == 0L -> "OGGI"

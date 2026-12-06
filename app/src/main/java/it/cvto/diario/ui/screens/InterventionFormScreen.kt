@@ -71,7 +71,9 @@ fun InterventionFormScreen(
     var stationCode by remember {
         mutableStateOf(shiftBundle?.orderedStations?.firstOrNull()?.stationCode.orEmpty())
     }
-    var presumedClassCode by remember { mutableStateOf("") }
+    var presumedClassCode by remember {
+        mutableStateOf(if (existingIntervention == null) "19" else "")
+    }
     var foundPathologyCode by remember { mutableStateOf("") }
     var selectedDynamics by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedProcedures by remember {
@@ -93,6 +95,14 @@ fun InterventionFormScreen(
         mutableStateOf<LocationCode?>(if (existingIntervention == null) LocationCode.K else null)
     }
     var notes by remember { mutableStateOf("") }
+
+    LaunchedEffect(shiftBundle, existingIntervention) {
+        if (existingIntervention == null && stationCode.isBlank()) {
+            shiftBundle?.orderedStations?.firstOrNull()?.stationCode?.let {
+                stationCode = it
+            }
+        }
+    }
 
     LaunchedEffect(existingIntervention) {
         existingIntervention?.let { iv ->
@@ -649,9 +659,12 @@ fun InterventionFormScreen(
     }
 
     if (showClassDialog) {
+        val pathologyClassItems = remember {
+            Codici118Catalog.pathologyClasses.map { it.code to it.label }
+        }
         SingleCodePickerDialog(
             title = "Classe patologia presunta (Tab. A)",
-            items = Codici118Catalog.pathologyClasses.map { it.code to it.label },
+            items = pathologyClassItems,
             selectedCode = presumedClassCode,
             onSelect = { presumedClassCode = it },
             onDismiss = { showClassDialog = false }
@@ -675,9 +688,12 @@ fun InterventionFormScreen(
     }
 
     if (showDynamicsDialog) {
+        val dynamicItems = remember {
+            Codici118Catalog.dynamics.map { it.code to it.label }
+        }
         MultiCodePickerDialog(
             title = "Dinamica riscontrata (Tab. C)",
-            items = Codici118Catalog.dynamics.map { it.code to it.label },
+            items = dynamicItems,
             selectedCodes = selectedDynamics,
             maxSelections = 2,
             onConfirm = { selectedDynamics = it },
@@ -686,10 +702,13 @@ fun InterventionFormScreen(
     }
 
     if (showProceduresDialog) {
-        val visibleProcedures = Codici118Catalog.proceduresFor(includeAdvanced = showAdvancedEquipment)
+        val visibleProcedures = remember(showAdvancedEquipment) {
+            Codici118Catalog.proceduresFor(includeAdvanced = showAdvancedEquipment)
+                .map { it.code to it.label }
+        }
         MultiCodePickerDialog(
             title = if (showAdvancedEquipment) "Prestazioni 118 (Base + Avanzata)" else "Prestazioni 118 (solo Base)",
-            items = visibleProcedures.map { it.code to it.label },
+            items = visibleProcedures,
             selectedCodes = selectedProcedures,
             maxSelections = null,
             onConfirm = { selectedProcedures = it },

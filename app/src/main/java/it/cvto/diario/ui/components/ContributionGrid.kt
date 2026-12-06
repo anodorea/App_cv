@@ -37,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
@@ -70,12 +70,11 @@ fun ContributionGridCard(
     shiftsByDate: Map<LocalDate, List<ShiftWithDetails>>,
     anchorDate: LocalDate,
     isDarkTheme: Boolean,
+    today: LocalDate = LocalDate.now(),
     onOpenSavedShift: (Long) -> Unit,
     onOpenOrCreateScheduled: (LocalDate, ShiftKind) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
-
     val shiftSquares = remember(shiftsByDate, anchorDate, today) {
         val startDate = LocalDate.of(today.year, 1, 1)
         val items = mutableListOf<ShiftSquareItem>()
@@ -297,24 +296,31 @@ fun ShiftColorBox(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .drawBehind {
-                if (secondaryColor != null && secondaryColor != primaryColor) {
-                    val topLeftPath = Path().apply {
+            .drawWithCache {
+                val hasSplit = secondaryColor != null && secondaryColor != primaryColor
+                val topLeftPath = if (hasSplit) {
+                    Path().apply {
                         moveTo(0f, 0f)
                         lineTo(size.width, 0f)
                         lineTo(0f, size.height)
                         close()
                     }
-                    val bottomRightPath = Path().apply {
+                } else null
+                val bottomRightPath = if (hasSplit) {
+                    Path().apply {
                         moveTo(size.width, 0f)
                         lineTo(size.width, size.height)
                         lineTo(0f, size.height)
                         close()
                     }
-                    drawPath(topLeftPath, color = primaryColor)
-                    drawPath(bottomRightPath, color = secondaryColor)
-                } else {
-                    drawRect(color = primaryColor)
+                } else null
+                onDrawBehind {
+                    if (topLeftPath != null && bottomRightPath != null && secondaryColor != null) {
+                        drawPath(topLeftPath, color = primaryColor)
+                        drawPath(bottomRightPath, color = secondaryColor)
+                    } else {
+                        drawRect(color = primaryColor)
+                    }
                 }
             },
         contentAlignment = contentAlignment,

@@ -76,6 +76,9 @@ interface CvDao {
     @Query("SELECT * FROM wallet_cards ORDER BY category ASC, title ASC")
     fun observeWalletCards(): Flow<List<WalletCardEntity>>
 
+    @Query("SELECT * FROM wallet_cards WHERE id = :id LIMIT 1")
+    suspend fun getWalletCardById(id: Long): WalletCardEntity?
+
     @Insert
     suspend fun insertWalletCard(card: WalletCardEntity): Long
 

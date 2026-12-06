@@ -103,10 +103,6 @@ fun CalendarScreen(
     val monthTitleFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy", italianLocale) }
     val selectedDayFmt = remember { DateTimeFormatter.ofPattern("EEEE dd MMMM yyyy", italianLocale) }
 
-    val autoNights = remember(currentMonth, state.settings.anchorDate) {
-        ShiftScheduleEngine.scheduledNightsInMonth(currentMonth, state.settings.anchorDate)
-    }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
@@ -174,7 +170,7 @@ fun CalendarScreen(
                     val leadingEmpty = firstOfMonth.dayOfWeek.value - 1
                     val daysInMonth = monthToDraw.lengthOfMonth()
                     val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
-                    val today = LocalDate.now()
+                    val today = state.currentDate
                     val nonShiftCellBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
 
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

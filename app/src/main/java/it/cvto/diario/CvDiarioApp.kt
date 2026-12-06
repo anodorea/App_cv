@@ -1,7 +1,9 @@
 package it.cvto.diario
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,6 +12,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,14 +30,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -49,6 +62,7 @@ import it.cvto.diario.ui.components.CvBottomBar
 import it.cvto.diario.ui.components.CvBottomNavItem
 import it.cvto.diario.ui.screens.CalendarScreen
 import it.cvto.diario.ui.screens.CodiciReferenceScreen
+import it.cvto.diario.ui.screens.GearTrackerScreen
 import it.cvto.diario.ui.screens.HomeScreen
 import it.cvto.diario.ui.screens.InfoScreen
 import it.cvto.diario.ui.screens.InterventionFormScreen
@@ -60,6 +74,7 @@ import it.cvto.diario.ui.screens.WalletScreen
 import it.cvto.diario.ui.theme.DiarioCvTheme
 import it.cvto.diario.ui.viewmodel.AppThemeMode
 import it.cvto.diario.ui.viewmodel.DiarioViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
@@ -72,6 +87,14 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
         AppThemeMode.LIGHT -> false
     }
 
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !isDarkTheme
+        controller.isAppearanceLightNavigationBars = !isDarkTheme
+    }
+
     DiarioCvTheme(darkTheme = isDarkTheme) {
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
@@ -79,6 +102,41 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
         val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
         val coroutineScope = rememberCoroutineScope()
+
+        val rootGraphicsLayer = rememberGraphicsLayer()
+        var themeSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
+        val snapshotAlpha = remember { Animatable(0f) }
+        var themeAnimJob by remember { mutableStateOf<Job?>(null) }
+
+        fun switchThemeSmoothly(newMode: AppThemeMode) {
+            val willBeDark = when (newMode) {
+                AppThemeMode.SYSTEM -> systemDark
+                AppThemeMode.DARK -> true
+                AppThemeMode.LIGHT -> false
+            }
+            if (willBeDark == isDarkTheme) {
+                viewModel.updateThemeMode(newMode)
+                return
+            }
+            themeAnimJob?.cancel()
+            themeAnimJob = coroutineScope.launch {
+                val bmp = runCatching { rootGraphicsLayer.toImageBitmap() }.getOrNull()
+                if (bmp != null) {
+                    themeSnapshot = bmp
+                    snapshotAlpha.snapTo(1f)
+                }
+                viewModel.updateThemeMode(newMode)
+                if (bmp != null) {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    snapshotAlpha.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing)
+                    )
+                    themeSnapshot = null
+                }
+            }
+        }
 
         val showBottomBar = currentRoute == AppRoute.Home.route
         val activeBottomRoute = when (pagerState.targetPage) {
@@ -108,12 +166,20 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
             if (uiState.settings.onboardingCompleted) AppRoute.Home.route else AppRoute.Onboarding.route
         }
 
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        rootGraphicsLayer.record {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLayer(rootGraphicsLayer)
+                    },
+                color = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
                     startDestination = startDestination,
@@ -166,7 +232,9 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                         state = uiState,
                                         isDarkTheme = isDarkTheme,
                                         onToggleDarkTheme = {
-                                            viewModel.updateThemeMode(if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK)
+                                            switchThemeSmoothly(
+                                                if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
+                                            )
                                         },
                                         onOpenSavedShift = { shiftId ->
                                             navController.navigate(AppRoute.ShiftDetail.build(shiftId))
@@ -249,13 +317,33 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                             SettingsScreen(
                                 state = uiState,
                                 onBack = { navController.popBackStack() },
-                                onUpdateThemeMode = viewModel::updateThemeMode,
+                                onUpdateThemeMode = ::switchThemeSmoothly,
                                 onUpdateUserName = viewModel::updateUserName,
                                 onUpdateSquadNumber = viewModel::updateSquadNumber,
+                                onUpdatePreShiftNotifications = viewModel::updatePreShiftNotifications,
                                 onOpenTessere = { navController.navigate(AppRoute.Wallet.route) },
+                                onOpenGearTracker = { navController.navigate(AppRoute.GearTracker.route) },
                                 onOpenInfo = { navController.navigate(AppRoute.Info.route) },
                                 onExportBackup = viewModel::exportBackupJson,
                                 onImportBackup = viewModel::importBackupJson
+                            )
+                        }
+                    }
+
+                    composable(route = AppRoute.GearTracker.route) {
+                        ScreenContainer(reserveBottomBar = false) {
+                            GearTrackerScreen(
+                                state = uiState.gearState,
+                                onBack = { navController.popBackStack() },
+                                onToggleChecklistItem = viewModel::toggleGearChecklistItem,
+                                onResetChecklist = viewModel::resetGearChecklist,
+                                onSaveChecklistItem = viewModel::saveGearChecklistItem,
+                                onDeleteChecklistItem = viewModel::deleteGearChecklistItem,
+                                onIncrementDpiWash = viewModel::incrementDpiWash,
+                                onDecrementDpiWash = viewModel::decrementDpiWash,
+                                onToggleDpiNeedsMaintenance = viewModel::toggleDpiNeedsMaintenance,
+                                onSaveDpiItem = viewModel::saveDpiItem,
+                                onDeleteDpiItem = viewModel::deleteDpiItem
                             )
                         }
                     }
@@ -297,9 +385,6 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 },
                                 onAddPresetStation = { preset, start, end, checklistDone ->
                                     viewModel.addPresetStation(shiftId, preset, start, end, checklistDone)
-                                },
-                                onAddCustomStation = { code, type, loc, start, end, checklistDone ->
-                                    viewModel.addCustomStation(shiftId, code, type, loc, start, end, checklistDone)
                                 },
                                 onToggleStationChecklist = viewModel::toggleStationChecklist,
                                 onDeleteStation = viewModel::deleteStation,
@@ -387,6 +472,18 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         }
                     )
                 }
+            }
+            }
+
+            themeSnapshot?.let { bmp ->
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = snapshotAlpha.value }
+                )
             }
         }
     }

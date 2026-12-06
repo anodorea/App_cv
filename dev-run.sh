@@ -8,6 +8,7 @@ APK_PATH="$REPO_ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
 USE_SCRCPY=1
 BUILD_ONLY=0
+DO_CLEAN=0
 WIFI_TARGET=""
 
 print_usage() {
@@ -19,6 +20,7 @@ tramite adb, avvia l'app e apre la finestra scrcpy.
 
 Opzioni:
   --wifi <IP:PORTA>   Collega prima il dispositivo via Debug Wireless (adb connect)
+  --clean             Esegue gradle clean prima di compilare
   --no-scrcpy         Compila, installa e avvia l'app senza lanciare scrcpy
   --build-only        Compila solo l'APK debug senza richiedere un dispositivo collegato
   -h, --help          Mostra questo aiuto
@@ -33,6 +35,10 @@ while (( $# > 0 )); do
             ;;
         --build-only)
             BUILD_ONLY=1
+            shift
+            ;;
+        --clean)
+            DO_CLEAN=1
             shift
             ;;
         --wifi)
@@ -95,8 +101,13 @@ if [[ -z "$GRADLE_BIN" ]]; then
     exit 1
 fi
 
-echo "==> Compilazione APK debug ($GRADLE_BIN assembleDebug)..."
-(cd "$REPO_ROOT" && "$GRADLE_BIN" assembleDebug)
+if (( DO_CLEAN == 1 )); then
+    echo "==> Pulizia e compilazione APK debug ($GRADLE_BIN clean assembleDebug)..."
+    (cd "$REPO_ROOT" && "$GRADLE_BIN" clean assembleDebug)
+else
+    echo "==> Compilazione APK debug ($GRADLE_BIN assembleDebug)..."
+    (cd "$REPO_ROOT" && "$GRADLE_BIN" assembleDebug)
+fi
 
 if [[ ! -f "$APK_PATH" ]]; then
     echo "Errore: APK non trovato in $APK_PATH" >&2

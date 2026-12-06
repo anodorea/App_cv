@@ -50,7 +50,7 @@ object CvTorinoCatalog {
     val equipment: List<EquipmentPreset> = listOf(
         // Base — Immobilizzazione e trasporto
         EquipmentPreset("telo_portaferiti", "Telo portaferiti a 6 maniglie (coltrino)", EquipmentCategory.BASE_TRASPORTO, false),
-        EquipmentPreset("barella_cinghie", "Barella con cinghie di sicurezza", EquipmentCategory.BASE_TRASPORTO, false),
+        EquipmentPreset("barella_cinghie", "Barella", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("barella_cucchiaio", "Barella atraumatica a cucchiaio (3 cinghie)", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("sedia_portantina", "Sedia portantina pieghevole", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("tavola_spinale", "Tavola spinale (ragno, fermacapo e fionde)", EquipmentCategory.BASE_TRASPORTO, false),
@@ -77,7 +77,8 @@ object CvTorinoCatalog {
         "accessi_venosi" to "Deflussaggio",
         "cpap_ventilatore" to "CPAP / Ventilatore",
         "set_intubazione" to "Set intubazione",
-        "LUCAS 3" to "Lucas"
+        "LUCAS 3" to "Lucas",
+        "Barella con cinghie di sicurezza" to "Barella"
     )
 
     private val legacyAdvancedKeys: Set<String> = setOf(
@@ -106,16 +107,23 @@ object CvTorinoCatalog {
         "SAP"
     )
 
+    private val stationsByCode: Map<String, StationPreset> =
+        stations.associateBy { it.code.uppercase() }
+    private val equipmentById: Map<String, EquipmentPreset> =
+        equipment.associateBy { it.id }
+    private val equipmentByName: Map<String, EquipmentPreset> =
+        equipment.associateBy { it.name }
+
     fun findStation(code: String): StationPreset? =
-        stations.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) }
+        stationsByCode[code.trim().uppercase()]
 
     fun equipmentNameForKey(key: String): String =
-        equipment.firstOrNull { it.id == key || it.name == key }?.name
+        (equipmentById[key] ?: equipmentByName[key])?.name
             ?: legacyEquipmentNames[key]
             ?: key
 
     fun isAdvancedEquipmentKey(key: String, customAdvancedNames: Set<String> = emptySet()): Boolean {
-        val preset = equipment.firstOrNull { it.id == key || it.name == key }
+        val preset = equipmentById[key] ?: equipmentByName[key]
         if (preset != null) return preset.isAdvanced
         if (key in legacyAdvancedKeys) return true
         return key in customAdvancedNames

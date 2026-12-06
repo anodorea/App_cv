@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Diario CV Torino</string>
+    <string name="widget_next_shift_label">Prossima guardia 118</string>
+    <string name="widget_next_shift_desc">Mostra la prossima guardia Croce Verde Torino e, quando sei in turno, quanto manca alla fine.</string>
 </resources>

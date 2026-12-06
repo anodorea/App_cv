@@ -10,8 +10,9 @@ Documentazione funzionale, tecnica e guida operativa per l'applicazione Android 
 - **Design Privacy & GrapheneOS-ready**:
   - **100% offline-first**: tutti i dati restano nel database locale del telefono (`Room` / SQLite).
   - **Zero Google Play Services**, zero Firebase, zero tracker, zero SDK proprietari.
-  - **Nessun permesso di rete** (`INTERNET` non è nemmeno presente nel `AndroidManifest.xml`).
+  - **Nessun permesso di rete** (`INTERNET` non è nemmeno presente nel `AndroidManifest.xml`; sono dichiarati solo i permessi opzionali `POST_NOTIFICATIONS` e `RECEIVE_BOOT_COMPLETED` per i promemoria locali pre-guardia).
   - **Backup e cambio telefono in 1 minuto**: esportazione e importazione completa in file `.json` tramite il selettore di sistema Android (Storage Access Framework, senza bisogno di permessi invasivi).
+  - **Build ottimizzata e leggera**: filtro ABI (`arm64-v8a`, `armeabi-v7a`) e lingue (`it`, `en`), cache/parallelismo Gradle, e regole R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) pronte per la release.
 
 ---
 
@@ -81,7 +82,7 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
   - Riga **Chiamata**: bottoni `B`, `V`, `G`, `R` + pulsante codice `Tab. A` in fondo.
   - Riga **Rientro**: bottoni `B`, `V`, `G`, `R`, **N** (**Nero**) + pulsante codice `Tab. B` in fondo (rimossi *Rifiuto* / *A vuoto*, orario e ospedale).
   - Riga **Località (luogo intervento)**: selezione rapida con i 7 codici ufficiali `S` (*Sierra — strada*), `P` (*Papa — luogo/esercizio pubblico*), `Y` (*Yankee — impianto sportivo*), `K` (*Kilo — casa*), `L` (*Lima — lavoro*), `Q` (*Quebec — scuola*), `Z` (*Zulu — altro luogo*).
-  - **Predefiniti rapidi nuovo intervento**: gravità **Verde**, località **K (Kilo — casa)** e prestazione **66 (Supporto psicologico al paziente)** già preselezionati.
+  - **Predefiniti rapidi nuovo intervento**: gravità **Verde**, località **K (Kilo — casa)**, classe patologia presunta **19 (Altra patologia)** e prestazione **66 (Supporto psicologico al paziente)** già preselezionati.
 
 ---
 
@@ -89,7 +90,7 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 
 ### Base — Immobilizzazione e Trasporto
 - Telo portaferiti a sei maniglie (coltrino)
-- Barella completa di cinghie di sicurezza
+- Barella
 - Barella atraumatica a cucchiaio (con 3 cinghie di sicurezza)
 - Sedia portantina pieghevole
 - Tavola spinale (con ragno, cuscini fermatesta e fionde)
@@ -119,28 +120,30 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 - **Configurazione iniziale (Onboarding al primo avvio)**:
   - Solo al primo avvio su una nuova installazione compare la schermata di benvenuto per impostare **Nome (opzionale)** e **Squadra (1–9)** oppure caricare subito un file di configurazione (`.json`). A ogni apertura successiva l'app entra direttamente in **Home**.
 - **Navigazione, barra inferiore e transizioni**:
-  - I 3 tab principali (**Home**, **Calendario**, **Statistiche**) scorrono in modo continuo tramite `HorizontalPager` con barra inferiore compatta integrata (`CvBottomBar`) sullo stesso sfondo dell'app; le schermate interne usano barra superiore compatta (`CvCompactTopBar`), tab verdi arrotondati (`CvSegmentedTabs` in `#047857`) e transizioni `FastOutSlowInEasing`, oltre alla transizione animata **Chiaro ↔ Scuro** e all'icona app adattiva **Croce Verde Torino**.
+  - I 3 tab principali (**Home**, **Calendario**, **Statistiche**) scorrono in modo continuo tramite `HorizontalPager` con barra inferiore compatta integrata (`CvBottomBar`) sullo stesso sfondo dell'app; le schermate interne usano barra superiore compatta (`CvCompactTopBar`), tab verdi arrotondati (`CvSegmentedTabs` in `#047857`) e transizioni `FastOutSlowInEasing`, oltre al crossfade GPU via snapshot (`GraphicsLayer`) per il passaggio **Chiaro ↔ Scuro** (con contrasto icone barre di sistema sincronizzato via `WindowCompat`) e all'icona app adattiva **Croce Verde Torino**.
 - **Home**:
   - Header in **modalità scura predefinita**: in alto **Croce Verde Torino** in verde, sotto **Ciao** (eventualmente seguito dal proprio nome se impostato nelle **Impostazioni**), switch rapido animato **Modalità Scura / Chiara** e accesso alle **Impostazioni**.
   - Card principale cliccabile sull'intera superficie e layout dinamico:
     - **Fuori guardia**: card **PROSSIMA GUARDIA** (conto alla rovescia, data, tipologia, orario ufficiale, postazioni e pulsante rapido), griglia annuale **Ultime guardie** (`Anno <anno>`, dal 1° gennaio ad oggi con reset automatico ogni 1° gennaio e legenda `MSB`, `MSA`, `Secondari`, `Assente`) a quadretti bicolore in diagonale e riepilogo **Basi vs Avanzate** / **Interventi 118** calcolati sull'**anno corrente** cliccabili per aprire le Statistiche.
-    - **IN GUARDIA**: card cliccabile con ore/minuti rimanenti, orario di fine e scorciatoia primaria **+ Aggiungi intervento** (o **+ Aggiungi uscita** su Secondari, senza pulsante *Apri guardia* ridondante); subito sotto compaiono due riquadri allineati in diretta: **Interventi** (con badge R/G/V/B filtrati ai soli codici `> 0`) e **Postazione** (intero riquadro leggermente colorato in tinta Base/Avanzata/Secondari con codice postazione e badge mezzo ingranditi).
+    - **IN GUARDIA**: card cliccabile con ore/minuti rimanenti, orario di fine e scorciatoia primaria **+ Aggiungi intervento** (o **+ Aggiungi uscita** su Secondari, senza pulsante *Apri guardia* ridondante); subito sotto compaiono i due riquadri allineati in diretta (**Interventi** con badge R/G/V/B filtrati ai soli codici `> 0` e **Postazione** con codice e badge mezzo ingranditi), seguiti da **Tabella Codici & Prestazioni 118** e dal riepilogo annuale (**Ultime guardie**, **Basi vs Avanzate**, **Interventi 118**).
   - Tile di accesso rapido **Tabella Codici & Prestazioni 118**: barra di ricerca compatta e tab segmentati in verde per **Patologie** (toccando una singola patologia si apre a tendina l'elenco delle **prestazioni correlate solo Base**), **Prestazioni** (elenco filtrato alle **sole prestazioni Base**) e **Dinamiche/Luoghi**.
 - **Calendario**:
   - Vista mensile a cubetti con **tutti i giorni del mese**, dove i giorni di guardia riempiono l'intera casella con gli stessi identici colori e tagli diagonali della Home, bordo dedicato per le guardie future e **indicatore della giornata odierna** (sfondo neutro distinto + pallino centrato in basso).
   - Nel riepilogo del giorno selezionato ogni elemento (**Guardia**, **Assistenza sanitaria** e **Turnazione**) è racchiuso in un mini-riquadro separato con bordo e badge dedicati. Pulsanti rapidi su ogni data per aggiungere **+ Festivo**, **+ Supporto squadra** (da `Squadra 1` a `Squadra 9`) e **+ Assistenza sanitaria (evento)** in colore **violetto** (campo Evento + postazione `MSA`, `MSB`, `PMA`, `SAP`, separata dalle statistiche 118), oltre a **Rimuovi assenza**.
 - **Scheda Guardia e Servizi**:
-  - Menu a tendina compatto in testa alla scheda per selezionare lo stato (`Presente` / `Assente` sulle guardie passate; `Programmata` / `Presente` / `Assente` sulle future) e orario ufficiale mostrato in sola lettura (`Orario: ...`).
+  - Menu a tendina compatto in testa alla scheda per selezionare lo stato (`Presente` / `Assente` sulle guardie passate; `Programmata` / `Presente` / `Assente` sulle future), orario ufficiale mostrato in sola lettura (`Orario: ...`) e pulsante rosso di eliminazione guardia in alto a destra.
   - Sezione **Postazioni** con aggiunta 1-tap da menu a tendina filtrata automaticamente per impedire duplicati e toggle checklist sul singolo mezzo.
   - Sezione **Servizi** con pulsanti allineati su riga singola (**+ Secondario** e **+ 118** evidenziato in verde smeraldo, oppure il solo **+ Secondario** se in turno solo Secondari, senza pulsanti duplicati).
   - Nel riepilogo intervento 118 compaiono direttamente i riquadri colorati con codice e lettera località (es. `02K → 024K`); toccando la riga si espande **a tendina** il dettaglio completo con animazione fluida dell'icona e i pulsanti **Modifica** ed **Elimina**.
-  - Nel modulo intervento, località predefinita `K`, chiamata predefinita `Verde` e prestazione `66 Supporto psicologico`; se non modificato manualmente, il **Rientro** copia automaticamente codice e colore della **Chiamata**; prestazioni e presidi selezionati salgono automaticamente in cima all'elenco.
+  - Nel modulo intervento, località predefinita `K`, chiamata predefinita `Verde`, patologia presunta predefinita `19 Altra patologia` e prestazione `66 Supporto psicologico`; se non modificato manualmente, il **Rientro** copia automaticamente codice e colore della **Chiamata**; prestazioni e presidi selezionati salgono automaticamente in cima all'elenco.
 - **Statistiche**:
   - Selettore temporale a segmenti verdi **Totale** / **Anno** / **Mese** (con frecce per scorrere anni e mesi) e riquadri numerici dedicati per **Guardie** e **Interventi** (le statistiche sugli interventi 118 considerano **solo le emergenze**, escludendo trasporti Secondari e Assistenze ad eventi).
   - Nel conteggio **Avanzate vs Basi**, un turno misto Base+Avanzata viene contato una sola volta come Avanzata per garantire piena coerenza tra Home e Statistiche.
   - Sezione **Interventi per guardia** in fondo alla schermata: su **Totale** e **Anno** mostra la **media interventi per guardia** (generale, Base e Avanzata); su **Mese** mostra un **grafico a barre verticali** per ogni singola guardia del mese, colorato in base alla postazione e alto in proporzione al numero di interventi.
-- **Impostazioni e Tessere**:
-  - 5 aree essenziali in Impostazioni: **Profilo** (Nome opzionale + Squadra 1–9), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled per estrarre colore reale, intestatario, matricola, istituto e scadenza — mostrate con le date senza badge *Valida/Scaduta* — più modifica/eliminazione diretta), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Caricamento dati** (pulsanti testuali **Scarica profilo** e **Carica profilo** in `.json`, senza necessità di account) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR e funzionamento 100% offline).
+- **Impostazioni, Strumenti e Tessere**:
+  - 7 aree essenziali in Impostazioni: **Profilo** (Nome opzionale + selezione rapida Squadra 1–9), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled per estrarre colore reale, intestatario, matricola, istituto e scadenza — mostrate con le date senza badge *Valida/Scaduta* — più modifica/eliminazione diretta), **Strumenti → Equipaggiamento & DPI** (schermata dedicata a due tab collegati tra loro: **Checklist guardia** personalizzabile con badge di stato in tempo reale delle dotazioni collegate e dialogo di fine guardia per segnare automaticamente come *da lavare / controllare* i capi usati prima di azzerare le spunte, e **Manutenzione & DPI** per tracciare *Lavaggi*, *Sanificazioni* e *Controlli* con soglie verde/giallo/rosso, ordinamento prioritario dei capi da manutenere, data ultimo intervento e collegamento bidirezionale con la checklist), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Notifiche pre-guardia** (interruttore + scelta anticipo `30 min`, `1 ora`, `2 ore`, `3 ore` tramite `AlarmManager` 100% locale), **Caricamento dati** (pulsanti testuali **Scarica profilo** e **Carica profilo** in `.json`, inclusi preferenze notifiche ed equipaggiamento/DPI) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR e funzionamento 100% offline).
+- **Widget Schermata Home Android (`Prossima guardia 118`)**:
+  - Widget nativo responsive (`NextShiftWidgetProvider`) compatibile con tema chiaro/scuro di sistema e ridimensionabile liberamente da **2×1** fino a **4×2+** grazie a 4 layout dinamici (`widget_next_shift_compact`, `widget_next_shift_wide`, `widget_next_shift_square`, `widget_next_shift`): compatto su **2×1** (badge + orario + data/postazione o conto alla rovescia), orizzontale su **3×1 / 4×1**, quadrato su **2×2** ed esteso su **3×2 / 4×2+** (con tipologia completa, postazioni e durata turno o conteggio interventi/uscite in diretta); un tocco apre subito l'app.
 
 ---
 
@@ -152,16 +155,19 @@ App_cv/
 ├── gradle/libs.versions.toml         # Versioni librerie Android (Compose, Room, ecc.)
 ├── app/src/main/
 │   ├── AndroidManifest.xml           # Offline-first: ZERO permessi di rete
-│   ├── res/                          # Icona adattiva Croce Verde Torino, temi XML, FileProvider
+│   ├── res/                          # Icona adattiva Croce Verde Torino, 4 layout widget responsive XML/colori, icona notifica, FileProvider
 │   └── java/it/cvto/diario/
 │       ├── data/catalog/             # Postazioni, Presidi, Codici 118 (Tab. A-D)
-│       ├── data/schedule/            # Motore rotazione 9 squadre + festivi + orari
+│       ├── data/gear/                # Modelli e store JSON checklist guardia + lavaggi DPI
+│       ├── data/schedule/            # Motore rotazione 9 squadre + festivi + NextShiftResolver
 │       ├── data/db/                  # Database SQLite locale (Room)
 │       ├── data/backup/              # Export/Import JSON per cambio telefono
+│       ├── notifications/            # Promemoria locali pre-guardia offline (ShiftReminderManager + Receiver)
+│       ├── widget/                   # Widget Home Android (NextShiftWidgetProvider)
 │       ├── ui/components/            # Griglia annuale, selettori codici, CvStyleComponents
-│       ├── ui/screens/               # Onboarding, Home, Calendario, Statistiche, Tessere, Guardia, Intervento, Impostazioni, Info
+│       ├── ui/screens/               # Onboarding, Home, Calendario, Statistiche, Tessere, Equipaggiamento & DPI, Guardia, Intervento, Impostazioni, Info
 │       └── ui/viewmodel/             # Stato reattivo e azioni app
-├── app_preview.html                  # Simulatore interattivo allineato 1:1 all'app Android
+├── gradle.properties                 # Build parallela, ksp.incremental=false e JVM args
 ├── setup-android-cli.sh              # Setup una tantum su Arch Linux (JDK 17, SDK CLI, Gradle 8.9, scrcpy)
 ├── dev-run.sh                        # Loop 1 comando: build locale + adb install + avvio + scrcpy
 ├── Codici118CVTO.pdf                 # Tabella ufficiale codici 118 di riferimento
@@ -172,9 +178,6 @@ App_cv/
 ---
 
 ## 8. Come Installare l'App da GitHub e Provarla Subito (Guida Rapida)
-
-### 0) Prova immediata senza installare nulla (Simulatore HTML)
-- Apri il file `app_preview.html` direttamente nel browser del PC o del telefono per testare subito tutte le schermate (Home, Calendario, Scheda Guardia, Statistiche, Tessere, Impostazioni, Onboarding e Info).
 
 ### 1) Installazione su Android da GitHub (senza Android Studio e senza SDK sul PC)
 Il progetto è già configurato con **GitHub Actions** (`.github/workflows/build-apk.yml`), che compila automaticamente l'APK Android ad ogni *push* su `main` / `master` (oppure su richiesta manuale):
@@ -202,7 +205,7 @@ Il progetto è già configurato con **GitHub Actions** (`.github/workflows/build
     ```bash
     ./dev-run.sh --wifi IP:PORTA_CONNESSIONE
     ```
-  - Altre opzioni: `./dev-run.sh --no-scrcpy` (installa e avvia solo sul telefono) oppure `./dev-run.sh --build-only` (compila solo l'APK debug).
+  - Altre opzioni: `./dev-run.sh --clean` (pulisce la build prima di compilare), `./dev-run.sh --no-scrcpy` (installa e avvia solo sul telefono) oppure `./dev-run.sh --build-only` (compila solo l'APK debug).
 - **Alternativa manuale o con Android Studio**: **Open** sulla cartella `App_cv` → attendi il *Gradle Sync* → **Play** con Debug USB attivo oppure **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 
 ### Come spostare tutti i dati su un nuovo telefono (es. Pixel / GrapheneOS)

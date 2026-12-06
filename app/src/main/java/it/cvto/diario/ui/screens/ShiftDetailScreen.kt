@@ -96,7 +96,6 @@ fun ShiftDetailScreen(
     onUpdateAssistenza: (it.cvto.diario.data.db.ShiftEntity, ShiftStationEntity?, String, String) -> Unit = { _, _, _, _ -> },
     onDeleteShift: (it.cvto.diario.data.db.ShiftEntity) -> Unit,
     onAddPresetStation: (it.cvto.diario.data.catalog.StationPreset, String, String, Boolean) -> Unit,
-    onAddCustomStation: (String, it.cvto.diario.data.catalog.VehicleType, String, String, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onToggleStationChecklist: (ShiftStationEntity) -> Unit,
     onDeleteStation: (ShiftStationEntity) -> Unit,
     onNewIntervention: () -> Unit,
@@ -168,6 +167,7 @@ fun ShiftDetailScreen(
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Elimina",
+                        tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -253,21 +253,14 @@ fun ShiftDetailScreen(
 
                             Button(
                                 onClick = {
-                                    onUpdateShift(
-                                        shift.copy(
-                                            startTime = startTime.trim(),
-                                            endTime = endTime.trim(),
-                                            notes = notes.trim(),
-                                            supportSquad = eventName.trim()
-                                        )
+                                    val updatedShift = shift.copy(
+                                        startTime = startTime.trim(),
+                                        endTime = endTime.trim(),
+                                        notes = notes.trim(),
+                                        supportSquad = eventName.trim()
                                     )
                                     onUpdateAssistenza(
-                                        shift.copy(
-                                            startTime = startTime.trim(),
-                                            endTime = endTime.trim(),
-                                            notes = notes.trim(),
-                                            supportSquad = eventName.trim()
-                                        ),
+                                        updatedShift,
                                         currentAssistenzaStation,
                                         assStationCode,
                                         eventName.trim()
@@ -726,19 +719,29 @@ private fun InterventionSummaryCard(
 ) {
     var expanded by remember(intervention.id) { mutableStateOf(false) }
 
-    val sev = SeverityCode.fromCode(intervention.severity)
-    val returnCode = ReturnOutcomeCode.fromCode(intervention.returnOutcome)
-    val loc = LocationCode.fromCode(intervention.locationCode)
-    val classLabel = Codici118Catalog.findClass(intervention.presumedClassCode)?.let { "${it.code} ${it.label}" }
-    val foundLabel = Codici118Catalog.findFoundPathology(intervention.foundPathologyCode)?.let { "${it.code} ${it.label}" }
-    val dynLabels = intervention.dynamicsCsv.split(",").filter { it.isNotBlank() }.map { code ->
-        Codici118Catalog.findDynamic(code)?.let { "${it.code} ${it.label}" } ?: code
+    val sev = remember(intervention.severity) { SeverityCode.fromCode(intervention.severity) }
+    val returnCode = remember(intervention.returnOutcome) { ReturnOutcomeCode.fromCode(intervention.returnOutcome) }
+    val loc = remember(intervention.locationCode) { LocationCode.fromCode(intervention.locationCode) }
+    val classLabel = remember(intervention.presumedClassCode) {
+        Codici118Catalog.findClass(intervention.presumedClassCode)?.let { "${it.code} ${it.label}" }
     }
-    val procLabels = intervention.proceduresCsv.split(",").filter { it.isNotBlank() }.map { code ->
-        Codici118Catalog.findProcedure(code)?.let { "${it.code} ${it.label}" } ?: code
+    val foundLabel = remember(intervention.foundPathologyCode) {
+        Codici118Catalog.findFoundPathology(intervention.foundPathologyCode)?.let { "${it.code} ${it.label}" }
     }
-    val eqLabels = intervention.equipmentCsv.split(",").filter { it.isNotBlank() }.map { key ->
-        CvTorinoCatalog.equipmentNameForKey(key)
+    val dynLabels = remember(intervention.dynamicsCsv) {
+        intervention.dynamicsCsv.split(",").filter { it.isNotBlank() }.map { code ->
+            Codici118Catalog.findDynamic(code)?.let { "${it.code} ${it.label}" } ?: code
+        }
+    }
+    val procLabels = remember(intervention.proceduresCsv) {
+        intervention.proceduresCsv.split(",").filter { it.isNotBlank() }.map { code ->
+            Codici118Catalog.findProcedure(code)?.let { "${it.code} ${it.label}" } ?: code
+        }
+    }
+    val eqLabels = remember(intervention.equipmentCsv) {
+        intervention.equipmentCsv.split(",").filter { it.isNotBlank() }.map { key ->
+            CvTorinoCatalog.equipmentNameForKey(key)
+        }
     }
 
     Surface(

@@ -1,5 +1,6 @@
 package it.cvto.diario.data.ocr
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -7,6 +8,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import kotlin.coroutines.resume
 
 data class ExtractedCardData(
@@ -22,11 +24,41 @@ data class ExtractedCardData(
  */
 object WalletCardOcrParser {
 
+    private val LABEL_NUMBER_REGEX = Regex(
+        """(?i)(?:matricola|tessera|n\.?\s*tessera|diver\s*no\.?|cod\.?|numero)\s*[:.\-#]?\s*([A-Z0-9][A-Z0-9/\-]{2,20})"""
+    )
+    private val CV_CODE_REGEX = Regex("""\b[Vv]\d{3,6}\b""")
+    private val SLASH_CODE_REGEX = Regex("""\b\d{4,10}/[A-Za-z0-9/]{2,20}\b""")
+    private val AFTER_NOME_REGEX = Regex("""(?i)^nome\s*[:\-]?\s*(.+)$""")
+    private val AFTER_COGNOME_REGEX = Regex("""(?i)^cognome\s*[:\-]?\s*(.+)$""")
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val DMY_REGEX = Regex("""\b(\d{2})[/\-.](\d{2})[/\-.](\d{4})\b""")
+    private val YMD_REGEX = Regex("""\b(\d{4})[/\-.](\d{2})[/\-.](\d{2})\b""")
+
+    fun decodeSampledBitmap(photoPath: String, maxDimension: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(photoPath, bounds)
+        val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
+        if (longestSide <= 0) return@runCatching null
+
+        var sampleSize = 1
+        while (longestSide / sampleSize > maxDimension) {
+            sampleSize *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        BitmapFactory.decodeFile(photoPath, opts)
+    }.getOrNull()
+
     suspend fun extractCardDataFromFile(photoPath: String): ExtractedCardData =
         withContext(Dispatchers.IO) {
             runCatching {
-                val bitmap = BitmapFactory.decodeFile(photoPath) ?: return@withContext ExtractedCardData()
-                val rawText = recognizeText(InputImage.fromBitmap(bitmap, 0))
+                val bitmap = decodeSampledBitmap(photoPath, maxDimension = 1600)
+                    ?: return@withContext ExtractedCardData()
+                val rawText = try {
+                    recognizeText(InputImage.fromBitmap(bitmap, 0))
+                } finally {
+                    bitmap.recycle()
+                }
                 parseOcrText(rawText)
             }.getOrDefault(ExtractedCardData())
         }
@@ -34,6 +66,9 @@ object WalletCardOcrParser {
     private suspend fun recognizeText(image: InputImage): String =
         suspendCancellableCoroutine { cont ->
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            cont.invokeOnCancellation {
+                runCatching { recognizer.close() }
+            }
             recognizer.process(image)
                 .addOnSuccessListener { result ->
                     if (cont.isActive) cont.resume(result.text)
@@ -90,12 +125,8 @@ object WalletCardOcrParser {
     }
 
     private fun extractCardNumber(lines: List<String>): String {
-        // 1. Etichette esplicite: Matricola / Tessera / Diver No / Numero
-        val labelRegex = Regex(
-            """(?i)(?:matricola|tessera|n\.?\s*tessera|diver\s*no\.?|cod\.?|numero)\s*[:.\-#]?\s*([A-Z0-9][A-Z0-9/\-]{2,20})"""
-        )
         for (idx in lines.indices) {
-            val m = labelRegex.find(lines[idx])
+            val m = LABEL_NUMBER_REGEX.find(lines[idx])
             if (m != null) {
                 val cand = m.groupValues[1].trim()
                 if (cand.any { it.isDigit() }) return cand
@@ -111,31 +142,30 @@ object WalletCardOcrParser {
             }
         }
 
-        // 2. Pattern tipico tessera socio CVTO (es. V6526) o codice alfanumerico con slash (es. 157564/n/sn/blsd)
-        val cvCode = Regex("""\b[Vv]\d{3,6}\b""").find(lines.joinToString(" "))
+        val joined = lines.joinToString(" ")
+        val cvCode = CV_CODE_REGEX.find(joined)
         if (cvCode != null) return cvCode.value.uppercase()
 
-        val slashCode = Regex("""\b\d{4,10}/[A-Za-z0-9/]{2,20}\b""").find(lines.joinToString(" "))
+        val slashCode = SLASH_CODE_REGEX.find(joined)
         if (slashCode != null) return slashCode.value
 
         return ""
     }
 
     private fun extractHolderName(lines: List<String>): String {
-        // 1. Cerca etichette "Nome" e "Cognome" (es. retro tessera CVTO)
         var firstName = ""
         var lastName = ""
         for (idx in lines.indices) {
             val l = lines[idx].trim()
             val lower = l.lowercase()
-            val afterNome = Regex("""(?i)^nome\s*[:\-]?\s*(.+)$""").find(l)?.groupValues?.getOrNull(1)?.trim()
+            val afterNome = AFTER_NOME_REGEX.find(l)?.groupValues?.getOrNull(1)?.trim()
             if (!afterNome.isNullOrBlank() && !afterNome.equals("cognome", ignoreCase = true)) {
                 firstName = afterNome
             } else if (lower == "nome" && idx + 1 < lines.size) {
                 firstName = lines[idx + 1].trim()
             }
 
-            val afterCognome = Regex("""(?i)^cognome\s*[:\-]?\s*(.+)$""").find(l)?.groupValues?.getOrNull(1)?.trim()
+            val afterCognome = AFTER_COGNOME_REGEX.find(l)?.groupValues?.getOrNull(1)?.trim()
             if (!afterCognome.isNullOrBlank()) {
                 lastName = afterCognome
             } else if (lower == "cognome" && idx + 1 < lines.size) {
@@ -146,7 +176,6 @@ object WalletCardOcrParser {
             return formatTitleCase("$firstName $lastName")
         }
 
-        // 2. Fallback: riga con 2 o 3 parole solo alfabetiche (es. "ANDREA ...") escludendo parole di testata
         val stopWords = setOf(
             "CROCE", "VERDE", "TORINO", "SOCIO", "VOLONTARIO", "ANPAS", "NADD", "DIVE", "PASSION",
             "BLSD", "BASIC", "LIFE", "SUPPORT", "DEFIBRILLATION", "EXPIRES", "BIRTHDATE", "INSTRUCTOR",
@@ -154,7 +183,7 @@ object WalletCardOcrParser {
             "CERTIFIED", "DIVING", "COURSE", "ITALY", "MILAN", "FIRST", "AID"
         )
         for (line in lines) {
-            val words = line.split(Regex("""\s+""")).filter { it.isNotBlank() }
+            val words = line.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
             if (words.size in 2..3 &&
                 words.all { w -> w.length >= 2 && w.all { c -> c.isLetter() || c == '\'' || c == '-' } } &&
                 words.none { it.uppercase() in stopWords }
@@ -166,9 +195,6 @@ object WalletCardOcrParser {
     }
 
     private fun extractDates(lines: List<String>): Pair<String, String> {
-        val dmyRegex = Regex("""\b(\d{2})[/\-.](\d{2})[/\-.](\d{4})\b""")
-        val ymdRegex = Regex("""\b(\d{4})[/\-.](\d{2})[/\-.](\d{2})\b""")
-
         data class FoundDate(val iso: String, val lineLower: String, val prevLower: String)
 
         val found = mutableListOf<FoundDate>()
@@ -176,27 +202,26 @@ object WalletCardOcrParser {
             val line = lines[idx]
             val lower = line.lowercase()
             val prevLower = if (idx > 0) lines[idx - 1].lowercase() else ""
-            dmyRegex.findAll(line).forEach { m ->
+            DMY_REGEX.findAll(line).forEach { m ->
                 val dd = m.groupValues[1].toIntOrNull() ?: return@forEach
                 val mm = m.groupValues[2].toIntOrNull() ?: return@forEach
                 val yyyy = m.groupValues[3].toIntOrNull() ?: return@forEach
-                if (yyyy in 1990..2099 && mm in 1..12 && dd in 1..31) {
-                    val iso = "%04d-%02d-%02d".format(yyyy, mm, dd)
-                    found.add(FoundDate(iso, lower, prevLower))
+                if (yyyy in 1990..2099) {
+                    val validIso = runCatching { LocalDate.of(yyyy, mm, dd).toString() }.getOrNull()
+                    if (validIso != null) found.add(FoundDate(validIso, lower, prevLower))
                 }
             }
-            ymdRegex.findAll(line).forEach { m ->
+            YMD_REGEX.findAll(line).forEach { m ->
                 val yyyy = m.groupValues[1].toIntOrNull() ?: return@forEach
                 val mm = m.groupValues[2].toIntOrNull() ?: return@forEach
                 val dd = m.groupValues[3].toIntOrNull() ?: return@forEach
-                if (yyyy in 1990..2099 && mm in 1..12 && dd in 1..31) {
-                    val iso = "%04d-%02d-%02d".format(yyyy, mm, dd)
-                    found.add(FoundDate(iso, lower, prevLower))
+                if (yyyy in 1990..2099) {
+                    val validIso = runCatching { LocalDate.of(yyyy, mm, dd).toString() }.getOrNull()
+                    if (validIso != null) found.add(FoundDate(validIso, lower, prevLower))
                 }
             }
         }
 
-        // Escludi date di nascita esplicite
         val relevant = found.filterNot {
             "nascit" in it.lineLower || "birth" in it.lineLower ||
                 "nascit" in it.prevLower || "birth" in it.prevLower
@@ -231,7 +256,7 @@ object WalletCardOcrParser {
 
     private fun formatTitleCase(text: String): String =
         text.trim()
-            .split(Regex("""\s+"""))
+            .split(WHITESPACE_REGEX)
             .joinToString(" ") { w ->
                 w.lowercase().replaceFirstChar { it.uppercase() }
             }

@@ -6,6 +6,7 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.ConcurrentHashMap
 
 enum class ShiftKind(val code: String, val label: String) {
     NOTTURNA(code = "NOTTURNA", label = "Guardia notturna"),
@@ -45,6 +46,22 @@ object ShiftScheduleEngine {
     val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     val dateFormatterIt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
+    private val FIXED_HOLIDAYS: Set<Pair<Int, Int>> = setOf(
+        1 to 1,   // Capodanno
+        1 to 6,   // Epifania
+        4 to 25,  // Liberazione
+        5 to 1,   // Festa dei Lavoratori
+        6 to 2,   // Festa della Repubblica
+        6 to 24,  // San Giovanni (Patrono di Torino)
+        8 to 15,  // Ferragosto
+        11 to 1,  // Tutti i Santi
+        12 to 8,  // Immacolata Concezione
+        12 to 25, // Natale
+        12 to 26  // Santo Stefano
+    )
+
+    private val easterCache = ConcurrentHashMap<Int, LocalDate>()
+
     /**
      * Verifica se la data è festiva secondo il calendario italiano + San Giovanni (24 giugno, Torino).
      */
@@ -52,20 +69,7 @@ object ShiftScheduleEngine {
         if (date.dayOfWeek == DayOfWeek.SUNDAY) return true
 
         val monthDay = date.monthValue to date.dayOfMonth
-        val fixedHolidays = setOf(
-            1 to 1,   // Capodanno
-            1 to 6,   // Epifania
-            4 to 25,  // Liberazione
-            5 to 1,   // Festa dei Lavoratori
-            6 to 2,   // Festa della Repubblica
-            6 to 24,  // San Giovanni (Patrono di Torino)
-            8 to 15,  // Ferragosto
-            11 to 1,  // Tutti i Santi
-            12 to 8,  // Immacolata Concezione
-            12 to 25, // Natale
-            12 to 26  // Santo Stefano
-        )
-        if (monthDay in fixedHolidays) return true
+        if (monthDay in FIXED_HOLIDAYS) return true
 
         val easter = easterSunday(date.year)
         val easterMonday = easter.plusDays(1)
@@ -99,9 +103,6 @@ object ShiftScheduleEngine {
         }
         return start to end
     }
-
-    fun earlyArrivalTime(start: LocalTime, minutesBefore: Int = 15): LocalTime =
-        start.minusMinutes(minutesBefore.toLong())
 
     fun anchorDateForSquad(squadNumber: Int): LocalDate {
         val sq = squadNumber.coerceIn(1, 9)
@@ -158,10 +159,10 @@ object ShiftScheduleEngine {
         return result
     }
 
-    private fun easterSunday(year: Int): LocalDate {
-        val a = year % 19
-        val b = year / 100
-        val c = year % 100
+    private fun easterSunday(year: Int): LocalDate = easterCache.computeIfAbsent(year) { y ->
+        val a = y % 19
+        val b = y / 100
+        val c = y % 100
         val d = b / 4
         val e = b % 4
         val f = (b + 8) / 25
@@ -173,6 +174,6 @@ object ShiftScheduleEngine {
         val m = (a + 11 * h + 22 * l) / 451
         val month = (h + l - 7 * m + 114) / 31
         val day = ((h + l - 7 * m + 114) % 31) + 1
-        return LocalDate.of(year, month, day)
+        LocalDate.of(y, month, day)
     }
 }

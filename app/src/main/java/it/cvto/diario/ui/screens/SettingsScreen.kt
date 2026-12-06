@@ -1,8 +1,17 @@
 package it.cvto.diario.ui.screens
 
+import android.Manifest
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,9 +29,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -30,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,11 +53,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.data.schedule.NextShiftResolver
+import it.cvto.diario.notifications.ShiftReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
+import it.cvto.diario.ui.components.CvMotionEasing
+import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.viewmodel.AppThemeMode
 import it.cvto.diario.ui.viewmodel.DiarioUiState
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +77,9 @@ fun SettingsScreen(
     onUpdateThemeMode: (AppThemeMode) -> Unit,
     onUpdateUserName: (String) -> Unit,
     onUpdateSquadNumber: (Int) -> Unit,
+    onUpdatePreShiftNotifications: (Boolean, Int) -> Unit,
     onOpenTessere: () -> Unit,
+    onOpenGearTracker: () -> Unit,
     onOpenInfo: () -> Unit,
     onExportBackup: suspend () -> String,
     onImportBackup: suspend (String) -> Result<Int>,
@@ -70,6 +90,19 @@ fun SettingsScreen(
 
     var backupFeedback by remember { mutableStateOf<String?>(null) }
     var userNameInput by remember(state.settings.userName) { mutableStateOf(state.settings.userName) }
+    var permissionDeniedNotice by remember { mutableStateOf(false) }
+
+    val notifyPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            permissionDeniedNotice = false
+            onUpdatePreShiftNotifications(true, state.settings.preShiftNotifyMinutes)
+        } else {
+            permissionDeniedNotice = true
+            onUpdatePreShiftNotifications(false, state.settings.preShiftNotifyMinutes)
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -111,14 +144,6 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    val nextPairs = remember(state.settings.anchorDate) {
-        ShiftScheduleEngine.upcomingScheduledNights(
-            fromDate = LocalDate.now(),
-            count = 4,
-            anchorDate = state.settings.anchorDate
-        )
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -176,16 +201,6 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        Text(
-                            text = "Prossime notti della Squadra ${state.settings.squadNumber}:",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        nextPairs.forEach { n ->
-                            Text(
-                                text = "• ${n.date.format(ShiftScheduleEngine.dateFormatterIt)} — ${n.startTime}-${n.endTime}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
                     }
                 }
             }
@@ -225,7 +240,77 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Modalità (intero tile cliccabile per ciclare Scuro -> Chiaro -> Sistema)
+            // 3. Strumenti
+            item {
+                val checklistDone = state.gearState.checklist.count { it.checked }
+                val checklistTotal = state.gearState.checklist.size
+                val dpiItems = state.gearState.dpiItems
+                val pendingCount = dpiItems.count { it.needsMaintenance }
+                val alertCount = dpiItems.count {
+                    val max = it.maxWashes.coerceAtLeast(1)
+                    it.washCount >= max || it.washCount.toFloat() / max.toFloat() >= 0.8f
+                }
+                val dpiSummary = when {
+                    pendingCount > 0 -> "$pendingCount da manutenere"
+                    alertCount > 0 -> "$alertCount DPI al limite"
+                    else -> "${dpiItems.size} DPI"
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Strumenti",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenGearTracker)
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Equipaggiamento & DPI",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Checklist $checklistDone/$checklistTotal • $dpiSummary",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (pendingCount > 0 || alertCount > 0) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Modalità (intero tile cliccabile per ciclare Scuro -> Chiaro -> Sistema)
             item {
                 val nextThemeMode = when (state.settings.themeMode) {
                     AppThemeMode.DARK -> AppThemeMode.LIGHT
@@ -281,7 +366,93 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Caricamento dati
+            // 5. Notifiche pre-guardia
+            item {
+                val notifyEnabled = state.settings.preShiftNotifyEnabled
+                val leadOptions = listOf(30, 60, 120, 180)
+
+                fun handleToggle(checked: Boolean) {
+                    if (!checked) {
+                        permissionDeniedNotice = false
+                        onUpdatePreShiftNotifications(false, state.settings.preShiftNotifyMinutes)
+                        return
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !ShiftReminderManager.hasNotificationPermission(context)
+                    ) {
+                        notifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        permissionDeniedNotice = false
+                        onUpdatePreShiftNotifications(true, state.settings.preShiftNotifyMinutes)
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(cvSpring())
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { handleToggle(!notifyEnabled) },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (notifyEnabled) Icons.Default.NotificationsActive else Icons.Default.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Notifiche pre-guardia",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = notifyEnabled,
+                                onCheckedChange = ::handleToggle
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = notifyEnabled,
+                            enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
+                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                leadOptions.forEach { mins ->
+                                    FilterChip(
+                                        selected = state.settings.preShiftNotifyMinutes == mins,
+                                        onClick = { onUpdatePreShiftNotifications(true, mins) },
+                                        label = { Text(NextShiftResolver.formatLeadMinutes(mins)) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (permissionDeniedNotice) {
+                            Text(
+                                text = "Permesso notifiche non concesso nelle impostazioni Android.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Caricamento dati
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -298,7 +469,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Non essendoci alcun account, tutti i dati (guardie, interventi, tessere, nome e squadra) restano salvati localmente nel telefono. Scarica il file profilo (.json) per caricarlo su una nuova installazione o sul futuro Pixel GrapheneOS.",
+                            text = "Non essendoci alcun account, tutti i dati (guardie, interventi, tessere, equipaggiamento, nome e squadra) restano salvati localmente nel telefono. Scarica il file profilo (.json) per caricarlo su una nuova installazione o sul futuro Pixel GrapheneOS.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -333,7 +504,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Info, Privacy e Note Legali
+            // 7. Info, Privacy e Note Legali
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),

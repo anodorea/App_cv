@@ -6,6 +6,7 @@ import it.cvto.diario.data.db.ShiftEntity
 import it.cvto.diario.data.db.ShiftStationEntity
 import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.db.WalletCardEntity
+import it.cvto.diario.data.gear.GearTrackerState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,9 +22,12 @@ data class BackupPayload(
     val userName: String = "",
     val squadNumber: Int = 9,
     val themeMode: String = "DARK",
+    val preShiftNotifyEnabled: Boolean = false,
+    val preShiftNotifyMinutes: Int = 60,
     val shifts: List<ShiftBackup> = emptyList(),
     val customEquipment: List<CustomEquipmentBackup> = emptyList(),
-    val walletCards: List<WalletCardBackup> = emptyList()
+    val walletCards: List<WalletCardBackup> = emptyList(),
+    val gearTracker: GearTrackerState? = null
 )
 
 @Serializable
@@ -104,9 +108,12 @@ object BackupManager {
         userName: String = "",
         squadNumber: Int = 9,
         themeMode: String = "DARK",
+        preShiftNotifyEnabled: Boolean = false,
+        preShiftNotifyMinutes: Int = 60,
         shifts: List<ShiftWithDetails>,
         customEquipment: List<CustomEquipmentEntity>,
-        walletCards: List<WalletCardEntity>
+        walletCards: List<WalletCardEntity>,
+        gearTracker: GearTrackerState? = null
     ): String {
         val payload = BackupPayload(
             version = 3,
@@ -117,6 +124,8 @@ object BackupManager {
             userName = userName,
             squadNumber = squadNumber,
             themeMode = themeMode,
+            preShiftNotifyEnabled = preShiftNotifyEnabled,
+            preShiftNotifyMinutes = preShiftNotifyMinutes,
             shifts = shifts.map { bundle ->
                 ShiftBackup(
                     dateIso = bundle.shift.dateIso,
@@ -169,7 +178,8 @@ object BackupManager {
                     notes = card.notes,
                     accentColorHex = card.accentColorHex
                 )
-            }
+            },
+            gearTracker = gearTracker
         )
         return json.encodeToString(payload)
     }

@@ -7,6 +7,7 @@ sealed class AppRoute(val route: String) {
     data object Stats : AppRoute("stats")
     data object Wallet : AppRoute("wallet")
     data object Settings : AppRoute("settings")
+    data object GearTracker : AppRoute("gear_tracker")
     data object Info : AppRoute("info")
     data object CodiciReference : AppRoute("codici_reference")
 

@@ -1,7 +1,6 @@
 package it.cvto.diario.ui.screens
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -392,10 +393,19 @@ private fun WalletCardDetailDialog(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val bitmap = remember(card.photoPath) {
-        if (card.photoPath.isNotBlank() && File(card.photoPath).exists()) {
-            runCatching { BitmapFactory.decodeFile(card.photoPath)?.asImageBitmap() }.getOrNull()
-        } else null
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = card.photoPath) {
+        value = if (card.photoPath.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                if (File(card.photoPath).exists()) {
+                    WalletCardOcrParser.decodeSampledBitmap(card.photoPath, maxDimension = 1200)
+                        ?.asImageBitmap()
+                } else {
+                    null
+                }
+            }
+        } else {
+            null
+        }
     }
 
     AlertDialog(
@@ -487,8 +497,19 @@ private fun WalletCardEditorDialog(
     var photoPath by remember { mutableStateOf(existing?.photoPath.orEmpty()) }
     var accentColorHex by remember { mutableStateOf(existing?.accentColorHex.orEmpty()) }
     var pendingCameraPath by remember { mutableStateOf<String?>(null) }
+    var tempCreatedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
     var isScanningOcr by remember { mutableStateOf(false) }
     var ocrStatusMsg by remember { mutableStateOf<String?>(null) }
+
+    fun dismissWithoutSaving() {
+        val toDelete = tempCreatedPaths
+        if (toDelete.isNotEmpty()) {
+            scope.launch(Dispatchers.IO) {
+                toDelete.forEach { p -> runCatching { File(p).delete() } }
+            }
+        }
+        onDismiss()
+    }
 
     suspend fun processScannedImage(path: String) {
         isScanningOcr = true
@@ -522,9 +543,15 @@ private fun WalletCardEditorDialog(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         val path = pendingCameraPath
+        pendingCameraPath = null
         if (success && path != null && File(path).exists()) {
+            tempCreatedPaths = tempCreatedPaths + path
             photoPath = path
             scope.launch { processScannedImage(path) }
+        } else if (path != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { File(path).delete() }
+            }
         }
     }
 
@@ -535,6 +562,7 @@ private fun WalletCardEditorDialog(
             scope.launch {
                 val saved = copyImageToLocalWallet(context, uri)
                 if (saved != null) {
+                    tempCreatedPaths = tempCreatedPaths + saved
                     photoPath = saved
                     processScannedImage(saved)
                 }
@@ -543,7 +571,7 @@ private fun WalletCardEditorDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = ::dismissWithoutSaving,
         title = { Text(if (existing == null) "Nuova tessera / attestato" else "Modifica documento") },
         text = {
             Column(
@@ -691,6 +719,12 @@ private fun WalletCardEditorDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    val unusedTemp = tempCreatedPaths.filter { it != photoPath }
+                    if (unusedTemp.isNotEmpty()) {
+                        scope.launch(Dispatchers.IO) {
+                            unusedTemp.forEach { p -> runCatching { File(p).delete() } }
+                        }
+                    }
                     val cleanTitle = title.trim().ifBlank { category.label }
                     onSave(
                         WalletCardEntity(
@@ -713,7 +747,7 @@ private fun WalletCardEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = ::dismissWithoutSaving) {
                 Text("Annulla")
             }
         }
@@ -742,14 +776,8 @@ private suspend fun copyImageToLocalWallet(context: Context, uri: Uri): String? 
 private suspend fun extractDominantColorHex(filePath: String): String? =
     withContext(Dispatchers.IO) {
         runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(filePath, bounds)
-            val maxDim = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
-            var sample = 1
-            while (maxDim / sample > 128) sample *= 2
-
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bmp = BitmapFactory.decodeFile(filePath, opts) ?: return@runCatching null
+            val bmp = WalletCardOcrParser.decodeSampledBitmap(filePath, maxDimension = 128)
+                ?: return@runCatching null
 
             val xStart = (bmp.width * 0.2f).toInt()
             val xEnd = (bmp.width * 0.8f).toInt().coerceAtLeast(xStart + 1)

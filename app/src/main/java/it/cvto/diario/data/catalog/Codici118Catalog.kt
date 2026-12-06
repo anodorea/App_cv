@@ -291,25 +291,6 @@ object Codici118Catalog {
         ProcedureCode("EM00.00", "Altra prestazione", true)
     )
 
-    fun proceduresFor(includeAdvanced: Boolean): List<ProcedureCode> =
-        if (includeAdvanced) procedures else procedures.filter { !it.isAdvanced }
-
-    fun findClass(code: String?): PathologyClass? =
-        pathologyClasses.firstOrNull { it.code == code }
-
-    fun findFoundPathology(code: String?): FoundPathology? =
-        foundPathologies.firstOrNull { it.code == code }
-
-    fun foundPathologiesForClass(classCode: String?): List<FoundPathology> =
-        if (classCode.isNullOrBlank()) foundPathologies
-        else foundPathologies.filter { it.classCode == classCode }
-
-    fun findDynamic(code: String?): DynamicCode? =
-        dynamics.firstOrNull { it.code == code }
-
-    fun findProcedure(code: String?): ProcedureCode? =
-        procedures.firstOrNull { it.code == code }
-
     val proceduresByPathologyClass: Map<String, List<String>> = mapOf(
         "01" to listOf("04", "10", "11", "27", "37", "38", "39", "41", "EM93.59.2", "47", "51", "65", "66", "EM99.18", "EM99.2", "EM99.29.1", "EM96.02"),
         "02" to listOf("09", "14", "23", "45", "48", "55", "65", "66", "73", "EM99.18", "EM99.2", "EM99.10", "EM99.62", "EM96.02", "EM96.70", "EM89.65.4"),
@@ -327,12 +308,39 @@ object Codici118Catalog {
         "14" to listOf("07", "09", "48", "51", "65", "66", "EM99.18", "EM99.2"),
         "15" to listOf("09", "48", "65", "66", "EM99.18", "EM99.2"),
         "19" to listOf("09", "32", "48", "51", "65", "66", "EM99.18", "EM99.2"),
-        "20" to listOf("09", "32", "48", "65", "66", "EM99.99.8")
+        "20" to listOf("09", "32", "48", "51", "65", "66", "EM99.99.8")
     )
 
-    fun proceduresForPathologyClass(classCode: String): List<ProcedureCode> =
-        proceduresByPathologyClass[classCode].orEmpty().mapNotNull { findProcedure(it) }
+    private val classesByCode: Map<String, PathologyClass> = pathologyClasses.associateBy { it.code }
+    private val foundByCode: Map<String, FoundPathology> = foundPathologies.associateBy { it.code }
+    private val foundByClass: Map<String, List<FoundPathology>> = foundPathologies.groupBy { it.classCode }
+    private val dynamicsByCode: Map<String, DynamicCode> = dynamics.associateBy { it.code }
+    private val proceduresByCode: Map<String, ProcedureCode> = procedures.associateBy { it.code }
+    private val baseProcedures: List<ProcedureCode> = procedures.filter { !it.isAdvanced }
+    private val baseProceduresByClass: Map<String, List<ProcedureCode>> =
+        proceduresByPathologyClass.mapValues { (_, codes) ->
+            codes.mapNotNull { proceduresByCode[it] }.filter { !it.isAdvanced }
+        }
+
+    fun proceduresFor(includeAdvanced: Boolean): List<ProcedureCode> =
+        if (includeAdvanced) procedures else baseProcedures
+
+    fun findClass(code: String?): PathologyClass? =
+        if (code == null) null else classesByCode[code]
+
+    fun findFoundPathology(code: String?): FoundPathology? =
+        if (code == null) null else foundByCode[code]
+
+    fun foundPathologiesForClass(classCode: String?): List<FoundPathology> =
+        if (classCode.isNullOrBlank()) foundPathologies
+        else foundByClass[classCode].orEmpty()
+
+    fun findDynamic(code: String?): DynamicCode? =
+        if (code == null) null else dynamicsByCode[code]
+
+    fun findProcedure(code: String?): ProcedureCode? =
+        if (code == null) null else proceduresByCode[code]
 
     fun baseProceduresForPathologyClass(classCode: String): List<ProcedureCode> =
-        proceduresForPathologyClass(classCode).filter { !it.isAdvanced }
+        baseProceduresByClass[classCode].orEmpty()
 }

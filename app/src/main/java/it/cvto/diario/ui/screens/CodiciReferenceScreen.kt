@@ -71,6 +71,33 @@ fun CodiciReferenceScreen(
 
     val q = query.trim()
 
+    val visibleClasses = remember(q) {
+        Codici118Catalog.pathologyClasses.filter { cls ->
+            if (q.isEmpty()) true
+            else {
+                val clsMatch = cls.code.contains(q, true) || cls.label.contains(q, true)
+                val foundMatch = Codici118Catalog.foundPathologiesForClass(cls.code)
+                    .any { it.code.contains(q, true) || it.label.contains(q, true) }
+                clsMatch || foundMatch
+            }
+        }
+    }
+    val filteredProcs = remember(q) {
+        Codici118Catalog.proceduresFor(includeAdvanced = false).filter { p ->
+            q.isEmpty() || p.code.contains(q, true) || p.label.contains(q, true)
+        }
+    }
+    val filteredLocs = remember(q) {
+        LocationCode.entries.filter {
+            q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
+        }
+    }
+    val filteredDyns = remember(q) {
+        Codici118Catalog.dynamics.filter {
+            q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         CvCompactTopBar(
             backLabel = "Home",
@@ -116,15 +143,6 @@ fun CodiciReferenceScreen(
             ) {
                 when (currentTab) {
                     ReferenceTab.PATHOLOGIES -> {
-                        val visibleClasses = Codici118Catalog.pathologyClasses.filter { cls ->
-                            if (q.isEmpty()) true
-                            else {
-                                val clsMatch = cls.code.contains(q, true) || cls.label.contains(q, true)
-                                val foundMatch = Codici118Catalog.foundPathologiesForClass(cls.code)
-                                    .any { it.code.contains(q, true) || it.label.contains(q, true) }
-                                clsMatch || foundMatch
-                            }
-                        }
                         if (visibleClasses.isEmpty()) {
                             item {
                                 Text(
@@ -136,17 +154,23 @@ fun CodiciReferenceScreen(
                             }
                         } else {
                             items(visibleClasses, key = { it.code }) { cls ->
-                                val allFound = Codici118Catalog.foundPathologiesForClass(cls.code)
-                                val baseProcs = Codici118Catalog.baseProceduresForPathologyClass(cls.code)
+                                val allFound = remember(cls.code) {
+                                    Codici118Catalog.foundPathologiesForClass(cls.code)
+                                }
+                                val baseProcs = remember(cls.code) {
+                                    Codici118Catalog.baseProceduresForPathologyClass(cls.code)
+                                }
                                 val isExpanded = q.isNotEmpty() || cls.code in expandedClasses
 
-                                val displayedFound = if (q.isEmpty()) {
-                                    allFound
-                                } else {
-                                    val filtered = allFound.filter {
-                                        it.code.contains(q, true) || it.label.contains(q, true)
+                                val displayedFound = remember(q, allFound) {
+                                    if (q.isEmpty()) {
+                                        allFound
+                                    } else {
+                                        val filtered = allFound.filter {
+                                            it.code.contains(q, true) || it.label.contains(q, true)
+                                        }
+                                        filtered.ifEmpty { allFound }
                                     }
-                                    filtered.ifEmpty { allFound }
                                 }
 
                                 Surface(
@@ -301,9 +325,6 @@ fun CodiciReferenceScreen(
                     }
 
                     ReferenceTab.PROCEDURES -> {
-                        val filteredProcs = Codici118Catalog.procedures.filter { p ->
-                            !p.isAdvanced && (q.isEmpty() || p.code.contains(q, true) || p.label.contains(q, true))
-                        }
                         items(filteredProcs, key = { it.code }) { proc ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -325,9 +346,6 @@ fun CodiciReferenceScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        val locs = LocationCode.entries.filter {
-                            q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
-                        }
                         item {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -338,7 +356,7 @@ fun CodiciReferenceScreen(
                                     modifier = Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    locs.forEach { loc ->
+                                    filteredLocs.forEach { loc ->
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 text = loc.code,
@@ -365,10 +383,7 @@ fun CodiciReferenceScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        val dyns = Codici118Catalog.dynamics.filter {
-                            q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
-                        }
-                        items(dyns, key = { it.code }) { dyn ->
+                        items(filteredDyns, key = { it.code }) { dyn ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 tonalElevation = 1.dp,

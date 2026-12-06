@@ -158,10 +158,10 @@ data class ShiftWithDetails(
     val interventions: List<InterventionEntity>
 ) {
     val orderedStations: List<ShiftStationEntity>
-        get() = stations.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        get() = if (stations.size <= 1) stations else stations.sortedWith(compareBy({ it.sortOrder }, { it.id }))
 
     val orderedInterventions: List<InterventionEntity>
-        get() = interventions.sortedBy { it.id }
+        get() = if (interventions.size <= 1) interventions else interventions.sortedBy { it.id }
 
     val isAssistenza: Boolean
         get() = shift.kind == ShiftKind.ASSISTENZA.code
@@ -180,18 +180,36 @@ data class ShiftWithDetails(
             if (stations.isEmpty()) {
                 return emptyList()
             }
-            val types = stations.map { it.vehicleType }.toSet()
-            return buildList {
-                if (VehicleType.MSB.name in types) add(ServiceBucket.BASE)
-                if (VehicleType.MSA1.name in types || VehicleType.MSA2.name in types) {
-                    add(ServiceBucket.AVANZATA)
+            if (stations.size == 1) {
+                return when (stations[0].vehicleType) {
+                    VehicleType.MSB.name -> listOf(ServiceBucket.BASE)
+                    VehicleType.MSA1.name, VehicleType.MSA2.name -> listOf(ServiceBucket.AVANZATA)
+                    VehicleType.SECONDARI.name -> listOf(ServiceBucket.SECONDARI)
+                    else -> emptyList()
                 }
-                if (VehicleType.SECONDARI.name in types) add(ServiceBucket.SECONDARI)
+            }
+            var hasBase = false
+            var hasAvanzata = false
+            var hasSecondari = false
+            for (st in stations) {
+                when (st.vehicleType) {
+                    VehicleType.MSB.name -> hasBase = true
+                    VehicleType.MSA1.name, VehicleType.MSA2.name -> hasAvanzata = true
+                    VehicleType.SECONDARI.name -> hasSecondari = true
+                }
+            }
+            return buildList(3) {
+                if (hasBase) add(ServiceBucket.BASE)
+                if (hasAvanzata) add(ServiceBucket.AVANZATA)
+                if (hasSecondari) add(ServiceBucket.SECONDARI)
             }
         }
 
     val isOnlySecondari: Boolean
-        get() = serviceBuckets.size == 1 && serviceBuckets.first() == ServiceBucket.SECONDARI
+        get() {
+            val buckets = serviceBuckets
+            return buckets.size == 1 && buckets[0] == ServiceBucket.SECONDARI
+        }
 
     val primaryStatBucket: ServiceBucket?
         get() {

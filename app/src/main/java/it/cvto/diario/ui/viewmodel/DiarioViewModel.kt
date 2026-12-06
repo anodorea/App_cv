@@ -22,23 +22,37 @@ import it.cvto.diario.data.db.ShiftStationEntity
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.db.WalletCardEntity
+import it.cvto.diario.data.gear.DpiWashItem
+import it.cvto.diario.data.gear.GearChecklistItem
+import it.cvto.diario.data.gear.GearMaintenanceType
+import it.cvto.diario.data.gear.GearTrackerState
+import it.cvto.diario.data.gear.GearTrackerStore
+import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.notifications.ShiftReminderManager
+import it.cvto.diario.widget.NextShiftWidgetProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Year
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 enum class AppThemeMode(val code: String, val label: String) {
     SYSTEM("SYSTEM", "Sistema"),
@@ -64,7 +78,9 @@ data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val userName: String = "",
     val squadNumber: Int = ShiftScheduleEngine.DEFAULT_SQUAD_NUMBER,
-    val onboardingCompleted: Boolean = false
+    val onboardingCompleted: Boolean = false,
+    val preShiftNotifyEnabled: Boolean = false,
+    val preShiftNotifyMinutes: Int = NextShiftResolver.DEFAULT_PRE_SHIFT_MINUTES
 )
 
 data class NextShiftUi(
@@ -123,25 +139,82 @@ data class DiarioUiState(
     val shiftsByDate: Map<LocalDate, List<ShiftWithDetails>> = emptyMap(),
     val customEquipment: List<CustomEquipmentEntity> = emptyList(),
     val walletCards: List<WalletCardEntity> = emptyList(),
+    val gearState: GearTrackerState = GearTrackerStore.defaultState(),
+    val currentDate: LocalDate = LocalDate.now(),
     val nextShift: NextShiftUi? = null,
     val stats: DetailedStatsUi = DetailedStatsUi()
 )
 
+private data class ScheduleTriggerPrefs(
+    val squadNumber: Int,
+    val anchorDate: LocalDate,
+    val preShiftNotifyEnabled: Boolean,
+    val preShiftNotifyMinutes: Int
+)
+
 class DiarioViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val prefs = application.getSharedPreferences("diario_cv_prefs", Context.MODE_PRIVATE)
+    private val prefs = application.getSharedPreferences(NextShiftResolver.PREFS_NAME, Context.MODE_PRIVATE)
     private val dao = CvDatabase.getInstance(application).dao()
 
     private val _settings = MutableStateFlow(loadSettings())
+    private val _gearState = MutableStateFlow(GearTrackerStore.load(prefs))
+
+    private val minuteTickerFlow: Flow<LocalDateTime> = flow {
+        while (true) {
+            emit(LocalDateTime.now())
+            val msToNextMinute = 60_000L - (System.currentTimeMillis() % 60_000L)
+            delay(msToNextMinute.coerceAtLeast(1_000L))
+        }
+    }
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val triggerPrefs = _settings
+                .map { s ->
+                    ScheduleTriggerPrefs(
+                        squadNumber = s.squadNumber,
+                        anchorDate = s.anchorDate,
+                        preShiftNotifyEnabled = s.preShiftNotifyEnabled,
+                        preShiftNotifyMinutes = s.preShiftNotifyMinutes
+                    )
+                }
+                .distinctUntilChanged()
+
+            combine(triggerPrefs, dao.observeAllShiftsWithDetails()) { tp, shifts ->
+                tp to shifts
+            }.collectLatest { (tp, shifts) ->
+                val ctx = getApplication<Application>()
+                ShiftReminderManager.reschedule(
+                    context = ctx,
+                    enabled = tp.preShiftNotifyEnabled,
+                    leadMinutes = tp.preShiftNotifyMinutes,
+                    anchorDate = tp.anchorDate,
+                    shifts = shifts
+                )
+                NextShiftWidgetProvider.updateAll(
+                    context = ctx,
+                    squadNumber = tp.squadNumber,
+                    anchorDate = tp.anchorDate,
+                    shifts = shifts
+                )
+            }
+        }
+    }
 
     val uiState: StateFlow<DiarioUiState> = combine(
         _settings,
-        dao.observeAllShiftsWithDetails(),
-        dao.observeCustomEquipment(),
-        dao.observeWalletCards()
-    ) { settings, shifts, customEq, walletCards ->
-        val today = LocalDate.now()
-        val now = LocalDateTime.now()
+        combine(
+            dao.observeAllShiftsWithDetails(),
+            dao.observeCustomEquipment(),
+            dao.observeWalletCards(),
+            ::Triple
+        ),
+        _gearState,
+        minuteTickerFlow
+    ) { settings, dbTuple, gearState, now ->
+        val (shifts, customEq, walletCards) = dbTuple
+        val today = now.toLocalDate()
         val byDate = shifts.groupBy { runCatching { LocalDate.parse(it.shift.dateIso) }.getOrElse { today } }
         val next = computeNextShift(now, settings, byDate)
         val stats = computeStatsForPeriod(
@@ -149,7 +222,8 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             customEquipment = customEq,
             period = StatsPeriod.YEAR,
             year = Year.from(today).value,
-            yearMonth = YearMonth.from(today)
+            yearMonth = YearMonth.from(today),
+            today = today
         )
 
         DiarioUiState(
@@ -158,13 +232,15 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             shiftsByDate = byDate,
             customEquipment = customEq,
             walletCards = walletCards,
+            gearState = gearState,
+            currentDate = today,
             nextShift = next,
             stats = stats
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DiarioUiState(settings = _settings.value)
+        initialValue = DiarioUiState(settings = _settings.value, gearState = _gearState.value)
     )
 
     fun observeShift(shiftId: Long): Flow<ShiftWithDetails?> = dao.observeShiftWithDetails(shiftId)
@@ -385,7 +461,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    fun addCustomStation(
+    private fun addCustomStation(
         shiftId: Long,
         stationCode: String,
         vehicleType: VehicleType,
@@ -476,26 +552,19 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun addCustomEquipment(name: String, isAdvanced: Boolean) {
-        val clean = name.trim()
-        if (clean.isEmpty()) return
-        viewModelScope.launch {
-            dao.insertCustomEquipment(CustomEquipmentEntity(name = clean, isAdvanced = isAdvanced))
-        }
-    }
-
-    fun deleteCustomEquipment(item: CustomEquipmentEntity) {
-        viewModelScope.launch {
-            dao.deleteCustomEquipment(item)
-        }
-    }
-
     fun saveWalletCard(card: WalletCardEntity) {
         viewModelScope.launch {
             if (card.id == 0L) {
                 dao.insertWalletCard(card)
             } else {
+                val previous = dao.getWalletCardById(card.id)
                 dao.updateWalletCard(card)
+                val oldPath = previous?.photoPath.orEmpty()
+                if (oldPath.isNotBlank() && oldPath != card.photoPath) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { File(oldPath).delete() }
+                    }
+                }
             }
         }
     }
@@ -503,25 +572,12 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteWalletCard(card: WalletCardEntity) {
         viewModelScope.launch {
             if (card.photoPath.isNotBlank()) {
-                runCatching { File(card.photoPath).delete() }
+                withContext(Dispatchers.IO) {
+                    runCatching { File(card.photoPath).delete() }
+                }
             }
             dao.deleteWalletCard(card)
         }
-    }
-
-    fun updateAnchorDate(newAnchor: LocalDate) {
-        prefs.edit().putString(KEY_ANCHOR_DATE, newAnchor.toString()).apply()
-        _settings.value = _settings.value.copy(anchorDate = newAnchor)
-    }
-
-    fun updateShowEarlyArrival(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_EARLY, enabled).apply()
-        _settings.value = _settings.value.copy(showEarlyArrival = enabled)
-    }
-
-    fun updateDefaultRole(role: String) {
-        prefs.edit().putString(KEY_DEFAULT_ROLE, role).apply()
-        _settings.value = _settings.value.copy(defaultRole = role)
     }
 
     fun updateThemeMode(mode: AppThemeMode) {
@@ -543,6 +599,217 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             .putString(KEY_ANCHOR_DATE, newAnchor.toString())
             .apply()
         _settings.value = _settings.value.copy(squadNumber = normalized, anchorDate = newAnchor)
+    }
+
+    fun updatePreShiftNotifications(
+        enabled: Boolean,
+        minutesBefore: Int = _settings.value.preShiftNotifyMinutes
+    ) {
+        val normalizedMinutes = minutesBefore.coerceIn(15, 720)
+        prefs.edit()
+            .putBoolean(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_ENABLED, enabled)
+            .putInt(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_MINUTES, normalizedMinutes)
+            .apply()
+        _settings.value = _settings.value.copy(
+            preShiftNotifyEnabled = enabled,
+            preShiftNotifyMinutes = normalizedMinutes
+        )
+    }
+
+    private fun updateGearState(transform: (GearTrackerState) -> GearTrackerState) {
+        val next = transform(_gearState.value)
+        GearTrackerStore.save(prefs, next)
+        _gearState.value = next
+    }
+
+    fun toggleGearChecklistItem(id: String) {
+        updateGearState { current ->
+            current.copy(
+                checklist = current.checklist.map { item ->
+                    if (item.id == id) item.copy(checked = !item.checked) else item
+                }
+            )
+        }
+    }
+
+    fun resetGearChecklist(markUsedForMaintenance: Boolean = false) {
+        updateGearState { current ->
+            val usedLinkedIds = if (markUsedForMaintenance) {
+                current.checklist
+                    .asSequence()
+                    .filter { it.checked }
+                    .flatMap { it.linkedDpiIds.asSequence() }
+                    .toSet()
+            } else {
+                emptySet()
+            }
+            current.copy(
+                checklist = current.checklist.map { it.copy(checked = false) },
+                dpiItems = if (usedLinkedIds.isEmpty()) {
+                    current.dpiItems
+                } else {
+                    current.dpiItems.map { item ->
+                        if (item.id in usedLinkedIds) item.copy(needsMaintenance = true) else item
+                    }
+                }
+            )
+        }
+    }
+
+    fun saveGearChecklistItem(id: String?, label: String, linkedDpiIds: List<String>) {
+        val clean = label.trim()
+        if (clean.isEmpty()) return
+        updateGearState { current ->
+            val validDpiIds = current.dpiItems.map { it.id }.toSet()
+            val sanitizedLinks = linkedDpiIds.distinct().filter { it in validDpiIds }
+            if (id == null) {
+                current.copy(
+                    checklist = current.checklist + GearChecklistItem(
+                        id = GearTrackerStore.newId("chk"),
+                        label = clean,
+                        checked = false,
+                        linkedDpiIds = sanitizedLinks
+                    )
+                )
+            } else {
+                current.copy(
+                    checklist = current.checklist.map { item ->
+                        if (item.id == id) {
+                            item.copy(label = clean, linkedDpiIds = sanitizedLinks)
+                        } else {
+                            item
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    fun deleteGearChecklistItem(id: String) {
+        updateGearState { current ->
+            current.copy(checklist = current.checklist.filterNot { it.id == id })
+        }
+    }
+
+    fun incrementDpiWash(id: String) {
+        val todayIso = LocalDate.now().toString()
+        updateGearState { current ->
+            current.copy(
+                dpiItems = current.dpiItems.map { item ->
+                    if (item.id == id) {
+                        item.copy(
+                            washCount = (item.washCount + 1).coerceAtMost(999),
+                            lastWashIso = todayIso,
+                            needsMaintenance = false
+                        )
+                    } else {
+                        item
+                    }
+                }
+            )
+        }
+    }
+
+    fun decrementDpiWash(id: String) {
+        updateGearState { current ->
+            current.copy(
+                dpiItems = current.dpiItems.map { item ->
+                    if (item.id == id) {
+                        val nextCount = (item.washCount - 1).coerceAtLeast(0)
+                        item.copy(
+                            washCount = nextCount,
+                            lastWashIso = if (nextCount == 0) "" else item.lastWashIso
+                        )
+                    } else {
+                        item
+                    }
+                }
+            )
+        }
+    }
+
+    fun toggleDpiNeedsMaintenance(id: String) {
+        updateGearState { current ->
+            current.copy(
+                dpiItems = current.dpiItems.map { item ->
+                    if (item.id == id) item.copy(needsMaintenance = !item.needsMaintenance) else item
+                }
+            )
+        }
+    }
+
+    fun saveDpiItem(
+        id: String?,
+        name: String,
+        maxWashes: Int,
+        washCount: Int,
+        maintenanceType: String,
+        addToChecklist: Boolean
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val normalizedMax = maxWashes.coerceIn(1, 500)
+        val normalizedCount = washCount.coerceIn(0, 999)
+        val safeType = GearMaintenanceType.fromCode(maintenanceType).code
+        updateGearState { current ->
+            if (id == null) {
+                val newDpiId = GearTrackerStore.newId("dpi")
+                val newDpi = DpiWashItem(
+                    id = newDpiId,
+                    name = cleanName,
+                    washCount = normalizedCount,
+                    maxWashes = normalizedMax,
+                    lastWashIso = if (normalizedCount > 0) LocalDate.now().toString() else "",
+                    maintenanceType = safeType,
+                    needsMaintenance = false
+                )
+                val updatedChecklist = if (addToChecklist) {
+                    current.checklist + GearChecklistItem(
+                        id = GearTrackerStore.newId("chk"),
+                        label = cleanName,
+                        checked = false,
+                        linkedDpiIds = listOf(newDpiId)
+                    )
+                } else {
+                    current.checklist
+                }
+                current.copy(
+                    checklist = updatedChecklist,
+                    dpiItems = current.dpiItems + newDpi
+                )
+            } else {
+                current.copy(
+                    dpiItems = current.dpiItems.map { item ->
+                        if (item.id == id) {
+                            item.copy(
+                                name = cleanName,
+                                maxWashes = normalizedMax,
+                                washCount = normalizedCount,
+                                lastWashIso = if (normalizedCount == 0) "" else item.lastWashIso,
+                                maintenanceType = safeType
+                            )
+                        } else {
+                            item
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    fun deleteDpiItem(id: String) {
+        updateGearState { current ->
+            current.copy(
+                checklist = current.checklist.map { chk ->
+                    if (id in chk.linkedDpiIds) {
+                        chk.copy(linkedDpiIds = chk.linkedDpiIds.filterNot { it == id })
+                    } else {
+                        chk
+                    }
+                },
+                dpiItems = current.dpiItems.filterNot { it.id == id }
+            )
+        }
     }
 
     fun completeOnboarding(userName: String, squadNumber: Int) {
@@ -575,9 +842,12 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             userName = settings.userName,
             squadNumber = settings.squadNumber,
             themeMode = settings.themeMode.code,
+            preShiftNotifyEnabled = settings.preShiftNotifyEnabled,
+            preShiftNotifyMinutes = settings.preShiftNotifyMinutes,
             shifts = shifts,
             customEquipment = eq,
-            walletCards = wallet
+            walletCards = wallet,
+            gearTracker = _gearState.value
         )
     }
 
@@ -600,6 +870,8 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             _settings.value.themeMode
         }
+        val restoredNotifyEnabled = payload.preShiftNotifyEnabled
+        val restoredNotifyMinutes = payload.preShiftNotifyMinutes.coerceIn(15, 720)
         prefs.edit()
             .putString(KEY_ANCHOR_DATE, effectiveAnchor.toString())
             .putInt(KEY_SQUAD_NUMBER, squad)
@@ -608,6 +880,8 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             .putBoolean(KEY_SHOW_EARLY, payload.showEarlyArrival)
             .putString(KEY_DEFAULT_ROLE, payload.defaultRole)
             .putBoolean(KEY_ONBOARDING_COMPLETED, true)
+            .putBoolean(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_ENABLED, restoredNotifyEnabled)
+            .putInt(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_MINUTES, restoredNotifyMinutes)
             .apply()
         _settings.value = AppSettings(
             anchorDate = effectiveAnchor,
@@ -616,8 +890,15 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             themeMode = restoredTheme,
             userName = restoredUser,
             squadNumber = squad,
-            onboardingCompleted = true
+            onboardingCompleted = true,
+            preShiftNotifyEnabled = restoredNotifyEnabled,
+            preShiftNotifyMinutes = restoredNotifyMinutes
         )
+        payload.gearTracker?.let { restoredGear ->
+            val normalized = GearTrackerStore.normalize(restoredGear)
+            GearTrackerStore.save(prefs, normalized)
+            _gearState.value = normalized
+        }
         models.shifts.size
     }
 
@@ -637,6 +918,11 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         val onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false) ||
             prefs.contains(KEY_SQUAD_NUMBER) ||
             prefs.contains(KEY_USER_NAME)
+        val notifyEnabled = prefs.getBoolean(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_ENABLED, false)
+        val notifyMinutes = prefs.getInt(
+            NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_MINUTES,
+            NextShiftResolver.DEFAULT_PRE_SHIFT_MINUTES
+        ).coerceIn(15, 720)
         return AppSettings(
             anchorDate = effectiveAnchor,
             showEarlyArrival = showEarly,
@@ -644,7 +930,9 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             themeMode = themeMode,
             userName = userName,
             squadNumber = squadNumber,
-            onboardingCompleted = onboardingCompleted
+            onboardingCompleted = onboardingCompleted,
+            preShiftNotifyEnabled = notifyEnabled,
+            preShiftNotifyMinutes = notifyMinutes
         )
     }
 
@@ -653,91 +941,29 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         settings: AppSettings,
         byDate: Map<LocalDate, List<ShiftWithDetails>>
     ): NextShiftUi? {
-        val today = now.toLocalDate()
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-
-        for (offset in -1L..45L) {
-            val date = today.plusDays(offset)
-            val savedForDay = byDate[date].orEmpty()
-            val candidates = mutableListOf<NextShiftUi>()
-
-            savedForDay.filter { it.shift.status != ShiftStatus.SALTATA.code && !it.isAssistenza }.forEach { saved ->
-                val start = runCatching { LocalTime.parse(saved.shift.startTime, timeFmt) }
-                    .getOrElse { LocalTime.of(20, 0) }
-                val end = runCatching { LocalTime.parse(saved.shift.endTime, timeFmt) }
-                    .getOrElse { LocalTime.of(6, 0) }
-                val active = isShiftActiveAt(date, start, end, now)
-                val endDt = shiftEndDateTime(date, start, end)
-                val remaining = if (active) ChronoUnit.MINUTES.between(now, endDt).coerceAtLeast(0L) else 0L
-                candidates.add(
-                    NextShiftUi(
-                        date = date,
-                        kind = ShiftKind.fromCode(saved.shift.kind),
-                        startTime = start,
-                        endTime = end,
-                        savedShift = saved,
-                        isInProgress = active,
-                        remainingMinutes = remaining
-                    )
-                )
-            }
-
-            val autoNight = ShiftScheduleEngine.scheduledNightForDate(date, settings.anchorDate)
-            if (autoNight != null) {
-                val alreadyHandled = savedForDay.any { it.shift.kind == autoNight.kind.code }
-                if (!alreadyHandled) {
-                    val active = isShiftActiveAt(date, autoNight.startTime, autoNight.endTime, now)
-                    val endDt = shiftEndDateTime(date, autoNight.startTime, autoNight.endTime)
-                    val remaining = if (active) ChronoUnit.MINUTES.between(now, endDt).coerceAtLeast(0L) else 0L
-                    candidates.add(
-                        NextShiftUi(
-                            date = date,
-                            kind = autoNight.kind,
-                            startTime = autoNight.startTime,
-                            endTime = autoNight.endTime,
-                            savedShift = null,
-                            isInProgress = active,
-                            remainingMinutes = remaining
-                        )
-                    )
-                }
-            }
-
-            val valid = candidates
-                .filter { cand ->
-                    val endDateTime = shiftEndDateTime(cand.date, cand.startTime, cand.endTime)
-                    endDateTime.isAfter(now)
-                }
-                .minByOrNull { it.date.atTime(it.startTime) }
-
-            if (valid != null) return valid
-        }
-        return null
-    }
-
-    private fun isShiftActiveAt(
-        date: LocalDate,
-        start: LocalTime,
-        end: LocalTime,
-        now: LocalDateTime
-    ): Boolean {
-        val startDt = date.atTime(start)
-        val endDt = shiftEndDateTime(date, start, end)
-        return !now.isBefore(startDt) && now.isBefore(endDt)
-    }
-
-    private fun shiftEndDateTime(date: LocalDate, start: LocalTime, end: LocalTime): LocalDateTime {
-        val endDate = if (end.isAfter(start)) date else date.plusDays(1)
-        return endDate.atTime(end)
+        val resolved = NextShiftResolver.resolveCurrentOrNext(
+            now = now,
+            anchorDate = settings.anchorDate,
+            byDate = byDate
+        ) ?: return null
+        return NextShiftUi(
+            date = resolved.date,
+            kind = resolved.kind,
+            startTime = resolved.startTime,
+            endTime = resolved.endTime,
+            savedShift = resolved.savedShift,
+            isInProgress = resolved.isInProgress,
+            remainingMinutes = resolved.remainingMinutes
+        )
     }
 
     companion object {
-        private const val KEY_ANCHOR_DATE = "anchor_date_iso"
+        private const val KEY_ANCHOR_DATE = NextShiftResolver.KEY_ANCHOR_DATE
         private const val KEY_SHOW_EARLY = "show_early_arrival"
         private const val KEY_DEFAULT_ROLE = "default_role"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USER_NAME = "user_name"
-        private const val KEY_SQUAD_NUMBER = "squad_number"
+        private const val KEY_SQUAD_NUMBER = NextShiftResolver.KEY_SQUAD_NUMBER
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 
         fun computeStatsForPeriod(
@@ -745,9 +971,9 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             customEquipment: List<CustomEquipmentEntity>,
             period: StatsPeriod,
             year: Int,
-            yearMonth: YearMonth
+            yearMonth: YearMonth,
+            today: LocalDate = LocalDate.now()
         ): DetailedStatsUi {
-            val today = LocalDate.now()
             val currentYear = Year.from(today).value
 
             val periodShifts = shifts.filter { bundle ->
