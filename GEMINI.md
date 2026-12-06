@@ -20,17 +20,20 @@
   - `app/src/main/java/it/cvto/diario/ui/screens/SettingsScreen.kt` e `app/src/main/java/it/cvto/diario/ui/screens/OnboardingScreen.kt`: rimossi testi esplicativi ridondanti (ciclo fisso 9 squadre e sottotitolo modalità) e rimosse le icone dai pulsanti `Scarica profilo`, `Carica profilo` e `Carica file profilo (.json)`.
   - `app/src/main/res/drawable/ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml` e `app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml`: nuova icona adattiva Croce Verde Torino (sfondo bianco `#FFFFFF`, doppio anello + croce greca verde `#00873E`, livello monocromatico Android 13+).
   - `app_preview.html`: riallineato 1:1 alle modifiche Android (transizioni CSS tema, card `IN GUARDIA` cliccabile, riquadri `Interventi`/`Postazione`, griglia annuale, calendario con oggi/mini-riquadri, sezione `Servizi`, barra inferiore compatta e impostazioni pulite).
+  - `setup-android-cli.sh` e `dev-run.sh`: aggiunti gli script per il flusso locale Arch Linux senza Android Studio (setup una tantum di `jdk17-openjdk`, `android-tools`, `scrcpy`, Android Command-Line Tools API 35 e Gradle 8.9 + `local.properties`; loop 1-comando `assembleDebug` → `adb install -r` → `am start` → `scrcpy`, con supporto `--wifi`, `--no-scrcpy`, `--build-only`).
+  - `DOCUMENTAZIONE.md`: aggiornata con tutte le novità UI/funzionali e con la guida rapida ai nuovi script `setup-android-cli.sh` e `dev-run.sh`.
 
 - **Problemi aperti / Bug:**
   - In questo container Linux non sono installati JDK, Gradle o Android SDK: la compilazione `gradle assembleDebug` non è stata eseguita localmente; le ultime verifiche eseguite sono controlli statici Python (`ALL SYNC & POLISH CHECKS PASSED: XML=9 KT=26 IMPORTS=0 HTML=OK`).
   - Da verificare su dispositivo fisico Android/GrapheneOS la fluidità di `HorizontalPager`, `NavHost` (`FastOutSlowInEasing`) e animazione tema (assicurarsi anche che nelle impostazioni di sistema/sviluppatore le animazioni non siano disattivate).
 
 - **Prossimi passi:**
-  1. Eseguire push su GitHub (`.github/workflows/build-apk.yml`) o compilare in locale con Android Studio (`gradle assembleDebug`) per confermare l'assenza di errori di compilazione/lint nell'APK.
+  1. Eseguire `./setup-android-cli.sh` una volta sull'host Arch Linux e poi usare `./dev-run.sh` (o `./dev-run.sh --wifi IP:PORTA`) per compilare in locale, installare sopra e testare subito su telefono in finestra `scrcpy` senza attendere GitHub Actions (che resta attivo su `.github/workflows/build-apk.yml`).
   2. Installare l'APK debug sul dispositivo e verificare visivamente contrasto testo in tema scuro/chiaro, fluidità transizioni, tile annuale, calendario con indicatore di oggi, sezione `Servizi` e icona app Croce Verde Torino.
   3. Per ogni futura modifica grafica o di flusso, aggiornare sempre in parallelo il codice Kotlin (`app/src/main/java/it/cvto/diario/...`) e `app_preview.html`.
 
 - **Regole e convenzioni:**
+  - **Documentazione e memoria sempre aggiornate:** alla fine di ogni prompt/intervento, aggiornare sempre sia `DOCUMENTAZIONE.md` sia `GEMINI.md` con le modifiche effettive e lo stato corrente.
   - **Parità App ↔ Simulatore:** ogni modifica di UI o logica visibile va applicata sia ai file Kotlin sia a `app_preview.html`.
   - **Privacy / Offline:** nessun permesso di rete, nessun account, nessun riferimento clinico identificativo a pazienti; tutti i dati restano in locale (Room + export/import JSON).
   - **Architettura Compose & Stile:** evitare `Scaffold`/`TopAppBar` annidati nei figli di `NavHost`; usare sempre `ScreenContainer` (con `Surface` che imposta `contentColor = MaterialTheme.colorScheme.onBackground`) e `CvCompactTopBar`. Usare `CvGreenSelected` (`#047857`) per le selezioni attive, evitare `FilterChip` blu, non aggiungere testi esplicativi ovvi né icone superflue nei tasti di import/export, e usare esclusivamente API stabili di Compose BOM `2024.10.01`.
