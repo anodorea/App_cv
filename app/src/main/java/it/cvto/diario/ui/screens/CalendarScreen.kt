@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -206,10 +207,12 @@ fun CalendarScreen(
                                             (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
 
                                         val futureBgColor = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift
+                                        val todayNeutralBg = if (isDarkTheme) Color(0xFF333D36) else Color(0xFFD9E1DC)
                                         val primaryColor = when {
                                             dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
                                             isPastUnassigned -> grayColor
                                             isFutureAuto -> futureBgColor
+                                            isToday -> todayNeutralBg
                                             else -> nonShiftCellBg
                                         }
                                         val secondaryColor = dayBuckets.getOrNull(1)?.let {
@@ -262,6 +265,19 @@ fun CalendarScreen(
                                                 fontWeight = if (isSelected || isToday || isShiftDay) FontWeight.Bold else FontWeight.Normal,
                                                 color = dayTextColor
                                             )
+                                            if (isToday) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomCenter)
+                                                        .padding(bottom = 3.dp)
+                                                        .size(4.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (dayBuckets.isNotEmpty()) Color.White
+                                                            else MaterialTheme.colorScheme.primary
+                                                        )
+                                                )
+                                            }
                                         }
                                     }
                                 }

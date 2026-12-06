@@ -1,5 +1,8 @@
 package it.cvto.diario.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -75,12 +78,38 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
+private fun Color.animateTheme(): Color = animateColorAsState(
+    targetValue = this,
+    animationSpec = tween(320, easing = FastOutSlowInEasing),
+    label = "themeColor"
+).value
+
+@Composable
 fun DiarioCvTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val target = if (darkTheme) DarkColors else LightColors
+    val animatedScheme = target.copy(
+        primary = target.primary.animateTheme(),
+        onPrimary = target.onPrimary.animateTheme(),
+        primaryContainer = target.primaryContainer.animateTheme(),
+        onPrimaryContainer = target.onPrimaryContainer.animateTheme(),
+        secondary = target.secondary.animateTheme(),
+        onSecondary = target.onSecondary.animateTheme(),
+        secondaryContainer = target.secondaryContainer.animateTheme(),
+        onSecondaryContainer = target.onSecondaryContainer.animateTheme(),
+        background = target.background.animateTheme(),
+        onBackground = target.onBackground.animateTheme(),
+        surface = target.surface.animateTheme(),
+        onSurface = target.onSurface.animateTheme(),
+        surfaceVariant = target.surfaceVariant.animateTheme(),
+        onSurfaceVariant = target.onSurfaceVariant.animateTheme(),
+        outline = target.outline.animateTheme(),
+        outlineVariant = target.outlineVariant.animateTheme()
+    )
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = animatedScheme,
         content = content
     )
 }

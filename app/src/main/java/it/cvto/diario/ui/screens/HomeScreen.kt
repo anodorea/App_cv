@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +42,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,10 +126,20 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilledTonalIconButton(onClick = onToggleDarkTheme) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = "Cambia tema chiaro/scuro"
-                        )
+                        AnimatedContent(
+                            targetState = isDarkTheme,
+                            transitionSpec = {
+                                (fadeIn(tween(240, easing = CvMotionEasing)) +
+                                    scaleIn(initialScale = 0.7f, animationSpec = tween(240, easing = CvMotionEasing))) togetherWith
+                                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.7f, animationSpec = tween(180)))
+                            },
+                            label = "homeThemeIconAnim"
+                        ) { dark ->
+                            Icon(
+                                imageVector = if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = "Cambia tema chiaro/scuro"
+                            )
+                        }
                     }
                     FilledTonalIconButton(onClick = onOpenSettings) {
                         Icon(
@@ -341,6 +351,7 @@ private fun NextShiftCard(
     }
 
     Card(
+        onClick = onClickOpen,
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -463,38 +474,22 @@ private fun NextShiftCard(
             val onlySecondari = saved?.isOnlySecondari == true
             if (nextShift.isInProgress) {
                 if (saved != null && stations.isNotEmpty() && !onlySecondari) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onClickQuickAdd,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Aggiungi intervento")
-                        }
-                        OutlinedButton(
-                            onClick = onClickOpen,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Apri guardia")
-                        }
+                    Button(
+                        onClick = onClickQuickAdd,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Aggiungi intervento")
                     }
                 } else if (saved != null && onlySecondari) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onClickQuickAddSecondary,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Aggiungi uscita")
-                        }
-                        OutlinedButton(
-                            onClick = onClickOpen,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Apri guardia")
-                        }
+                    Button(
+                        onClick = onClickQuickAddSecondary,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Aggiungi uscita")
                     }
                 } else {
                     Button(
@@ -511,8 +506,8 @@ private fun NextShiftCard(
                 ) {
                     Text(
                         if (saved == null) "Apri e segna postazione"
-                        else if (onlySecondari) "Apri guardia (${saved.secondaryTrips.size} uscite)"
-                        else "Apri guardia (${saved.emergencyInterventions.size} interventi)"
+                        else if (onlySecondari) "${saved.secondaryTrips.size} uscite"
+                        else "${saved.emergencyInterventions.size} interventi"
                     )
                 }
             }
@@ -557,7 +552,7 @@ private fun InGuardiaTilesRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Interventi stasera",
+                    text = "Interventi",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -565,50 +560,50 @@ private fun InGuardiaTilesRow(
                     Text(
                         text = "${secTrips.size}",
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = ColorSecondariGreen
                     )
                     Text(
                         text = "Trasporti secondari",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
                         text = "${emergIvs.size}",
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        listOf(
-                            SeverityCode.ROSSO,
-                            SeverityCode.GIALLO,
-                            SeverityCode.VERDE,
-                            SeverityCode.BIANCO
-                        ).forEach { sev ->
-                            val cnt = emergIvs.count { SeverityCode.fromCode(it.severity) == sev }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = severityBgColor(sev)
-                            ) {
-                                Text(
-                                    text = "${sev.label.take(1)} $cnt",
-                                    color = severityContentColor(sev),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                    val nonZeroSevs = listOf(
+                        SeverityCode.ROSSO,
+                        SeverityCode.GIALLO,
+                        SeverityCode.VERDE,
+                        SeverityCode.BIANCO
+                    ).mapNotNull { sev ->
+                        val cnt = emergIvs.count { SeverityCode.fromCode(it.severity) == sev }
+                        if (cnt > 0) sev to cnt else null
+                    }
+                    if (nonZeroSevs.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            nonZeroSevs.forEach { (sev, cnt) ->
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = severityBgColor(sev)
+                                ) {
+                                    Text(
+                                        text = "${sev.label.take(1)} $cnt",
+                                        color = severityContentColor(sev),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                    Text(
-                        text = "Codici di chiamata",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
@@ -632,13 +627,13 @@ private fun InGuardiaTilesRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Da scegliere",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        text = "—",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Tocca per assegnarla",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "Da scegliere",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -671,15 +666,33 @@ private fun InGuardiaTilesRow(
                     )
                     Text(
                         text = stations.joinToString(" / ") { it.stationCode },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     val first = stations.first()
-                    Text(
-                        text = "${first.vehicleType} • ${first.location}${if (first.checklistDone) " ✓" else ""}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = vehicleColorFromCode(first.vehicleType)
+                        ) {
+                            Text(
+                                text = first.vehicleType,
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = "${first.location}${if (first.checklistDone) " ✓" else ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }

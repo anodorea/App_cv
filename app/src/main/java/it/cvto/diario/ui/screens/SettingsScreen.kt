@@ -21,10 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -166,11 +164,6 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = "Ciclo fisso: 1 notte ogni 9 giorni (Squadra 9 = dom 06/12/2026). Cambiando squadra si aggiorna tutto il calendario.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -244,10 +237,10 @@ fun SettingsScreen(
                     AppThemeMode.LIGHT -> "Modalità — Default: Chiaro"
                     AppThemeMode.SYSTEM -> "Modalità — Default: Sistema"
                 }
-                val themeSubtitle = when (state.settings.themeMode) {
-                    AppThemeMode.DARK -> "Tocca per cambiare (Scuro → Chiaro → Sistema)"
-                    AppThemeMode.LIGHT -> "Tocca per cambiare (Chiaro → Sistema → Scuro)"
-                    AppThemeMode.SYSTEM -> "Sincronizzato con la modalità del sistema Android"
+                val themeShort = when (state.settings.themeMode) {
+                    AppThemeMode.DARK -> "Scuro"
+                    AppThemeMode.LIGHT -> "Chiaro"
+                    AppThemeMode.SYSTEM -> "Sistema"
                 }
                 val themeIcon = when (state.settings.themeMode) {
                     AppThemeMode.DARK -> Icons.Default.DarkMode
@@ -272,18 +265,18 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = themeTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = themeSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = themeTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = themeShort,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -317,8 +310,6 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Upload, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text("Scarica profilo")
                             }
                             OutlinedButton(
@@ -327,8 +318,6 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Download, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text("Carica profilo")
                             }
                         }

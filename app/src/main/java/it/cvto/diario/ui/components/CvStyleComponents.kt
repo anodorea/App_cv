@@ -1,8 +1,8 @@
 package it.cvto.diario.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,7 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.ui.theme.CvGreenSelected
 
-val CvMotionEasing: Easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+val CvMotionEasing: Easing = FastOutSlowInEasing
 
 fun <T> cvSpring(): SpringSpec<T> = spring(
     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -97,7 +97,7 @@ fun CvBottomBar(
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(240, easing = CvMotionEasing),
+                        animationSpec = tween(280, easing = CvMotionEasing),
                         label = "navPillBg"
                     )
                     val contentColor by animateColorAsState(
@@ -106,7 +106,7 @@ fun CvBottomBar(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(240, easing = CvMotionEasing),
+                        animationSpec = tween(280, easing = CvMotionEasing),
                         label = "navContentColor"
                     )
                     val iconScale by animateFloatAsState(
@@ -216,12 +216,12 @@ fun <T> CvSegmentedTabs(
             val isSelected = key == selected
             val bgColor by animateColorAsState(
                 targetValue = if (isSelected) CvGreenSelected else Color.Transparent,
-                animationSpec = tween(240, easing = CvMotionEasing),
+                animationSpec = tween(280, easing = CvMotionEasing),
                 label = "segBg"
             )
             val textColor by animateColorAsState(
                 targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                animationSpec = tween(240, easing = CvMotionEasing),
+                animationSpec = tween(280, easing = CvMotionEasing),
                 label = "segText"
             )
             val borderColor by animateColorAsState(
@@ -230,7 +230,7 @@ fun <T> CvSegmentedTabs(
                 } else {
                     MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                 },
-                animationSpec = tween(240, easing = CvMotionEasing),
+                animationSpec = tween(280, easing = CvMotionEasing),
                 label = "segBorder"
             )
 

@@ -16,6 +16,9 @@
     }
     .anim-screen { animation: fadeSlideIn 0.22s ease-out; }
     .anim-pop { animation: popIn 0.18s ease-out; }
+    #phoneFrame, #phoneFrame * {
+      transition: background-color 0.28s ease, color 0.28s ease, border-color 0.28s ease;
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
@@ -75,7 +78,7 @@
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
           <h2 class="text-sm font-bold">Cosa provare in questa versione</h2>
           <ul class="text-xs text-[var(--muted-foreground)] space-y-2 list-disc pl-4">
-            <li><strong class="text-[var(--foreground)]">Home dinamica IN GUARDIA:</strong> attiva <em>Stato: IN GUARDIA</em> in alto per vedere il nuovo layout con i riquadri <strong>Interventi stasera per gravità</strong> (R/G/V/B) e <strong>Postazione</strong> sotto la card principale.</li>
+            <li><strong class="text-[var(--foreground)]">Home dinamica IN GUARDIA:</strong> attiva <em>Stato: IN GUARDIA</em> in alto per vedere i riquadri allineati <strong>Interventi</strong> (con soli codici presenti) e <strong>Postazione</strong> sotto la card principale cliccabile.</li>
             <li><strong class="text-[var(--foreground)]">Squadra 9 = Domenica 06/12 &amp; Tessere in Impostazioni:</strong> barra inferiore a 3 tab; apri <em>Impostazioni</em> per <strong>Profilo</strong> (Squadra 1–9), <strong>Tessere</strong> (con modifica/elimina ed estrazione scansione), <strong>Modalità</strong> e <strong>Scarica / Carica profilo (.json)</strong>.</li>
             <li><strong class="text-[var(--foreground)]">Patologie &amp; Prestazioni separate:</strong> nella <em>Tabella Codici</em> tocca una singola patologia per aprire a tendina le <strong>prestazioni correlate (solo Base)</strong>.</li>
           </ul>
@@ -528,8 +531,9 @@
       const countdown = next?.inProgress ? next.remainingText : (diffDays === 0 ? "OGGI" : (diffDays === 1 ? "DOMANI" : `TRA ${diffDays} GIORNI`));
       const nextContainer = phoneDark ? "bg-[#0A5127] text-[#C6F7D4]" : "bg-[#D7F3DF] text-[#072914]";
 
+      const curYear = TODAY.slice(0, 4);
       const shiftDays = [];
-      let cursor = addDays(TODAY, -150);
+      let cursor = `${curYear}-01-01`;
       while (cursor <= TODAY) {
         const savedList = state.shifts.filter(s => s.date === cursor && s.kind !== "Assistenza sanitaria");
         if (savedList.length || isNightOn(cursor)) {
@@ -539,7 +543,6 @@
       }
 
       const selItem = state.selectedGridDate ? shiftDays.find(x => x.date === state.selectedGridDate) : null;
-      const curYear = TODAY.slice(0, 4);
       const activeShifts = state.shifts.filter(s => s.status !== "SALTATA" && s.kind !== "Assistenza sanitaria");
       const yearActiveShifts = activeShifts.filter(s => s.date.startsWith(curYear));
       const baseCnt = yearActiveShifts.filter(s => primaryStatBucket(s) === "BASE").length;
@@ -556,6 +559,7 @@
       const nextEmergIvs = nextEmergIvsList.length;
       const isInGuardiaNow = Boolean(next && next.inProgress);
       const sevCounts = ["Rosso", "Giallo", "Verde", "Bianco"].map(sv => [sv[0], sv, nextEmergIvsList.filter(i => i.severity === sv).length]);
+      const nonZeroSevs = sevCounts.filter(([,,cnt]) => cnt > 0);
       const activeBuckets = next?.saved ? shiftBuckets(next.saved) : [];
       const tintHexAlpha = phoneDark ? "3D" : "29";
       const stationTileStyle = (nextHasStations && activeBuckets.length)
@@ -582,7 +586,7 @@
           </div>
 
           ${next ? `
-          <div class="rounded-2xl p-4 space-y-2.5 ${nextContainer}">
+          <div id="activeShiftCard" data-iso="${next.date}" class="rounded-2xl p-4 space-y-2.5 ${nextContainer} cursor-pointer hover:opacity-95 transition">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold tracking-wide">${next.inProgress ? "IN GUARDIA" : "PROSSIMA GUARDIA"}</span>
               <span class="px-2.5 py-0.5 rounded-full text-white text-xs font-bold" style="background:${next.inProgress ? unifiedColor("SECONDARI") : "#047857"}">${countdown}</span>
@@ -592,7 +596,7 @@
             <div class="text-xs opacity-90">
               ${next.inProgress
                 ? `Fine alle <strong>${next.end}</strong>`
-                : `Orario: <strong>${next.start} – ${next.end}</strong>${state.showEarlyArrival ? ` (ritrovo ${earlyTime(next.start)} • Via Dorè, 4)` : ""}`
+                : `Orario: <strong>${next.start} – ${next.end}</strong>`
               }
             </div>
             ${!next.inProgress ? `
@@ -605,14 +609,12 @@
             ` : ""}
             ${next.inProgress ? (
               nextHasStations && !nextOnlySec ? `
-                <div class="space-y-1.5 pt-1">
+                <div class="pt-1">
                   <button id="quickAddIvHomeBtn" data-shift-id="${next.saved.id}" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">+ Aggiungi intervento</button>
-                  <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full py-2 rounded-xl border border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">Apri guardia</button>
                 </div>
               ` : (nextHasStations && nextOnlySec ? `
-                <div class="space-y-1.5 pt-1">
+                <div class="pt-1">
                   <button id="quickAddSecHomeBtn" data-shift-id="${next.saved.id}" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">+ Aggiungi uscita</button>
-                  <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full py-2 rounded-xl border border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">Apri guardia</button>
                 </div>
               ` : `
                 <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">
@@ -621,7 +623,7 @@
               `)
             ) : `
               <button id="openNextShiftBtn" data-iso="${next.date}" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">
-                ${next.saved ? (nextOnlySec ? `Apri guardia (${nextSecTrips} uscite)` : `Apri guardia (${nextEmergIvs} interventi)`) : "Apri e segna postazione"}
+                ${next.saved ? (nextOnlySec ? `${nextSecTrips} uscite` : `${nextEmergIvs} interventi`) : "Apri e segna postazione"}
               </button>
             `}
           </div>` : ""}
@@ -629,42 +631,53 @@
           ${isInGuardiaNow ? `
             <div class="grid grid-cols-2 gap-3">
               <button id="openActiveShiftTile1" data-iso="${next.date}" class="text-left rounded-2xl p-3.5 ${cardBg} space-y-2 hover:opacity-90 transition">
-                <div class="text-xs ${mutedText}">Interventi stasera</div>
+                <div class="text-xs ${mutedText}">Interventi</div>
                 ${nextOnlySec ? `
-                  <div class="text-2xl font-bold" style="color:${unifiedColor("SECONDARI")}">${nextSecTrips}</div>
-                  <div class="text-[11px] ${mutedText}">Trasporti secondari</div>
+                  <div class="text-2xl font-extrabold leading-tight" style="color:${unifiedColor("SECONDARI")}">${nextSecTrips}</div>
+                  <div class="text-xs font-semibold ${mutedText}">Trasporti secondari</div>
                 ` : `
-                  <div class="text-2xl font-bold">${nextEmergIvs}</div>
-                  <div class="flex flex-wrap gap-1">
-                    ${sevCounts.map(([ltr, sv, cnt]) => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${codeBadgeClass(sv)}">${ltr} ${cnt}</span>`).join("")}
-                  </div>
-                  <div class="text-[10px] ${mutedText}">Codici di chiamata</div>
+                  <div class="text-2xl font-extrabold leading-tight">${nextEmergIvs}</div>
+                  ${nonZeroSevs.length ? `
+                    <div class="flex flex-wrap gap-1">
+                      ${nonZeroSevs.map(([ltr, sv, cnt]) => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${codeBadgeClass(sv)}">${ltr} ${cnt}</span>`).join("")}
+                    </div>
+                  ` : ""}
                 `}
               </button>
               <button id="openActiveShiftTile2" data-iso="${next.date}" style="${stationTileStyle}" class="text-left rounded-2xl p-3.5 ${stationTileStyle ? "" : cardBg} space-y-2 hover:opacity-90 transition">
                 <div class="text-xs ${mutedText}">Postazione</div>
                 ${nextHasStations ? `
-                  <div class="text-lg font-bold">${next.saved.stations.map(s => s.code).join(" / ")}</div>
-                  <div class="text-[11px] ${mutedText}">${next.saved.stations[0].type} • ${next.saved.stations[0].location}${next.saved.stations[0].checklistDone ? " ✓" : ""}</div>
+                  <div class="text-2xl font-extrabold leading-tight">${next.saved.stations.map(s => s.code).join(" / ")}</div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded text-white text-xs font-bold" style="background:${unifiedColor(next.saved.stations[0].type)}">${next.saved.stations[0].type}</span>
+                    <span class="text-xs font-semibold">${next.saved.stations[0].location}${next.saved.stations[0].checklistDone ? " ✓" : ""}</span>
+                  </div>
                 ` : `
-                  <div class="text-sm font-bold">Da scegliere</div>
-                  <div class="text-[11px] ${mutedText}">Tocca per assegnarla</div>
+                  <div class="text-2xl font-extrabold leading-tight">—</div>
+                  <div class="text-xs ${mutedText}">Da scegliere</div>
                 `}
               </button>
             </div>
           ` : `
             <div class="rounded-2xl p-4 ${cardBg} space-y-3">
-              <div class="text-sm font-semibold">Ultime guardie</div>
-              <div class="flex flex-wrap gap-1">
-                ${shiftDays.map(item => `
-                  <button data-grid-date="${item.date}" title="${fmtIt(item.date)}" class="w-5 h-5 rounded-[4px] ${state.selectedGridDate === item.date ? "ring-2 ring-current" : ""}" style="background:${bucketsBgCss(item.buckets, "GRAY")}"></button>
-                `).join("")}
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold">Ultime guardie</span>
+                <span class="text-[11px] ${mutedText}">Anno ${curYear}</span>
               </div>
+              ${shiftDays.length ? `
+                <div class="flex flex-wrap gap-1">
+                  ${shiftDays.map(item => `
+                    <button data-grid-date="${item.date}" title="${fmtIt(item.date)}" class="w-5 h-5 rounded-[4px] ${state.selectedGridDate === item.date ? "ring-2 ring-current" : ""}" style="background:${bucketsBgCss(item.buckets, "GRAY")}"></button>
+                  `).join("")}
+                </div>
+              ` : `
+                <div class="text-xs ${mutedText}">Nessuna guardia ancora nel ${curYear}.</div>
+              `}
               <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs ${mutedText}">
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("BASE")}"></span>Base</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("AVANZATA")}"></span>Avanzata</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("BASE")}"></span>MSB</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("AVANZATA")}"></span>MSA</span>
                 <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("SECONDARI")}"></span>Secondari</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("GRAY")}"></span>Assente / N.S.</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${unifiedColor("GRAY")}"></span>Assente</span>
               </div>
               ${selItem ? `
                 <div class="anim-pop p-3 rounded-xl border border-black/10 space-y-1.5 text-xs">
@@ -721,6 +734,7 @@
         const savedList = state.shifts.filter(s => s.date === iso);
         const night = isNightOn(iso);
         const isSel = state.selectedCalDate === iso;
+        const isToday = iso === TODAY;
         const fest = isFestivo(iso);
 
         const buckets = savedList.length ? dayBuckets(savedList) : [];
@@ -728,11 +742,12 @@
         const isPastGray = (nonAssSaved.length && !buckets.length) || (!nonAssSaved.length && night && iso <= TODAY);
         const isFuture = !nonAssSaved.length && night && iso > TODAY;
 
-        const bg = buckets.length ? bucketsBgCss(buckets, "EMPTY") : unifiedColor(isPastGray ? "GRAY" : (isFuture ? "FUTURE" : "EMPTY"));
+        const todayBg = phoneDark ? "#333D36" : "#DCE3DE";
+        const bg = buckets.length ? bucketsBgCss(buckets, "EMPTY") : (isPastGray ? unifiedColor("GRAY") : (isFuture ? unifiedColor("FUTURE") : (isToday ? todayBg : unifiedColor("EMPTY"))));
         const fg = unifiedCellText(buckets.length > 0, isPastGray, fest);
-        const ring = isSel ? "ring-2 ring-current" : (isFuture ? "ring-2 ring-emerald-500" : "");
+        const ring = isSel ? "ring-2 ring-current" : (isFuture ? "ring-2 ring-emerald-500" : (isToday ? "ring-1 ring-emerald-500" : ""));
 
-        cells += `<button data-cal-date="${iso}" class="aspect-square rounded-lg flex items-center justify-center text-xs ${buckets.length || isPastGray || isFuture || isSel ? "font-bold" : ""} ${ring}" style="background:${bg};color:${fg}">${d}</button>`;
+        cells += `<button data-cal-date="${iso}" class="relative aspect-square rounded-lg flex items-center justify-center text-xs ${buckets.length || isPastGray || isFuture || isSel || isToday ? "font-bold" : ""} ${ring}" style="background:${bg};color:${fg}">${d}${isToday ? `<span class="absolute bottom-1 w-1 h-1 rounded-full" style="background:${buckets.length ? "#FFFFFF" : "#10B981"}"></span>` : ""}</button>`;
       }
 
       const selSaved = state.shifts.filter(s => s.date === state.selectedCalDate);
@@ -766,30 +781,48 @@
 
           <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
             <div class="font-bold text-sm capitalize">${fmtIt(state.selectedCalDate)}</div>
-            ${selSaved.map(s => s.kind === "Assistenza sanitaria" ? `
-              <div class="p-2.5 rounded-xl border border-black/10 space-y-1.5">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded text-white text-[10px] font-bold" style="background:${unifiedColor("ASSISTENZA")}">Assistenza</span>
-                  <span class="font-semibold">${s.supportSquad || "Assistenza sanitaria"}</span>
+            ${selSaved.map(s => {
+              if (s.kind === "Assistenza sanitaria") {
+                const assCol = unifiedColor("ASSISTENZA");
+                return `
+                  <div class="p-3 rounded-xl space-y-1.5" style="background:${assCol}1F;border:1px solid ${assCol}59">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded text-white text-[10px] font-bold" style="background:${assCol}">Assistenza</span>
+                      <span class="font-semibold">${s.supportSquad || "Assistenza sanitaria"}</span>
+                    </div>
+                    <div class="${mutedText}">${s.start} – ${s.end} • Postazione ${s.stations[0]?.code || "—"}</div>
+                    <button data-open-id="${s.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
+                  </div>
+                `;
+              }
+              const sBuckets = shiftBuckets(s);
+              const shiftCol = sBuckets.length ? unifiedColor(sBuckets[0]) : "#047857";
+              const stLbl = s.status === "SALTATA" ? "Assente" : (s.status === "COMPLETATA" ? "Presente" : "Programmata");
+              return `
+                <div class="p-3 rounded-xl space-y-1.5" style="background:${shiftCol}1F;border:1px solid ${shiftCol}59">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded text-white text-[10px] font-bold" style="background:${shiftCol}">${s.kind}</span>
+                    <span class="px-2 py-0.5 rounded bg-black/15 text-[10px] font-medium">${stLbl}</span>
+                  </div>
+                  <div class="${mutedText}">${s.start} – ${s.end}${s.supportSquad ? ` • ${s.supportSquad}` : ""} • ${s.stations.length} postazioni • ${isOnlySecondari(s) ? `${s.interventions.filter(i => i.isSecondary).length} uscite` : `${s.interventions.filter(i => !i.isSecondary).length} interventi`}</div>
+                  <div class="flex flex-wrap gap-2">
+                    <button data-open-id="${s.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
+                    ${s.status === "SALTATA" ? `<button data-clear-skip="${s.id}" class="px-3 py-1.5 rounded-lg border border-black/20 font-semibold">Rimuovi assenza</button>` : ""}
+                  </div>
                 </div>
-                <div class="${mutedText}">${s.start} – ${s.end} • Postazione ${s.stations[0]?.code || "—"}</div>
-                <button data-open-id="${s.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
-              </div>
-            ` : `
-              <div class="p-2.5 rounded-xl border border-black/10 space-y-1.5">
-                <div class="font-semibold">${s.kind}${s.supportSquad ? ` — ${s.supportSquad}` : ""} (${s.start} – ${s.end}) • ${s.status}</div>
-                <div class="${mutedText}">${s.stations.map(st => `${st.code} ${st.type}${st.checklistDone ? " ✓" : ""}`).join(" → ") || "Nessuna postazione"} • ${isOnlySecondari(s) ? `${s.interventions.filter(i => i.isSecondary).length} uscite` : `${s.interventions.filter(i => !i.isSecondary).length} interventi`}</div>
-                <div class="flex flex-wrap gap-2">
-                  <button data-open-id="${s.id}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Apri dettaglio</button>
-                  ${s.status === "SALTATA" ? `<button data-clear-skip="${s.id}" class="px-3 py-1.5 rounded-lg border border-black/20 font-semibold">Rimuovi assenza</button>` : ""}
-                </div>
-              </div>
-            `).join("")}
+              `;
+            }).join("")}
             ${selNight && !selSaved.some(s => s.kind === "Guardia notturna") ? `
-              <div>Turnazione 9 squadre: <strong>Guardia notturna (${hrs.start} – ${hrs.end})</strong></div>
-              <div class="flex gap-2">
-                <button data-open-night="${state.selectedCalDate}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Segna postazione</button>
-                <button data-skip-night="${state.selectedCalDate}" class="px-3 py-1.5 rounded-lg border border-black/20 font-semibold">Segna assente</button>
+              <div class="p-3 rounded-xl space-y-1.5" style="background:#0478571F;border:1px solid #04785759">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-white text-[10px] font-bold" style="background:#047857">Turnazione</span>
+                  <span class="font-semibold">Guardia notturna</span>
+                </div>
+                <div class="${mutedText}">Orario ufficiale: ${hrs.start} – ${hrs.end}</div>
+                <div class="flex gap-2">
+                  <button data-open-night="${state.selectedCalDate}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">Segna postazione</button>
+                  <button data-skip-night="${state.selectedCalDate}" class="px-3 py-1.5 rounded-lg border border-black/20 font-semibold">Segna assente</button>
+                </div>
               </div>
             ` : ""}
             <div class="grid grid-cols-2 gap-2 pt-1">
@@ -1261,8 +1294,8 @@
           ${onlySec ? `
             <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-sm">Trasporti Secondari (${secTrips.length})</span>
-                <button id="addSecondaryTripBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">+ Trasporto secondario</button>
+                <span class="font-bold text-sm">Servizi (${secTrips.length})</span>
+                <button id="addSecondaryTripBtn" class="h-9 px-3.5 rounded-xl bg-emerald-700 text-white text-xs font-bold whitespace-nowrap">+ Secondario</button>
               </div>
               ${secTrips.map((tr, idx) => `
                 <div class="p-2.5 rounded-lg border border-white/15 flex items-center justify-between">
@@ -1280,10 +1313,10 @@
           ` : `
           <div class="rounded-2xl p-4 ${cardBg} space-y-2.5 text-xs">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-bold text-sm">Interventi 118 (${emergIvs.length})</span>
-              <div class="flex items-center gap-1.5">
-                <button id="addSecondaryTripBtn" class="px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold">+ Secondario</button>
-                <button id="newInterventionBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold">+ Intervento</button>
+              <span class="font-bold text-sm">Servizi (${emergIvs.length + secTrips.length})</span>
+              <div class="flex items-center gap-2">
+                <button id="addSecondaryTripBtn" class="h-9 px-3 rounded-xl border border-white/25 text-xs font-semibold whitespace-nowrap">+ Secondario</button>
+                <button id="newInterventionBtn" class="h-9 px-3.5 rounded-xl bg-emerald-700 text-white text-xs font-bold whitespace-nowrap">+ 118</button>
               </div>
             </div>
             ${emergIvs.map(iv => {
@@ -1332,7 +1365,7 @@
             }).join("")}
             ${(shift.stations.some(s => s.type === "SECONDARI") || secTrips.length) ? `
               <div class="pt-2 border-t border-white/10 space-y-2">
-                <div class="font-bold text-sm">Trasporti Secondari (${secTrips.length})</div>
+                <div class="text-xs font-semibold">Trasporti secondari (${secTrips.length})</div>
                 ${secTrips.map((tr, idx) => `
                   <div class="p-2.5 rounded-lg border border-white/15 flex items-center justify-between">
                     <div class="flex items-center gap-2">
@@ -1638,7 +1671,6 @@
             <div class="font-bold text-sm">Profilo</div>
             <input id="userNameInput" value="${state.userName}" placeholder="Nome (opzionale — vuoto = solo Ciao)" class="w-full px-2.5 py-1.5 rounded-lg border border-white/20 bg-transparent text-xs" />
             <div class="font-semibold pt-1">La tua squadra (1 – 9)</div>
-            <div class="${mutedText}">Squadra 9 = notturna domenica 06/12/2026 (1 notte ogni 9 giorni).</div>
             <div class="flex flex-wrap gap-1.5">
               ${[1,2,3,4,5,6,7,8,9].map(sq => `
                 <button data-my-squad="${sq}" class="px-2.5 py-1 rounded-lg border font-semibold ${state.squadNumber === sq ? "bg-emerald-700 text-white border-emerald-700" : "border-white/20"}">Sq. ${sq}</button>
@@ -1661,10 +1693,7 @@
 
           <!-- 3. Modalità (intero tile cliccabile: Scuro -> Chiaro -> Sistema) -->
           <button id="cycleThemeModeBtn" class="w-full text-left rounded-2xl p-4 ${cardBg} flex items-center justify-between hover:opacity-90 transition">
-            <div>
-              <div class="font-bold text-sm">Modalità — ${state.themeMode === "DARK" ? "Default: Scuro" : (state.themeMode === "LIGHT" ? "Default: Chiaro" : "Default: Sistema")}</div>
-              <div class="${mutedText}">${state.themeMode === "SYSTEM" ? "Sincronizzata con il sistema Android" : "Tocca l'intero riquadro per cambiare (Scuro → Chiaro → Sistema)"}</div>
-            </div>
+            <div class="font-bold text-sm">Modalità — ${state.themeMode === "DARK" ? "Default: Scuro" : (state.themeMode === "LIGHT" ? "Default: Chiaro" : "Default: Sistema")}</div>
             <span class="font-bold text-emerald-500">${state.themeMode === "DARK" ? "Scuro" : (state.themeMode === "LIGHT" ? "Chiaro" : "Sistema")}</span>
           </button>
 
@@ -1752,6 +1781,7 @@
 
       const nav = document.getElementById("bottomNav");
       nav.style.display = ["home", "calendar", "stats"].includes(state.tab) ? "grid" : "none";
+      nav.className = `px-3 py-1.5 grid grid-cols-3 gap-1.5 text-[11px] border-t ${phoneDark ? "bg-[#111412] border-white/10" : "bg-[#F7F9F7] border-black/10"}`;
       const navMeta = {
         home: ["Home", ICONS.home],
         calendar: ["Calendario", ICONS.calendar],
@@ -1761,10 +1791,10 @@
         const key = btn.dataset.tab;
         const active = key === state.tab;
         const [label, iconSvg] = navMeta[key];
-        const pillBg = active ? (phoneDark ? "bg-[#0A5127] text-[#C6F7D4]" : "bg-[#D7F3DF] text-[#072914]") : "bg-transparent";
-        const txtCls = active ? "font-bold text-emerald-700" : mutedText;
-        btn.className = `nav-btn flex flex-col items-center gap-0.5 py-1 rounded-xl transition ${txtCls}`;
-        btn.innerHTML = `<span class="px-4 py-1 rounded-full ${pillBg} transition-all">${iconSvg}</span><span>${label}</span>`;
+        const pillBg = active ? (phoneDark ? "bg-[#0A5127]/60 text-emerald-400" : "bg-[#D7F3DF]/80 text-emerald-800") : "bg-transparent";
+        const txtCls = active ? "font-bold text-emerald-500" : mutedText;
+        btn.className = `nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl transition ${pillBg} ${txtCls}`;
+        btn.innerHTML = `<span>${iconSvg}</span><span>${label}</span>`;
       });
 
       wireEvents();
@@ -1980,7 +2010,8 @@
       if (ocr) ocr.onclick = () => { state.tab = "codiciRef"; render(); };
 
       const qAddSec = document.getElementById("quickAddSecHomeBtn");
-      if (qAddSec) qAddSec.onclick = () => {
+      if (qAddSec) qAddSec.onclick = (e) => {
+        e.stopPropagation();
         const sid = Number(qAddSec.dataset.shiftId);
         const shift = state.shifts.find(s => s.id === sid);
         if (shift) {
@@ -2026,12 +2057,15 @@
         render();
       });
 
+      const activeCard = document.getElementById("activeShiftCard");
+      if (activeCard) activeCard.onclick = () => openOrCreateNight(activeCard.dataset.iso);
       const act1 = document.getElementById("openActiveShiftTile1");
       if (act1) act1.onclick = () => openOrCreateNight(act1.dataset.iso);
       const act2 = document.getElementById("openActiveShiftTile2");
       if (act2) act2.onclick = () => openOrCreateNight(act2.dataset.iso);
       const qAddHome = document.getElementById("quickAddIvHomeBtn");
-      if (qAddHome) qAddHome.onclick = () => {
+      if (qAddHome) qAddHome.onclick = (e) => {
+        e.stopPropagation();
         const sid = Number(qAddHome.dataset.shiftId);
         const shift = state.shifts.find(s => s.id === sid);
         if (shift) {
