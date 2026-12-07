@@ -14,11 +14,15 @@ class ShiftReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action == ShiftReminderManager.ACTION_SHIFT_REMINDER) {
-            ShiftReminderManager.showNotification(context, intent)
+        when (action) {
+            ShiftReminderManager.ACTION_SHIFT_REMINDER ->
+                ShiftReminderManager.showNotification(context, intent)
+            WalletExpiryReminderManager.ACTION_WALLET_EXPIRY_REMINDER ->
+                WalletExpiryReminderManager.showNotification(context, intent)
         }
 
         val shouldSync = action == ShiftReminderManager.ACTION_SHIFT_REMINDER ||
+            action == WalletExpiryReminderManager.ACTION_WALLET_EXPIRY_REMINDER ||
             action == Intent.ACTION_BOOT_COMPLETED ||
             action == Intent.ACTION_TIME_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
@@ -31,7 +35,8 @@ class ShiftReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val prefs = NextShiftResolver.loadPrefsSummary(appContext)
-                val shifts = CvDatabase.getInstance(appContext).dao().getAllShiftsForBackup()
+                val dao = CvDatabase.getInstance(appContext).dao()
+                val shifts = dao.getAllShiftsForBackup()
                 ShiftReminderManager.reschedule(
                     context = appContext,
                     enabled = prefs.preShiftNotifyEnabled,
@@ -41,10 +46,32 @@ class ShiftReminderReceiver : BroadcastReceiver() {
                 )
                 NextShiftWidgetProvider.updateAll(
                     context = appContext,
-                    squadNumber = prefs.squadNumber,
                     anchorDate = prefs.anchorDate,
                     shifts = shifts
                 )
+
+                val rawPrefs = appContext.getSharedPreferences(NextShiftResolver.PREFS_NAME, Context.MODE_PRIVATE)
+                val expiryEnabled = rawPrefs.getBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, false)
+                val expiryDays = rawPrefs.getInt(
+                    WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS,
+                    WalletExpiryReminderManager.DEFAULT_LEAD_DAYS
+                ).coerceIn(1, 180)
+                if (expiryEnabled) {
+                    val cards = dao.getAllWalletCardsForBackup()
+                    WalletExpiryReminderManager.reschedule(
+                        context = appContext,
+                        enabled = true,
+                        leadDays = expiryDays,
+                        cards = cards
+                    )
+                } else {
+                    WalletExpiryReminderManager.reschedule(
+                        context = appContext,
+                        enabled = false,
+                        leadDays = expiryDays,
+                        cards = emptyList()
+                    )
+                }
             } finally {
                 pendingResult.finish()
             }

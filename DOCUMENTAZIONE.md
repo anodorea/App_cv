@@ -12,7 +12,7 @@ Documentazione funzionale, tecnica e guida operativa per l'applicazione Android 
   - **Zero Google Play Services**, zero Firebase, zero tracker, zero SDK proprietari.
   - **Nessun permesso di rete** (`INTERNET` non è nemmeno presente nel `AndroidManifest.xml`; sono dichiarati solo i permessi opzionali `POST_NOTIFICATIONS` e `RECEIVE_BOOT_COMPLETED` per i promemoria locali pre-guardia).
   - **Backup e cambio telefono in 1 minuto**: esportazione e importazione completa in file `.json` tramite il selettore di sistema Android (Storage Access Framework, senza bisogno di permessi invasivi).
-  - **Build ottimizzata e leggera**: filtro ABI (`arm64-v8a`, `armeabi-v7a`) e lingue (`it`, `en`), cache/parallelismo Gradle, e regole R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) pronte per la release.
+  - **Build ottimizzata e leggera**: filtro ABI (`arm64-v8a`, `armeabi-v7a`) e lingue (`it`, `en`), reindirizzamento locale su SSD di build/cache Gradle in `dev-run.sh` (per evitare rallentamenti I/O su share di rete CIFS/SMB), heap JVM dedicato (`-Xmx3072m`) e regole R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) pronte per la release.
 
 ---
 
@@ -99,11 +99,12 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 - Steccobende a depressione (tre misure e pompa)
 - Pedimate
 
-### Base — Vie Aeree, Ossigeno e Rianimazione
+### Base — Vie Aeree, Ossigeno, DAE e Parametri
 - Impianto / bombole di ossigeno (fisse e portatili)
 - Aspiratore portatile a batteria
 - Ambu
 - DAE (Defibrillatore Semiautomatico Esterno)
+- Controllo glicemia
 
 ### Avanzata (`MSA1` / `MSA2`) — solo azioni di competenza del soccorritore
 - Monitoraggio base LP15
@@ -111,7 +112,7 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 - Deflussaggio
 - Lucas
 
-*(Su postazione **Base** l'app mostra solo i presidi Base; su postazione **MSA** mostra sia quelli Base che questi 4 presidi Avanzata. Altre manovre sanitarie, es. intubazione, restano annotabili nelle **Prestazioni 118**. In **Impostazioni** è sempre possibile aggiungere presidi personalizzati.)*
+*(Su postazione **Base** l'app mostra solo i presidi Base; su postazione **MSA** mostra sia quelli Base — incluso **Controllo glicemia** — che questi 4 presidi Avanzata. Altre manovre sanitarie, es. intubazione, restano annotabili nelle **Prestazioni 118**.)*
 
 ---
 
@@ -141,9 +142,9 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
   - Nel conteggio **Avanzate vs Basi**, un turno misto Base+Avanzata viene contato una sola volta come Avanzata per garantire piena coerenza tra Home e Statistiche.
   - Sezione **Interventi per guardia** in fondo alla schermata: su **Totale** e **Anno** mostra la **media interventi per guardia** (generale, Base e Avanzata); su **Mese** mostra un **grafico a barre verticali** per ogni singola guardia del mese, colorato in base alla postazione e alto in proporzione al numero di interventi.
 - **Impostazioni, Strumenti e Tessere**:
-  - 7 aree essenziali in Impostazioni: **Profilo** (Nome opzionale + selezione rapida Squadra 1–9), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled per estrarre colore reale, intestatario, matricola, istituto e scadenza — mostrate con le date senza badge *Valida/Scaduta* — più modifica/eliminazione diretta), **Strumenti → Equipaggiamento & DPI** (schermata dedicata a due tab collegati tra loro: **Checklist guardia** personalizzabile con badge di stato in tempo reale delle dotazioni collegate e dialogo di fine guardia per segnare automaticamente come *da lavare / controllare* i capi usati prima di azzerare le spunte, e **Manutenzione & DPI** per tracciare *Lavaggi*, *Sanificazioni* e *Controlli* con soglie verde/giallo/rosso, ordinamento prioritario dei capi da manutenere, data ultimo intervento e collegamento bidirezionale con la checklist), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Notifiche pre-guardia** (interruttore + scelta anticipo `30 min`, `1 ora`, `2 ore`, `3 ore` tramite `AlarmManager` 100% locale), **Caricamento dati** (pulsanti testuali **Scarica profilo** e **Carica profilo** in `.json`, inclusi preferenze notifiche ed equipaggiamento/DPI) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR e funzionamento 100% offline).
+  - 7 aree essenziali in Impostazioni: **Profilo** (monogramma, Nome opzionale, menu a tendina **Squadra 1–9** e **Qualifica / Ruolo**: *Aggregato*, *TPP — Tirocinio Pratico Protetto* con barra progresso **100 ore** calcolata sulle guardie + eventuali ore pregresse e data di inizio, *Milite Soccorritore*, *Autista Soccorritore*), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled, riconoscimento colore migliorato in spazio HSV con esclusione sfondo ai bordi e 6 colori rapidi a portata di tocco, oltre a modifica/eliminazione diretta), **Strumenti → Equipaggiamento & DPI** (schermata dedicata a due tab collegati tra loro: **Checklist guardia** personalizzabile con badge di stato in tempo reale delle dotazioni collegate e dialogo di fine guardia per segnare automaticamente come *da lavare / controllare* i capi usati prima di azzerare le spunte, e **Manutenzione & DPI** per tracciare *Lavaggi*, *Sanificazioni* e *Controlli* con soglie verde/giallo/rosso, ordinamento prioritario dei capi da manutenere, data ultimo intervento e collegamento bidirezionale con la checklist), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Notifiche** (card unificata con **Notifiche pre-guardia** `30 min`/`1h`/`2h`/`3h` e **Scadenza brevetti e tessere** `7`/`14`/`30`/`60 giorni` tramite `AlarmManager` 100% locale), **Caricamento dati** (pulsanti testuali **Scarica profilo** e **Carica profilo** in `.json`, inclusi preferenze notifiche, ruolo, contatore TPP ed equipaggiamento/DPI) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR e funzionamento 100% offline).
 - **Widget Schermata Home Android (`Prossima guardia 118`)**:
-  - Widget nativo responsive (`NextShiftWidgetProvider`) compatibile con tema chiaro/scuro di sistema e ridimensionabile liberamente da **2×1** fino a **4×2+** grazie a 4 layout dinamici (`widget_next_shift_compact`, `widget_next_shift_wide`, `widget_next_shift_square`, `widget_next_shift`): compatto su **2×1** (badge + orario + data/postazione o conto alla rovescia), orizzontale su **3×1 / 4×1**, quadrato su **2×2** ed esteso su **3×2 / 4×2+** (con tipologia completa, postazioni e durata turno o conteggio interventi/uscite in diretta); un tocco apre subito l'app.
+  - Widget nativo responsive (`NextShiftWidgetProvider`) compatibile con tema chiaro/scuro di sistema e ridimensionabile liberamente da **2×1** fino a **4×2+** grazie a 4 layout dinamici (`widget_next_shift_compact`, `widget_next_shift_wide`, `widget_next_shift_square`, `widget_next_shift`): compatto su **2×1** (badge + orario + data/postazione o conto alla rovescia), orizzontale su **3×1 / 4×1**, quadrato su **2×2** ed esteso su **3×2 / 4×2+** (con tipologia completa, postazioni e durata turno o conteggio interventi/uscite in diretta, senza la dicitura del numero squadra); un tocco apre subito l'app.
 
 ---
 
@@ -162,12 +163,12 @@ App_cv/
 │       ├── data/schedule/            # Motore rotazione 9 squadre + festivi + NextShiftResolver
 │       ├── data/db/                  # Database SQLite locale (Room)
 │       ├── data/backup/              # Export/Import JSON per cambio telefono
-│       ├── notifications/            # Promemoria locali pre-guardia offline (ShiftReminderManager + Receiver)
+│       ├── notifications/            # Promemoria locali pre-guardia e scadenza brevetti (ShiftReminderManager, WalletExpiryReminderManager, Receiver)
 │       ├── widget/                   # Widget Home Android (NextShiftWidgetProvider)
 │       ├── ui/components/            # Griglia annuale, selettori codici, CvStyleComponents
 │       ├── ui/screens/               # Onboarding, Home, Calendario, Statistiche, Tessere, Equipaggiamento & DPI, Guardia, Intervento, Impostazioni, Info
 │       └── ui/viewmodel/             # Stato reattivo e azioni app
-├── gradle.properties                 # Build parallela, ksp.incremental=false e JVM args
+├── gradle.properties                 # JVM args (-Xmx3072m), workers.max=4 e ksp.incremental=false
 ├── setup-android-cli.sh              # Setup una tantum su Arch Linux (JDK 17, SDK CLI, Gradle 8.9, scrcpy)
 ├── dev-run.sh                        # Loop 1 comando: build locale + adb install + avvio + scrcpy
 ├── Codici118CVTO.pdf                 # Tabella ufficiale codici 118 di riferimento
@@ -205,7 +206,7 @@ Il progetto è già configurato con **GitHub Actions** (`.github/workflows/build
     ```bash
     ./dev-run.sh --wifi IP:PORTA_CONNESSIONE
     ```
-  - Altre opzioni: `./dev-run.sh --clean` (pulisce la build prima di compilare), `./dev-run.sh --no-scrcpy` (installa e avvia solo sul telefono) oppure `./dev-run.sh --build-only` (compila solo l'APK debug).
+  - Altre opzioni: `./dev-run.sh --release` (build R8 ottimizzata per massima fluidità 120Hz), `./dev-run.sh --stop-daemon` (arresta eventuali Gradle Daemon bloccati prima di compilare), `./dev-run.sh --clean` (pulisce la build prima di compilare), `./dev-run.sh --no-scrcpy` (installa e avvia solo sul telefono) oppure `./dev-run.sh --build-only` (compila solo l'APK). Lo script salva automaticamente cache `.gradle` e directory `build` sul disco locale (`~/.cache/app_cv_gradle`), disabilita il file-watching VFS (`--no-watch-fs`) e riavvia eventuali daemon `BUSY` così da evitare blocchi in `:app:mergeReleaseResources` quando il progetto risiede su montaggi CIFS/SMB.
 - **Alternativa manuale o con Android Studio**: **Open** sulla cartella `App_cv` → attendi il *Gradle Sync* → **Play** con Debug USB attivo oppure **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 
 ### Come spostare tutti i dati su un nuovo telefono (es. Pixel / GrapheneOS)

@@ -11,6 +11,7 @@ import it.cvto.diario.data.catalog.ReturnOutcomeCode
 import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.catalog.StationPreset
 import it.cvto.diario.data.catalog.VehicleType
+import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.CvDatabase
 import it.cvto.diario.data.db.InterventionEntity
@@ -31,6 +32,7 @@ import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.notifications.ShiftReminderManager
+import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.widget.NextShiftWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -53,6 +55,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Year
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 enum class AppThemeMode(val code: String, val label: String) {
     SYSTEM("SYSTEM", "Sistema"),
@@ -74,14 +77,44 @@ enum class StatsPeriod(val label: String) {
 data class AppSettings(
     val anchorDate: LocalDate = ShiftScheduleEngine.DEFAULT_ANCHOR_DATE,
     val showEarlyArrival: Boolean = true,
-    val defaultRole: String = CvTorinoCatalog.defaultRoles.first(),
+    val defaultRole: String = VolontarioRole.MILITE.code,
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val userName: String = "",
     val squadNumber: Int = ShiftScheduleEngine.DEFAULT_SQUAD_NUMBER,
     val onboardingCompleted: Boolean = false,
     val preShiftNotifyEnabled: Boolean = false,
-    val preShiftNotifyMinutes: Int = NextShiftResolver.DEFAULT_PRE_SHIFT_MINUTES
+    val preShiftNotifyMinutes: Int = NextShiftResolver.DEFAULT_PRE_SHIFT_MINUTES,
+    val tppExtraHours: Int = 0,
+    val tppStartDateIso: String = "",
+    val expiryNotifyEnabled: Boolean = false,
+    val expiryNotifyDays: Int = WalletExpiryReminderManager.DEFAULT_LEAD_DAYS
 )
+
+data class TppProgressUi(
+    val completedMinutesFromShifts: Long = 0L,
+    val countedShifts: Int = 0,
+    val extraHours: Int = 0,
+    val targetHours: Int = 100
+) {
+    val totalMinutes: Long
+        get() = (completedMinutesFromShifts + extraHours.toLong() * 60L).coerceAtLeast(0L)
+
+    val totalHoursFormatted: String
+        get() {
+            val h = totalMinutes / 60L
+            val m = totalMinutes % 60L
+            return if (m > 0L) "${h}h ${m}m" else "${h}h"
+        }
+
+    val progressFraction: Float
+        get() = (totalMinutes.toFloat() / (targetHours * 60f)).coerceIn(0f, 1f)
+
+    val remainingMinutes: Long
+        get() = (targetHours.toLong() * 60L - totalMinutes).coerceAtLeast(0L)
+
+    val isCompleted: Boolean
+        get() = totalMinutes >= targetHours.toLong() * 60L
+}
 
 data class NextShiftUi(
     val date: LocalDate,
@@ -142,14 +175,31 @@ data class DiarioUiState(
     val gearState: GearTrackerState = GearTrackerStore.defaultState(),
     val currentDate: LocalDate = LocalDate.now(),
     val nextShift: NextShiftUi? = null,
-    val stats: DetailedStatsUi = DetailedStatsUi()
+    val stats: DetailedStatsUi = DetailedStatsUi(),
+    val tppProgress: TppProgressUi = TppProgressUi()
 )
 
 private data class ScheduleTriggerPrefs(
-    val squadNumber: Int,
     val anchorDate: LocalDate,
     val preShiftNotifyEnabled: Boolean,
     val preShiftNotifyMinutes: Int
+)
+
+private data class ExpiryTriggerPrefs(
+    val enabled: Boolean,
+    val leadDays: Int
+)
+
+private data class BaseStateBundle(
+    val settings: AppSettings,
+    val shifts: List<ShiftWithDetails>,
+    val byDate: Map<LocalDate, List<ShiftWithDetails>>,
+    val customEq: List<CustomEquipmentEntity>,
+    val walletCards: List<WalletCardEntity>,
+    val gearState: GearTrackerState,
+    val computedDate: LocalDate,
+    val stats: DetailedStatsUi,
+    val tppProgress: TppProgressUi
 )
 
 class DiarioViewModel(application: Application) : AndroidViewModel(application) {
@@ -160,11 +210,38 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
     private val _settings = MutableStateFlow(loadSettings())
     private val _gearState = MutableStateFlow(GearTrackerStore.load(prefs))
 
-    private val minuteTickerFlow: Flow<LocalDateTime> = flow {
+    @Volatile
+    private var lastNextShiftHint: NextShiftUi? = null
+
+    private val clockFlow: Flow<LocalDateTime> = flow {
         while (true) {
-            emit(LocalDateTime.now())
-            val msToNextMinute = 60_000L - (System.currentTimeMillis() % 60_000L)
-            delay(msToNextMinute.coerceAtLeast(1_000L))
+            val now = LocalDateTime.now()
+            emit(now)
+            val nextHint = lastNextShiftHint
+            val sleepMillis = when {
+                nextHint != null && nextHint.isInProgress -> {
+                    val msToNextMin = 60_000L - (System.currentTimeMillis() % 60_000L)
+                    msToNextMin.coerceIn(1_000L, 60_000L)
+                }
+                nextHint != null -> {
+                    val startDt = nextHint.date.atTime(nextHint.startTime)
+                    val minsToStart = ChronoUnit.MINUTES.between(now, startDt)
+                    if (minsToStart in 0L..120L) {
+                        val msToNextMin = 60_000L - (System.currentTimeMillis() % 60_000L)
+                        msToNextMin.coerceIn(1_000L, 60_000L)
+                    } else {
+                        val midnight = now.toLocalDate().plusDays(1).atTime(0, 0, 5)
+                        val msToMidnight = ChronoUnit.MILLIS.between(now, midnight).coerceAtLeast(1_000L)
+                        minOf(15L * 60_000L, msToMidnight)
+                    }
+                }
+                else -> {
+                    val midnight = now.toLocalDate().plusDays(1).atTime(0, 0, 5)
+                    val msToMidnight = ChronoUnit.MILLIS.between(now, midnight).coerceAtLeast(1_000L)
+                    minOf(15L * 60_000L, msToMidnight)
+                }
+            }
+            delay(sleepMillis)
         }
     }
 
@@ -173,7 +250,6 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             val triggerPrefs = _settings
                 .map { s ->
                     ScheduleTriggerPrefs(
-                        squadNumber = s.squadNumber,
                         anchorDate = s.anchorDate,
                         preShiftNotifyEnabled = s.preShiftNotifyEnabled,
                         preShiftNotifyMinutes = s.preShiftNotifyMinutes
@@ -194,15 +270,31 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 NextShiftWidgetProvider.updateAll(
                     context = ctx,
-                    squadNumber = tp.squadNumber,
                     anchorDate = tp.anchorDate,
                     shifts = shifts
                 )
             }
         }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val expiryPrefs = _settings
+                .map { s -> ExpiryTriggerPrefs(s.expiryNotifyEnabled, s.expiryNotifyDays) }
+                .distinctUntilChanged()
+
+            combine(expiryPrefs, dao.observeWalletCards()) { ep, cards ->
+                ep to cards
+            }.collectLatest { (ep, cards) ->
+                WalletExpiryReminderManager.reschedule(
+                    context = getApplication(),
+                    enabled = ep.enabled,
+                    leadDays = ep.leadDays,
+                    cards = cards
+                )
+            }
+        }
     }
 
-    val uiState: StateFlow<DiarioUiState> = combine(
+    private val baseDataFlow: Flow<BaseStateBundle> = combine(
         _settings,
         combine(
             dao.observeAllShiftsWithDetails(),
@@ -210,13 +302,12 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             dao.observeWalletCards(),
             ::Triple
         ),
-        _gearState,
-        minuteTickerFlow
-    ) { settings, dbTuple, gearState, now ->
+        _gearState
+    ) { settings, dbTuple, gearState ->
         val (shifts, customEq, walletCards) = dbTuple
+        val now = LocalDateTime.now()
         val today = now.toLocalDate()
         val byDate = shifts.groupBy { runCatching { LocalDate.parse(it.shift.dateIso) }.getOrElse { today } }
-        val next = computeNextShift(now, settings, byDate)
         val stats = computeStatsForPeriod(
             shifts = shifts,
             customEquipment = customEq,
@@ -225,17 +316,62 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             yearMonth = YearMonth.from(today),
             today = today
         )
-
-        DiarioUiState(
+        val tppProgress = computeTppProgress(
+            shifts = shifts,
+            extraHours = settings.tppExtraHours,
+            startDateIso = settings.tppStartDateIso,
+            now = now
+        )
+        BaseStateBundle(
             settings = settings,
-            allShifts = shifts,
-            shiftsByDate = byDate,
-            customEquipment = customEq,
+            shifts = shifts,
+            byDate = byDate,
+            customEq = customEq,
             walletCards = walletCards,
             gearState = gearState,
+            computedDate = today,
+            stats = stats,
+            tppProgress = tppProgress
+        )
+    }.flowOn(Dispatchers.Default)
+
+    val uiState: StateFlow<DiarioUiState> = combine(
+        baseDataFlow,
+        clockFlow
+    ) { base, now ->
+        val today = now.toLocalDate()
+        val next = computeNextShift(now, base.settings, base.byDate)
+        lastNextShiftHint = next
+        val effectiveStats = if (today == base.computedDate) {
+            base.stats
+        } else {
+            computeStatsForPeriod(
+                shifts = base.shifts,
+                customEquipment = base.customEq,
+                period = StatsPeriod.YEAR,
+                year = Year.from(today).value,
+                yearMonth = YearMonth.from(today),
+                today = today
+            )
+        }
+        val effectiveTpp = computeTppProgress(
+            shifts = base.shifts,
+            extraHours = base.settings.tppExtraHours,
+            startDateIso = base.settings.tppStartDateIso,
+            now = now
+        )
+
+        DiarioUiState(
+            settings = base.settings,
+            allShifts = base.shifts,
+            shiftsByDate = base.byDate,
+            customEquipment = base.customEq,
+            walletCards = base.walletCards,
+            gearState = base.gearState,
             currentDate = today,
             nextShift = next,
-            stats = stats
+            stats = effectiveStats,
+            tppProgress = effectiveTpp
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -616,6 +752,42 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    fun updateUserRole(role: VolontarioRole) {
+        prefs.edit().putString(KEY_DEFAULT_ROLE, role.code).apply()
+        _settings.value = _settings.value.copy(defaultRole = role.code)
+    }
+
+    fun updateTppConfig(extraHours: Int, startDateIso: String) {
+        val normalizedHours = extraHours.coerceIn(0, 200)
+        val cleanStart = startDateIso.trim().let { raw ->
+            if (raw.isBlank()) ""
+            else runCatching { LocalDate.parse(raw).toString() }.getOrDefault("")
+        }
+        prefs.edit()
+            .putInt(KEY_TPP_EXTRA_HOURS, normalizedHours)
+            .putString(KEY_TPP_START_DATE_ISO, cleanStart)
+            .apply()
+        _settings.value = _settings.value.copy(
+            tppExtraHours = normalizedHours,
+            tppStartDateIso = cleanStart
+        )
+    }
+
+    fun updateExpiryNotifications(
+        enabled: Boolean,
+        daysBefore: Int = _settings.value.expiryNotifyDays
+    ) {
+        val normalizedDays = daysBefore.coerceIn(1, 180)
+        prefs.edit()
+            .putBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, enabled)
+            .putInt(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS, normalizedDays)
+            .apply()
+        _settings.value = _settings.value.copy(
+            expiryNotifyEnabled = enabled,
+            expiryNotifyDays = normalizedDays
+        )
+    }
+
     private fun updateGearState(transform: (GearTrackerState) -> GearTrackerState) {
         val next = transform(_gearState.value)
         GearTrackerStore.save(prefs, next)
@@ -844,6 +1016,10 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             themeMode = settings.themeMode.code,
             preShiftNotifyEnabled = settings.preShiftNotifyEnabled,
             preShiftNotifyMinutes = settings.preShiftNotifyMinutes,
+            tppExtraHours = settings.tppExtraHours,
+            tppStartDateIso = settings.tppStartDateIso,
+            expiryNotifyEnabled = settings.expiryNotifyEnabled,
+            expiryNotifyDays = settings.expiryNotifyDays,
             shifts = shifts,
             customEquipment = eq,
             walletCards = wallet,
@@ -872,27 +1048,42 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         }
         val restoredNotifyEnabled = payload.preShiftNotifyEnabled
         val restoredNotifyMinutes = payload.preShiftNotifyMinutes.coerceIn(15, 720)
+        val restoredRole = VolontarioRole.fromCode(payload.defaultRole).code
+        val restoredTppHours = payload.tppExtraHours.coerceIn(0, 200)
+        val restoredTppStart = payload.tppStartDateIso.trim().let { raw ->
+            if (raw.isBlank()) "" else runCatching { LocalDate.parse(raw).toString() }.getOrDefault("")
+        }
+        val restoredExpiryEnabled = payload.expiryNotifyEnabled
+        val restoredExpiryDays = payload.expiryNotifyDays.coerceIn(1, 180)
         prefs.edit()
             .putString(KEY_ANCHOR_DATE, effectiveAnchor.toString())
             .putInt(KEY_SQUAD_NUMBER, squad)
             .putString(KEY_USER_NAME, restoredUser)
             .putString(KEY_THEME_MODE, restoredTheme.code)
             .putBoolean(KEY_SHOW_EARLY, payload.showEarlyArrival)
-            .putString(KEY_DEFAULT_ROLE, payload.defaultRole)
+            .putString(KEY_DEFAULT_ROLE, restoredRole)
             .putBoolean(KEY_ONBOARDING_COMPLETED, true)
             .putBoolean(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_ENABLED, restoredNotifyEnabled)
             .putInt(NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_MINUTES, restoredNotifyMinutes)
+            .putInt(KEY_TPP_EXTRA_HOURS, restoredTppHours)
+            .putString(KEY_TPP_START_DATE_ISO, restoredTppStart)
+            .putBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, restoredExpiryEnabled)
+            .putInt(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS, restoredExpiryDays)
             .apply()
         _settings.value = AppSettings(
             anchorDate = effectiveAnchor,
             showEarlyArrival = payload.showEarlyArrival,
-            defaultRole = payload.defaultRole.ifBlank { CvTorinoCatalog.defaultRoles.first() },
+            defaultRole = restoredRole,
             themeMode = restoredTheme,
             userName = restoredUser,
             squadNumber = squad,
             onboardingCompleted = true,
             preShiftNotifyEnabled = restoredNotifyEnabled,
-            preShiftNotifyMinutes = restoredNotifyMinutes
+            preShiftNotifyMinutes = restoredNotifyMinutes,
+            tppExtraHours = restoredTppHours,
+            tppStartDateIso = restoredTppStart,
+            expiryNotifyEnabled = restoredExpiryEnabled,
+            expiryNotifyDays = restoredExpiryDays
         )
         payload.gearTracker?.let { restoredGear ->
             val normalized = GearTrackerStore.normalize(restoredGear)
@@ -908,8 +1099,9 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             if (anchorStr != null) LocalDate.parse(anchorStr) else ShiftScheduleEngine.DEFAULT_ANCHOR_DATE
         }.getOrElse { ShiftScheduleEngine.DEFAULT_ANCHOR_DATE }
         val showEarly = prefs.getBoolean(KEY_SHOW_EARLY, true)
-        val role = prefs.getString(KEY_DEFAULT_ROLE, CvTorinoCatalog.defaultRoles.first())
-            ?: CvTorinoCatalog.defaultRoles.first()
+        val role = VolontarioRole.fromCode(
+            prefs.getString(KEY_DEFAULT_ROLE, VolontarioRole.MILITE.code)
+        ).code
         val themeMode = AppThemeMode.fromCode(prefs.getString(KEY_THEME_MODE, AppThemeMode.DARK.code))
         val userName = prefs.getString(KEY_USER_NAME, "")?.trim().orEmpty()
         val squadNumber = prefs.getInt(KEY_SQUAD_NUMBER, ShiftScheduleEngine.squadNumberForAnchor(anchor))
@@ -923,6 +1115,13 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             NextShiftResolver.KEY_PRE_SHIFT_NOTIFY_MINUTES,
             NextShiftResolver.DEFAULT_PRE_SHIFT_MINUTES
         ).coerceIn(15, 720)
+        val tppExtraHours = prefs.getInt(KEY_TPP_EXTRA_HOURS, 0).coerceIn(0, 200)
+        val tppStartDateIso = prefs.getString(KEY_TPP_START_DATE_ISO, "")?.trim().orEmpty()
+        val expiryEnabled = prefs.getBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, false)
+        val expiryDays = prefs.getInt(
+            WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS,
+            WalletExpiryReminderManager.DEFAULT_LEAD_DAYS
+        ).coerceIn(1, 180)
         return AppSettings(
             anchorDate = effectiveAnchor,
             showEarlyArrival = showEarly,
@@ -932,7 +1131,11 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             squadNumber = squadNumber,
             onboardingCompleted = onboardingCompleted,
             preShiftNotifyEnabled = notifyEnabled,
-            preShiftNotifyMinutes = notifyMinutes
+            preShiftNotifyMinutes = notifyMinutes,
+            tppExtraHours = tppExtraHours,
+            tppStartDateIso = tppStartDateIso,
+            expiryNotifyEnabled = expiryEnabled,
+            expiryNotifyDays = expiryDays
         )
     }
 
@@ -965,6 +1168,42 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_SQUAD_NUMBER = NextShiftResolver.KEY_SQUAD_NUMBER
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        private const val KEY_TPP_EXTRA_HOURS = "tpp_extra_hours"
+        private const val KEY_TPP_START_DATE_ISO = "tpp_start_date_iso"
+
+        fun computeTppProgress(
+            shifts: List<ShiftWithDetails>,
+            extraHours: Int,
+            startDateIso: String,
+            now: LocalDateTime = LocalDateTime.now()
+        ): TppProgressUi {
+            val today = now.toLocalDate()
+            val startFilter = startDateIso.takeIf { it.isNotBlank() }?.let {
+                runCatching { LocalDate.parse(it) }.getOrNull()
+            }
+            var totalShiftMinutes = 0L
+            var counted = 0
+            val timeFmt = ShiftScheduleEngine.timeFormatter
+            for (bundle in shifts) {
+                if (bundle.isAssistenza || bundle.shift.status == ShiftStatus.SALTATA.code) continue
+                val d = runCatching { LocalDate.parse(bundle.shift.dateIso) }.getOrNull() ?: continue
+                if (d.isAfter(today)) continue
+                if (startFilter != null && d.isBefore(startFilter)) continue
+                val start = runCatching { LocalTime.parse(bundle.shift.startTime, timeFmt) }.getOrNull() ?: continue
+                val end = runCatching { LocalTime.parse(bundle.shift.endTime, timeFmt) }.getOrNull() ?: continue
+                val endDt = NextShiftResolver.shiftEndDateTime(d, start, end)
+                if (endDt.isAfter(now) && bundle.shift.status != ShiftStatus.COMPLETATA.code) continue
+                val mins = ChronoUnit.MINUTES.between(d.atTime(start), endDt).coerceAtLeast(0L)
+                totalShiftMinutes += mins
+                counted++
+            }
+            return TppProgressUi(
+                completedMinutesFromShifts = totalShiftMinutes,
+                countedShifts = counted,
+                extraHours = extraHours.coerceIn(0, 200),
+                targetHours = 100
+            )
+        }
 
         fun computeStatsForPeriod(
             shifts: List<ShiftWithDetails>,

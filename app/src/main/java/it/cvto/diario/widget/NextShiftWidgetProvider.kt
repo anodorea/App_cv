@@ -102,7 +102,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             val shifts = CvDatabase.getInstance(appContext).dao().getAllShiftsForBackup()
             updateAll(
                 context = appContext,
-                squadNumber = prefs.squadNumber,
                 anchorDate = prefs.anchorDate,
                 shifts = shifts
             )
@@ -110,7 +109,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
 
         fun updateAll(
             context: Context,
-            squadNumber: Int,
             anchorDate: LocalDate,
             shifts: List<ShiftWithDetails>
         ) {
@@ -130,10 +128,10 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             val next = NextShiftResolver.resolveCurrentOrNext(now, anchorDate, byDate)
             val openPending = buildOpenPendingIntent(appContext)
 
-            val compactViews = buildCompactViews(appContext, openPending, squadNumber, today, next)
-            val wideViews = buildWideViews(appContext, openPending, squadNumber, today, next)
-            val squareViews = buildSquareViews(appContext, openPending, squadNumber, today, next)
-            val expandedViews = buildExpandedViews(appContext, openPending, squadNumber, today, next)
+            val compactViews = buildCompactViews(appContext, openPending, today, next)
+            val wideViews = buildWideViews(appContext, openPending, today, next)
+            val squareViews = buildSquareViews(appContext, openPending, today, next)
+            val expandedViews = buildExpandedViews(appContext, openPending, today, next)
 
             ids.forEach { widgetId ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -205,7 +203,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         private fun buildCompactViews(
             context: Context,
             openPending: PendingIntent,
-            squadNumber: Int,
             today: LocalDate,
             next: ResolvedNextShift?
         ): RemoteViews {
@@ -213,9 +210,9 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, openPending)
 
             if (next == null) {
-                views.setTextViewText(R.id.widget_badge, "Sq. $squadNumber")
+                views.setTextViewText(R.id.widget_badge, "CV TO")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
-                views.setTextViewText(R.id.widget_time, "CV Torino")
+                views.setTextViewText(R.id.widget_time, "118")
                 views.setTextViewText(R.id.widget_primary, "Nessun turno")
                 return views
             }
@@ -255,7 +252,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         private fun buildWideViews(
             context: Context,
             openPending: PendingIntent,
-            squadNumber: Int,
             today: LocalDate,
             next: ResolvedNextShift?
         ): RemoteViews {
@@ -266,9 +262,9 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_label, "NESSUNA GUARDIA")
                 views.setTextViewText(R.id.widget_primary, "Nessun turno")
                 views.setTextViewText(R.id.widget_secondary, "Tocca per calendario")
-                views.setTextViewText(R.id.widget_badge, "Sq. $squadNumber")
+                views.setTextViewText(R.id.widget_badge, "CV TO")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
-                views.setTextViewText(R.id.widget_footer, "CV Torino")
+                views.setTextViewText(R.id.widget_footer, "118")
                 return views
             }
 
@@ -294,6 +290,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 } else {
                     "${shortKindLabel(next.kind)} • ${next.startTime.format(timeFmt)} – ${next.endTime.format(timeFmt)}"
                 }
+                val footer = if (stationsText.isNotBlank()) shortKindLabel(next.kind) else formatDurationHours(next)
                 views.setTextViewText(R.id.widget_label, "IN GUARDIA")
                 views.setTextViewText(
                     R.id.widget_primary,
@@ -302,7 +299,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_secondary, secondary)
                 views.setTextViewText(R.id.widget_badge, "Fine ${next.endTime.format(timeFmt)}")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_live_bg)
-                views.setTextViewText(R.id.widget_footer, "Sq. $squadNumber")
+                views.setTextViewText(R.id.widget_footer, footer)
             } else {
                 val daysDiff = ChronoUnit.DAYS.between(today, next.date)
                 views.setTextViewText(R.id.widget_label, "PROSSIMA GUARDIA")
@@ -318,7 +315,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
                 views.setTextViewText(
                     R.id.widget_footer,
-                    stationsText.ifBlank { "Squadra $squadNumber" }
+                    stationsText.ifBlank { formatDurationHours(next) }
                 )
             }
             return views
@@ -327,7 +324,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         private fun buildSquareViews(
             context: Context,
             openPending: PendingIntent,
-            squadNumber: Int,
             today: LocalDate,
             next: ResolvedNextShift?
         ): RemoteViews {
@@ -335,9 +331,9 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, openPending)
 
             if (next == null) {
-                views.setTextViewText(R.id.widget_badge, "Sq. $squadNumber")
+                views.setTextViewText(R.id.widget_badge, "CV TO")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
-                views.setTextViewText(R.id.widget_label, "CV TORINO")
+                views.setTextViewText(R.id.widget_label, "118")
                 views.setTextViewText(R.id.widget_primary, "Nessun turno")
                 views.setTextViewText(R.id.widget_secondary, "Tocca per\naprire")
                 views.setTextViewText(R.id.widget_footer, "Calendario")
@@ -360,7 +356,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                     }
                     "$stationsText • $countShort"
                 } else {
-                    "Squadra $squadNumber"
+                    shortKindLabel(next.kind)
                 }
                 views.setTextViewText(R.id.widget_badge, "IN TURNO")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_live_bg)
@@ -378,7 +374,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 val daysDiff = ChronoUnit.DAYS.between(today, next.date)
                 views.setTextViewText(R.id.widget_badge, compactDaysBadge(daysDiff))
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
-                views.setTextViewText(R.id.widget_label, "SQ. $squadNumber")
+                views.setTextViewText(R.id.widget_label, formatDurationHours(next).uppercase())
                 views.setTextViewText(
                     R.id.widget_primary,
                     next.date.format(shortDateFmt).replaceFirstChar { it.uppercase() }
@@ -389,7 +385,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 )
                 views.setTextViewText(
                     R.id.widget_footer,
-                    stationsText.ifBlank { "Durata ${formatDurationHours(next)}" }
+                    stationsText.ifBlank { "Da assegnare" }
                 )
             }
             return views
@@ -398,7 +394,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         private fun buildExpandedViews(
             context: Context,
             openPending: PendingIntent,
-            squadNumber: Int,
             today: LocalDate,
             next: ResolvedNextShift?
         ): RemoteViews {
@@ -407,7 +402,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
 
             if (next == null) {
                 views.setTextViewText(R.id.widget_label, "NESSUNA GUARDIA")
-                views.setTextViewText(R.id.widget_badge, "Sq. $squadNumber")
+                views.setTextViewText(R.id.widget_badge, "CV TO")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
                 views.setTextViewText(R.id.widget_primary, "Nessun turno programmato")
                 views.setTextViewText(R.id.widget_secondary, "Tocca per aprire il calendario")
@@ -435,7 +430,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                         "${saved.emergencyInterventions.size} interventi"
                     }
                 } else {
-                    "Sq. $squadNumber"
+                    formatDurationHours(next)
                 }
                 views.setTextViewText(R.id.widget_label, "IN GUARDIA")
                 views.setTextViewText(R.id.widget_badge, "Fine ${next.endTime.format(timeFmt)}")
@@ -450,7 +445,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 )
                 views.setTextViewText(
                     R.id.widget_footer,
-                    stationsText.ifBlank { "Squadra $squadNumber • Postazione non segnata" }
+                    stationsText.ifBlank { "Postazione non segnata" }
                 )
                 views.setTextViewText(R.id.widget_meta, metaText)
             } else {
@@ -468,7 +463,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 )
                 views.setTextViewText(
                     R.id.widget_footer,
-                    stationsText.ifBlank { "Squadra $squadNumber • Postazione non segnata" }
+                    stationsText.ifBlank { "Postazione non segnata" }
                 )
                 views.setTextViewText(R.id.widget_meta, formatDurationHours(next))
             }

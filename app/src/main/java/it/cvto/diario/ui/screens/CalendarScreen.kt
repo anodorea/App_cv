@@ -81,6 +81,16 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private data class CalendarCellUi(
+    val date: LocalDate,
+    val primaryColor: Color,
+    val secondaryColor: Color?,
+    val textColor: Color,
+    val dotColor: Color?,
+    val hasBorderByDefault: Boolean,
+    val isBoldByDefault: Boolean
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
@@ -172,6 +182,74 @@ fun CalendarScreen(
                     val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
                     val today = state.currentDate
                     val nonShiftCellBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+                    val errorColor = MaterialTheme.colorScheme.error
+                    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+                    val primaryThemeColor = MaterialTheme.colorScheme.primary
+
+                    val cells = remember(
+                        monthToDraw,
+                        state.shiftsByDate,
+                        state.settings.anchorDate,
+                        today,
+                        isDarkTheme,
+                        nonShiftCellBg,
+                        errorColor,
+                        onSurfaceColor,
+                        primaryThemeColor
+                    ) {
+                        val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
+                        val futureBgColor = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift
+                        val todayNeutralBg = if (isDarkTheme) Color(0xFF333D36) else Color(0xFFD9E1DC)
+                        val pastUnassignedTextColor = if (isDarkTheme) Color(0xFFE1E3DF) else Color(0xFF263238)
+
+                        (1..daysInMonth).map { dayNum ->
+                            val date = monthToDraw.atDay(dayNum)
+                            val savedShifts = state.shiftsByDate[date].orEmpty()
+                            val autoNight = monthNights[date]
+                            val isToday = date == today
+                            val isFestivo = ShiftScheduleEngine.isFestivo(date)
+                            val dayBuckets = if (savedShifts.isNotEmpty()) {
+                                resolveDayServiceBuckets(savedShifts)
+                            } else {
+                                emptyList()
+                            }
+                            val nonAssShifts = savedShifts.filterNot { it.isAssistenza }
+                            val isFutureAuto = nonAssShifts.isEmpty() && autoNight != null && date.isAfter(today)
+                            val isPastUnassigned = (nonAssShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
+                                (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
+                            val primaryColor = when {
+                                dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
+                                isPastUnassigned -> grayColor
+                                isFutureAuto -> futureBgColor
+                                isToday -> todayNeutralBg
+                                else -> nonShiftCellBg
+                            }
+                            val secondaryColor = dayBuckets.getOrNull(1)?.let {
+                                serviceBucketColor(it, isDarkTheme)
+                            }
+                            val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureAuto
+                            val dayTextColor = when {
+                                dayBuckets.isNotEmpty() -> Color.White
+                                isPastUnassigned -> pastUnassignedTextColor
+                                isFestivo -> errorColor
+                                else -> onSurfaceColor
+                            }
+                            val dotColor = if (isToday) {
+                                if (dayBuckets.isNotEmpty()) Color.White else primaryThemeColor
+                            } else {
+                                null
+                            }
+                            CalendarCellUi(
+                                date = date,
+                                primaryColor = primaryColor,
+                                secondaryColor = secondaryColor,
+                                textColor = dayTextColor,
+                                dotColor = dotColor,
+                                hasBorderByDefault = isFutureAuto || isToday,
+                                isBoldByDefault = isToday || isShiftDay
+                            )
+                        }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         for (row in 0 until (totalCells / 7)) {
@@ -185,58 +263,17 @@ fun CalendarScreen(
                                     if (dayNum !in 1..daysInMonth) {
                                         Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                                     } else {
-                                        val date = monthToDraw.atDay(dayNum)
-                                        val savedShifts = state.shiftsByDate[date].orEmpty()
-                                        val autoNight = monthNights[date]
-                                        val isSelected = date == selectedDate
-                                        val isToday = date == today
-                                        val isFestivo = ShiftScheduleEngine.isFestivo(date)
-
-                                        val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
-                                        val dayBuckets: List<ServiceBucket> = when {
-                                            savedShifts.isNotEmpty() -> resolveDayServiceBuckets(savedShifts)
-                                            else -> emptyList()
-                                        }
-                                        val nonAssShifts = savedShifts.filterNot { it.isAssistenza }
-                                        val isFutureAuto = nonAssShifts.isEmpty() && autoNight != null && date.isAfter(today)
-                                        val isPastUnassigned = (nonAssShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
-                                            (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
-
-                                        val futureBgColor = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift
-                                        val todayNeutralBg = if (isDarkTheme) Color(0xFF333D36) else Color(0xFFD9E1DC)
-                                        val primaryColor = when {
-                                            dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
-                                            isPastUnassigned -> grayColor
-                                            isFutureAuto -> futureBgColor
-                                            isToday -> todayNeutralBg
-                                            else -> nonShiftCellBg
-                                        }
-                                        val secondaryColor = dayBuckets.getOrNull(1)?.let {
-                                            serviceBucketColor(it, isDarkTheme)
-                                        }
-                                        val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureAuto
-
-                                        val defaultTextColor = if (isFestivo) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
-                                        val dayTextColor = when {
-                                            dayBuckets.isNotEmpty() -> Color.White
-                                            isPastUnassigned -> if (isDarkTheme) Color(0xFFE1E3DF) else Color(0xFF263238)
-                                            else -> defaultTextColor
-                                        }
-
+                                        val cell = cells[dayNum - 1]
+                                        val isSelected = cell.date == selectedDate
                                         val borderColor = when {
-                                            isSelected -> MaterialTheme.colorScheme.onSurface
-                                            isFutureAuto -> MaterialTheme.colorScheme.primary
-                                            isToday -> MaterialTheme.colorScheme.primary
+                                            isSelected -> onSurfaceColor
+                                            cell.hasBorderByDefault -> primaryThemeColor
                                             else -> Color.Transparent
                                         }
 
                                         ShiftColorBox(
-                                            primaryColor = primaryColor,
-                                            secondaryColor = secondaryColor,
+                                            primaryColor = cell.primaryColor,
+                                            secondaryColor = cell.secondaryColor,
                                             cornerRadius = 8.dp,
                                             modifier = Modifier
                                                 .weight(1f)
@@ -252,26 +289,27 @@ fun CalendarScreen(
                                                         Modifier
                                                     }
                                                 )
-                                                .clickable { selectedDate = date },
+                                                .clickable { selectedDate = cell.date },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = dayNum.toString(),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = if (isSelected || isToday || isShiftDay) FontWeight.Bold else FontWeight.Normal,
-                                                color = dayTextColor
+                                                fontWeight = if (isSelected || cell.isBoldByDefault) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Normal
+                                                },
+                                                color = cell.textColor
                                             )
-                                            if (isToday) {
+                                            if (cell.dotColor != null) {
                                                 Box(
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
                                                         .padding(bottom = 3.dp)
                                                         .size(4.dp)
                                                         .clip(CircleShape)
-                                                        .background(
-                                                            if (dayBuckets.isNotEmpty()) Color.White
-                                                            else MaterialTheme.colorScheme.primary
-                                                        )
+                                                        .background(cell.dotColor)
                                                 )
                                             }
                                         }

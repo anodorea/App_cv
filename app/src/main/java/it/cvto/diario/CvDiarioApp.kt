@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,6 +105,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
         val coroutineScope = rememberCoroutineScope()
 
         val rootGraphicsLayer = rememberGraphicsLayer()
+        var captureSnapshot by remember { mutableStateOf(false) }
         var themeSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
         val snapshotAlpha = remember { Animatable(0f) }
         var themeAnimJob by remember { mutableStateOf<Job?>(null) }
@@ -120,7 +122,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
             }
             themeAnimJob?.cancel()
             themeAnimJob = coroutineScope.launch {
+                captureSnapshot = true
+                withFrameNanos { }
                 val bmp = runCatching { rootGraphicsLayer.toImageBitmap() }.getOrNull()
+                captureSnapshot = false
                 if (bmp != null) {
                     themeSnapshot = bmp
                     snapshotAlpha.snapTo(1f)
@@ -128,10 +133,9 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 viewModel.updateThemeMode(newMode)
                 if (bmp != null) {
                     withFrameNanos { }
-                    withFrameNanos { }
                     snapshotAlpha.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing)
+                        animationSpec = tween(240, easing = FastOutSlowInEasing)
                     )
                     themeSnapshot = null
                 }
@@ -139,13 +143,20 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
         }
 
         val showBottomBar = currentRoute == AppRoute.Home.route
-        val activeBottomRoute = when (pagerState.targetPage) {
-            1 -> AppRoute.Calendar.route
-            2 -> AppRoute.Stats.route
-            else -> AppRoute.Home.route
+        val canPopPagerBack by remember(showBottomBar) {
+            derivedStateOf { showBottomBar && pagerState.currentPage != 0 }
+        }
+        val activeBottomRoute by remember {
+            derivedStateOf {
+                when (pagerState.targetPage) {
+                    1 -> AppRoute.Calendar.route
+                    2 -> AppRoute.Stats.route
+                    else -> AppRoute.Home.route
+                }
+            }
         }
 
-        BackHandler(enabled = showBottomBar && pagerState.currentPage != 0) {
+        BackHandler(enabled = canPopPagerBack) {
             coroutineScope.launch {
                 pagerState.animateScrollToPage(
                     page = 0,
@@ -171,10 +182,14 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithContent {
-                        rootGraphicsLayer.record {
-                            this@drawWithContent.drawContent()
+                        if (captureSnapshot) {
+                            rootGraphicsLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(rootGraphicsLayer)
+                        } else {
+                            drawContent()
                         }
-                        drawLayer(rootGraphicsLayer)
                     },
                 color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground
@@ -224,7 +239,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         ScreenContainer(reserveBottomBar = true) {
                             HorizontalPager(
                                 state = pagerState,
-                                beyondViewportPageCount = 2,
+                                beyondViewportPageCount = 1,
                                 modifier = Modifier.fillMaxSize()
                             ) { page ->
                                 when (page) {
@@ -320,7 +335,10 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 onUpdateThemeMode = ::switchThemeSmoothly,
                                 onUpdateUserName = viewModel::updateUserName,
                                 onUpdateSquadNumber = viewModel::updateSquadNumber,
+                                onUpdateUserRole = viewModel::updateUserRole,
+                                onUpdateTppConfig = viewModel::updateTppConfig,
                                 onUpdatePreShiftNotifications = viewModel::updatePreShiftNotifications,
+                                onUpdateExpiryNotifications = viewModel::updateExpiryNotifications,
                                 onOpenTessere = { navController.navigate(AppRoute.Wallet.route) },
                                 onOpenGearTracker = { navController.navigate(AppRoute.GearTracker.route) },
                                 onOpenInfo = { navController.navigate(AppRoute.Info.route) },

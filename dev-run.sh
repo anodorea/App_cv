@@ -6,9 +6,15 @@ APP_ID="it.cvto.diario"
 MAIN_ACTIVITY="it.cvto.diario/.MainActivity"
 APK_PATH="$REPO_ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
+LOCAL_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/app_cv_gradle"
+LOCAL_BUILD_DIR="$LOCAL_CACHE_DIR/build"
+LOCAL_PROJECT_CACHE_DIR="$LOCAL_CACHE_DIR/project-cache"
+
 USE_SCRCPY=1
 BUILD_ONLY=0
 DO_CLEAN=0
+BUILD_RELEASE=0
+STOP_DAEMON=0
 WIFI_TARGET=""
 
 print_usage() {
@@ -20,7 +26,9 @@ tramite adb, avvia l'app e apre la finestra scrcpy.
 
 Opzioni:
   --wifi <IP:PORTA>   Collega prima il dispositivo via Debug Wireless (adb connect)
+  --release           Compila e installa APK release ottimizzato (R8, fluido 120Hz)
   --clean             Esegue gradle clean prima di compilare
+  --stop-daemon       Arresta i Gradle Daemon attivi prima di compilare
   --no-scrcpy         Compila, installa e avvia l'app senza lanciare scrcpy
   --build-only        Compila solo l'APK debug senza richiedere un dispositivo collegato
   -h, --help          Mostra questo aiuto
@@ -39,6 +47,14 @@ while (( $# > 0 )); do
             ;;
         --clean)
             DO_CLEAN=1
+            shift
+            ;;
+        --release)
+            BUILD_RELEASE=1
+            shift
+            ;;
+        --stop-daemon)
+            STOP_DAEMON=1
             shift
             ;;
         --wifi)
@@ -101,12 +117,36 @@ if [[ -z "$GRADLE_BIN" ]]; then
     exit 1
 fi
 
+mkdir -p "$LOCAL_BUILD_DIR" "$LOCAL_PROJECT_CACHE_DIR"
+
+if (( STOP_DAEMON == 1 )); then
+    echo "==> Arresto Gradle Daemon in esecuzione..."
+    "$GRADLE_BIN" --stop || true
+elif "$GRADLE_BIN" --status 2>/dev/null | grep -q "BUSY"; then
+    echo "==> Rilevato Gradle Daemon bloccato: arresto in corso..."
+    "$GRADLE_BIN" --stop || true
+fi
+
+GRADLE_ARGS=(
+    --project-cache-dir "$LOCAL_PROJECT_CACHE_DIR"
+    "-PcvLocalBuildDir=$LOCAL_BUILD_DIR"
+    --no-watch-fs
+)
+
+GRADLE_TASK="assembleDebug"
+APK_PATH="$LOCAL_BUILD_DIR/app/outputs/apk/debug/app-debug.apk"
+if (( BUILD_RELEASE == 1 )); then
+    GRADLE_TASK="assembleRelease"
+    APK_PATH="$LOCAL_BUILD_DIR/app/outputs/apk/release/app-release.apk"
+fi
+
+echo "==> Cache e build locale SSD: $LOCAL_CACHE_DIR"
 if (( DO_CLEAN == 1 )); then
-    echo "==> Pulizia e compilazione APK debug ($GRADLE_BIN clean assembleDebug)..."
-    (cd "$REPO_ROOT" && "$GRADLE_BIN" clean assembleDebug)
+    echo "==> Pulizia e compilazione APK ($GRADLE_BIN clean $GRADLE_TASK)..."
+    (cd "$REPO_ROOT" && "$GRADLE_BIN" "${GRADLE_ARGS[@]}" clean "$GRADLE_TASK")
 else
-    echo "==> Compilazione APK debug ($GRADLE_BIN assembleDebug)..."
-    (cd "$REPO_ROOT" && "$GRADLE_BIN" assembleDebug)
+    echo "==> Compilazione APK ($GRADLE_BIN $GRADLE_TASK)..."
+    (cd "$REPO_ROOT" && "$GRADLE_BIN" "${GRADLE_ARGS[@]}" "$GRADLE_TASK")
 fi
 
 if [[ ! -f "$APK_PATH" ]]; then

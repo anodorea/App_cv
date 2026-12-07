@@ -1,5 +1,47 @@
 package it.cvto.diario.data.catalog
 
+enum class VolontarioRole(
+    val code: String,
+    val label: String,
+    val shortLabel: String,
+    val subtitle: String
+) {
+    AGGREGATO(
+        code = "AGGREGATO",
+        label = "Aggregato",
+        shortLabel = "Aggregato",
+        subtitle = "Osservatore / aiutante"
+    ),
+    TPP(
+        code = "TPP",
+        label = "TPP — Tirocinio Pratico Protetto",
+        shortLabel = "TPP",
+        subtitle = "100 ore post-esame teorico"
+    ),
+    MILITE(
+        code = "MILITE",
+        label = "Milite Soccorritore",
+        shortLabel = "Milite",
+        subtitle = "Soccorritore 118 effettivo"
+    ),
+    AUTISTA(
+        code = "AUTISTA",
+        label = "Autista Soccorritore",
+        shortLabel = "Autista",
+        subtitle = "Abilitazione guida mezzi 118"
+    );
+
+    companion object {
+        fun fromCode(code: String?): VolontarioRole = when (code?.trim()) {
+            "AGGREGATO", "Tirocinante" -> AGGREGATO
+            "TPP" -> TPP
+            "AUTISTA", "Autista" -> AUTISTA
+            "MILITE", "Soccorritore", "Capo Squadra" -> MILITE
+            else -> MILITE
+        }
+    }
+}
+
 enum class VehicleType(val label: String, val radioName: String, val shortLabel: String) {
     MSB(label = "Base (MSB)", radioName = "MSB", shortLabel = "MSB"),
     MSA1(label = "Avanzata MSA1 (India)", radioName = "India", shortLabel = "MSA1"),
@@ -17,7 +59,7 @@ data class StationPreset(
 
 enum class EquipmentCategory(val label: String) {
     BASE_TRASPORTO("Base — Immobilizzazione e Trasporto"),
-    BASE_VIE_AEREE("Base — Vie Aeree, O2 e DAE"),
+    BASE_VIE_AEREE("Base — Vie Aeree, O2, DAE e Parametri"),
     AVANZATA("Avanzata (MSA1 / MSA2)"),
     ALTRO("Personalizzati")
 }
@@ -59,11 +101,12 @@ object CvTorinoCatalog {
         EquipmentPreset("steccobende", "Steccobende a depressione", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("pedimate", "Pedimate", EquipmentCategory.BASE_TRASPORTO, false),
 
-        // Base — Vie Aeree, O2 e DAE
+        // Base — Vie Aeree, O2, DAE e Parametri
         EquipmentPreset("ossigeno_o2", "Ossigeno (bombole fisse / portatili)", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("aspiratore", "Aspiratore portatile a batteria", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("ambu", "Ambu", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("dae", "DAE (Defibrillatore Semiautomatico)", EquipmentCategory.BASE_VIE_AEREE, false),
+        EquipmentPreset("controllo_glicemia", "Controllo glicemia", EquipmentCategory.BASE_VIE_AEREE, false),
 
         // Avanzata (MSA1 / MSA2) — solo azioni di competenza del soccorritore
         EquipmentPreset("lp15_base", "Monitoraggio base LP15", EquipmentCategory.AVANZATA, true),

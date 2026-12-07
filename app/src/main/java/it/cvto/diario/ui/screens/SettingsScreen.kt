@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,11 +23,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Build
@@ -36,15 +42,21 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,14 +66,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.notifications.ShiftReminderManager
+import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.cvSpring
+import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.viewmodel.AppThemeMode
 import it.cvto.diario.ui.viewmodel.DiarioUiState
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +95,10 @@ fun SettingsScreen(
     onUpdateThemeMode: (AppThemeMode) -> Unit,
     onUpdateUserName: (String) -> Unit,
     onUpdateSquadNumber: (Int) -> Unit,
+    onUpdateUserRole: (VolontarioRole) -> Unit,
+    onUpdateTppConfig: (Int, String) -> Unit,
     onUpdatePreShiftNotifications: (Boolean, Int) -> Unit,
+    onUpdateExpiryNotifications: (Boolean, Int) -> Unit,
     onOpenTessere: () -> Unit,
     onOpenGearTracker: () -> Unit,
     onOpenInfo: () -> Unit,
@@ -91,16 +112,28 @@ fun SettingsScreen(
     var backupFeedback by remember { mutableStateOf<String?>(null) }
     var userNameInput by remember(state.settings.userName) { mutableStateOf(state.settings.userName) }
     var permissionDeniedNotice by remember { mutableStateOf(false) }
+    var pendingNotifyTarget by remember { mutableStateOf<String?>(null) }
+    var showTppConfigDialog by remember { mutableStateOf(false) }
 
     val notifyPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        val target = pendingNotifyTarget
+        pendingNotifyTarget = null
         if (granted) {
             permissionDeniedNotice = false
-            onUpdatePreShiftNotifications(true, state.settings.preShiftNotifyMinutes)
+            if (target == "EXPIRY") {
+                onUpdateExpiryNotifications(true, state.settings.expiryNotifyDays)
+            } else {
+                onUpdatePreShiftNotifications(true, state.settings.preShiftNotifyMinutes)
+            }
         } else {
             permissionDeniedNotice = true
-            onUpdatePreShiftNotifications(false, state.settings.preShiftNotifyMinutes)
+            if (target == "EXPIRY") {
+                onUpdateExpiryNotifications(false, state.settings.expiryNotifyDays)
+            } else {
+                onUpdatePreShiftNotifications(false, state.settings.preShiftNotifyMinutes)
+            }
         }
     }
 
@@ -157,22 +190,84 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Profilo (Nome + Squadra 1 - 9)
+            // 1. Profilo (Monogramma + Nome + Squadra dropdown + Ruolo + Progresso TPP 100h)
             item {
+                val currentRole = VolontarioRole.fromCode(state.settings.defaultRole)
+                var squadMenuExpanded by remember { mutableStateOf(false) }
+                var roleMenuExpanded by remember { mutableStateOf(false) }
+                val initials = remember(userNameInput) {
+                    val parts = userNameInput.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                    when {
+                        parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}".uppercase()
+                        parts.size == 1 && parts[0].length >= 2 -> parts[0].take(2).uppercase()
+                        parts.size == 1 -> parts[0].take(1).uppercase()
+                        else -> "CV"
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(cvSpring())
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "Profilo",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = userNameInput.trim().ifBlank { "Volontario CV Torino" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(top = 3.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = CvGreenSelected
+                                    ) {
+                                        Text(
+                                            text = currentRole.shortLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Squadra ${state.settings.squadNumber}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = userNameInput,
                             onValueChange = {
@@ -184,21 +279,190 @@ fun SettingsScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
-                            text = "La tua squadra (1 – 9)",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            (1..9).forEach { sq ->
-                                FilterChip(
-                                    selected = state.settings.squadNumber == sq,
-                                    onClick = { onUpdateSquadNumber(sq) },
-                                    label = { Text("Sq. $sq") }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Squadra",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { squadMenuExpanded = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "Squadra ${state.settings.squadNumber}",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                    }
+                                    DropdownMenu(
+                                        expanded = squadMenuExpanded,
+                                        onDismissRequest = { squadMenuExpanded = false }
+                                    ) {
+                                        (1..9).forEach { sq ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = "Squadra $sq",
+                                                        fontWeight = if (state.settings.squadNumber == sq) {
+                                                            FontWeight.Bold
+                                                        } else {
+                                                            FontWeight.Normal
+                                                        }
+                                                    )
+                                                },
+                                                onClick = {
+                                                    squadMenuExpanded = false
+                                                    onUpdateSquadNumber(sq)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Qualifica / Ruolo",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { roleMenuExpanded = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = currentRole.shortLabel,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                    }
+                                    DropdownMenu(
+                                        expanded = roleMenuExpanded,
+                                        onDismissRequest = { roleMenuExpanded = false }
+                                    ) {
+                                        VolontarioRole.entries.forEach { role ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Column {
+                                                        Text(
+                                                            text = role.label,
+                                                            fontWeight = if (role == currentRole) {
+                                                                FontWeight.Bold
+                                                            } else {
+                                                                FontWeight.Normal
+                                                            }
+                                                        )
+                                                        Text(
+                                                            text = role.subtitle,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    roleMenuExpanded = false
+                                                    onUpdateUserRole(role)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = currentRole == VolontarioRole.TPP,
+                            enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
+                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+                        ) {
+                            val tpp = state.tppProgress
+                            val remH = tpp.remainingMinutes / 60L
+                            val remM = tpp.remainingMinutes % 60L
+                            val remText = if (tpp.isCompleted) {
+                                "100h completate ✓"
+                            } else if (remM > 0L) {
+                                "Mancano ${remH}h ${remM}m"
+                            } else {
+                                "Mancano ${remH}h"
+                            }
+                            val extraNote = if (tpp.extraHours > 0) " + ${tpp.extraHours}h pregresse" else ""
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Progresso TPP — 100 ore",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CvGreenSelected
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { tpp.progressFraction },
+                                        color = CvGreenSelected,
+                                        trackColor = CvGreenSelected.copy(alpha = 0.16f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${tpp.countedShifts} guardie$extraNote • $remText",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(
+                                            onClick = { showTppConfigDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("Imposta")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -366,12 +630,14 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Notifiche pre-guardia
+            // 5. Notifiche (pre-guardia + scadenza brevetti/tessere)
             item {
                 val notifyEnabled = state.settings.preShiftNotifyEnabled
+                val expiryEnabled = state.settings.expiryNotifyEnabled
                 val leadOptions = listOf(30, 60, 120, 180)
+                val expiryLeadOptions = listOf(7, 14, 30, 60)
 
-                fun handleToggle(checked: Boolean) {
+                fun handlePreShiftToggle(checked: Boolean) {
                     if (!checked) {
                         permissionDeniedNotice = false
                         onUpdatePreShiftNotifications(false, state.settings.preShiftNotifyMinutes)
@@ -380,10 +646,28 @@ fun SettingsScreen(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         !ShiftReminderManager.hasNotificationPermission(context)
                     ) {
+                        pendingNotifyTarget = "PRE_SHIFT"
                         notifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         permissionDeniedNotice = false
                         onUpdatePreShiftNotifications(true, state.settings.preShiftNotifyMinutes)
+                    }
+                }
+
+                fun handleExpiryToggle(checked: Boolean) {
+                    if (!checked) {
+                        permissionDeniedNotice = false
+                        onUpdateExpiryNotifications(false, state.settings.expiryNotifyDays)
+                        return
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !ShiftReminderManager.hasNotificationPermission(context)
+                    ) {
+                        pendingNotifyTarget = "EXPIRY"
+                        notifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        permissionDeniedNotice = false
+                        onUpdateExpiryNotifications(true, state.settings.expiryNotifyDays)
                     }
                 }
 
@@ -401,7 +685,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { handleToggle(!notifyEnabled) },
+                                .clickable { handlePreShiftToggle(!notifyEnabled) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -418,7 +702,7 @@ fun SettingsScreen(
                             )
                             Switch(
                                 checked = notifyEnabled,
-                                onCheckedChange = ::handleToggle
+                                onCheckedChange = ::handlePreShiftToggle
                             )
                         }
 
@@ -436,6 +720,51 @@ fun SettingsScreen(
                                         selected = state.settings.preShiftNotifyMinutes == mins,
                                         onClick = { onUpdatePreShiftNotifications(true, mins) },
                                         label = { Text(NextShiftResolver.formatLeadMinutes(mins)) }
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { handleExpiryToggle(!expiryEnabled) },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (expiryEnabled) Icons.Default.NotificationsActive else Icons.Default.Badge,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Scadenza brevetti e tessere",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = expiryEnabled,
+                                onCheckedChange = ::handleExpiryToggle
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = expiryEnabled,
+                            enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
+                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                expiryLeadOptions.forEach { days ->
+                                    FilterChip(
+                                        selected = state.settings.expiryNotifyDays == days,
+                                        onClick = { onUpdateExpiryNotifications(true, days) },
+                                        label = { Text(WalletExpiryReminderManager.formatLeadDays(days)) }
                                     )
                                 }
                             }
@@ -469,7 +798,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Non essendoci alcun account, tutti i dati (guardie, interventi, tessere, equipaggiamento, nome e squadra) restano salvati localmente nel telefono. Scarica il file profilo (.json) per caricarlo su una nuova installazione o sul futuro Pixel GrapheneOS.",
+                            text = "Non essendoci alcun account, tutti i dati (guardie, interventi, tessere, equipaggiamento, nome, ruolo e squadra) restano salvati localmente nel telefono. Scarica il file profilo (.json) per caricarlo su una nuova installazione o sul futuro Pixel GrapheneOS.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -540,4 +869,89 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showTppConfigDialog) {
+        TppConfigDialog(
+            initialExtraHours = state.settings.tppExtraHours,
+            initialStartDateIso = state.settings.tppStartDateIso,
+            onDismiss = { showTppConfigDialog = false },
+            onConfirm = { extraHours, startDateIso ->
+                onUpdateTppConfig(extraHours, startDateIso)
+                showTppConfigDialog = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TppConfigDialog(
+    initialExtraHours: Int,
+    initialStartDateIso: String,
+    onDismiss: () -> Unit,
+    onConfirm: (extraHours: Int, startDateIso: String) -> Unit
+) {
+    var extraHoursText by remember { mutableStateOf(initialExtraHours.toString()) }
+    var startDateText by remember { mutableStateOf(initialStartDateIso) }
+
+    val parsedHours = extraHoursText.toIntOrNull()
+    val dateValid = startDateText.isBlank() ||
+        runCatching { LocalDate.parse(startDateText.trim()) }.isSuccess
+    val isValid = parsedHours != null && parsedHours in 0..200 && dateValid
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Contatore 100h TPP") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = extraHoursText,
+                    onValueChange = { input ->
+                        extraHoursText = input.filter { it.isDigit() }.take(3)
+                    },
+                    label = { Text("Ore già svolte fuori app") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = startDateText,
+                    onValueChange = { startDateText = it },
+                    label = { Text("Data inizio TPP (AAAA-MM-GG, opzionale)") },
+                    placeholder = { Text("Vuoto = conta tutte le guardie") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = startDateText.isBlank(),
+                        onClick = { startDateText = "" },
+                        label = { Text("Tutte") }
+                    )
+                    FilterChip(
+                        selected = startDateText == LocalDate.now().toString(),
+                        onClick = { startDateText = LocalDate.now().toString() },
+                        label = { Text("Da oggi") }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (isValid && parsedHours != null) {
+                        onConfirm(parsedHours, startDateText.trim())
+                    }
+                },
+                enabled = isValid
+            ) {
+                Text("Salva")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annulla")
+            }
+        }
+    )
 }

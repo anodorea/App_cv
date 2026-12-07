@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import androidx.core.content.FileProvider
 import it.cvto.diario.data.db.WalletCardEntity
 import it.cvto.diario.data.db.WalletCategory
@@ -653,13 +654,36 @@ private fun WalletCardEditorDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Colore ripreso dalla tessera ($accentColorHex)",
+                                text = "Colore tessera ($accentColorHex)",
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
                         TextButton(onClick = { accentColorHex = "" }) {
                             Text("Stile base")
                         }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    QUICK_WALLET_COLORS.forEach { hex ->
+                        val swatch = parseHexColorOrNull(hex) ?: return@forEach
+                        val isPicked = accentColorHex.equals(hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(swatch)
+                                .border(
+                                    width = if (isPicked) 2.2.dp else 1.dp,
+                                    color = if (isPicked) MaterialTheme.colorScheme.onSurface else Color.Gray.copy(alpha = 0.5f),
+                                    shape = CircleShape
+                                )
+                                .clickable { accentColorHex = hex }
+                        )
                     }
                 }
 
@@ -770,46 +794,155 @@ private suspend fun copyImageToLocalWallet(context: Context, uri: Uri): String? 
         }.getOrNull()
     }
 
+private val QUICK_WALLET_COLORS = listOf(
+    "#1B6E3A",
+    "#C62828",
+    "#1565C0",
+    "#D97706",
+    "#6D28D9",
+    "#374151"
+)
+
+private fun rgbDistSq(r1: Int, g1: Int, b1: Int, r2: Int, g2: Int, b2: Int): Int {
+    val dr = r1 - r2
+    val dg = g1 - g2
+    val db = b1 - b2
+    return dr * dr + dg * dg + db * db
+}
+
 /**
- * Campiona la zona centrale della tessera scansionata per estrarre il colore dominante reale.
+ * Campiona la tessera scansionata escludendo lo sfondo rilevato ai bordi e privilegiando
+ * i cluster cromatici saturi (HSV) al centro della tessera invece di scrivanie/sfondi neutri.
  */
 private suspend fun extractDominantColorHex(filePath: String): String? =
     withContext(Dispatchers.IO) {
         runCatching {
-            val bmp = WalletCardOcrParser.decodeSampledBitmap(filePath, maxDimension = 128)
+            val bmp = WalletCardOcrParser.decodeSampledBitmap(filePath, maxDimension = 160)
                 ?: return@runCatching null
+            try {
+                val w = bmp.width
+                val h = bmp.height
+                if (w < 8 || h < 8) return@runCatching null
 
-            val xStart = (bmp.width * 0.2f).toInt()
-            val xEnd = (bmp.width * 0.8f).toInt().coerceAtLeast(xStart + 1)
-            val yStart = (bmp.height * 0.2f).toInt()
-            val yEnd = (bmp.height * 0.8f).toInt().coerceAtLeast(yStart + 1)
+                // 1. Rileva i colori dominanti dello sfondo lungo il margine esterno (8%)
+                val borderCounts = HashMap<Int, Int>()
+                val borderR = HashMap<Int, Long>()
+                val borderG = HashMap<Int, Long>()
+                val borderB = HashMap<Int, Long>()
+                val marginX = (w * 0.08f).toInt().coerceAtLeast(1)
+                val marginY = (h * 0.08f).toInt().coerceAtLeast(1)
 
-            val bucketCounts = HashMap<Int, Int>()
-            val bucketR = HashMap<Int, Long>()
-            val bucketG = HashMap<Int, Long>()
-            val bucketB = HashMap<Int, Long>()
-
-            for (y in yStart until yEnd) {
-                for (x in xStart until xEnd) {
-                    val px = bmp.getPixel(x, y)
-                    val r = (px shr 16) and 0xFF
-                    val g = (px shr 8) and 0xFF
-                    val b = px and 0xFF
-                    val key = ((r shr 5) shl 6) or ((g shr 5) shl 3) or (b shr 5)
-                    bucketCounts[key] = (bucketCounts[key] ?: 0) + 1
-                    bucketR[key] = (bucketR[key] ?: 0L) + r
-                    bucketG[key] = (bucketG[key] ?: 0L) + g
-                    bucketB[key] = (bucketB[key] ?: 0L) + b
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        val isBorder = x < marginX || x >= w - marginX || y < marginY || y >= h - marginY
+                        if (!isBorder) continue
+                        val px = bmp.getPixel(x, y)
+                        val r = (px shr 16) and 0xFF
+                        val g = (px shr 8) and 0xFF
+                        val b = px and 0xFF
+                        val key = ((r shr 4) shl 8) or ((g shr 4) shl 4) or (b shr 4)
+                        borderCounts[key] = (borderCounts[key] ?: 0) + 1
+                        borderR[key] = (borderR[key] ?: 0L) + r
+                        borderG[key] = (borderG[key] ?: 0L) + g
+                        borderB[key] = (borderB[key] ?: 0L) + b
+                    }
                 }
-            }
-            bmp.recycle()
 
-            val topKey = bucketCounts.maxByOrNull { it.value }?.key ?: return@runCatching null
-            val cnt = bucketCounts[topKey] ?: 1
-            val avgR = (bucketR[topKey]!! / cnt).toInt().coerceIn(0, 255)
-            val avgG = (bucketG[topKey]!! / cnt).toInt().coerceIn(0, 255)
-            val avgB = (bucketB[topKey]!! / cnt).toInt().coerceIn(0, 255)
-            String.format("#%02X%02X%02X", avgR, avgG, avgB)
+                val bgCenters = borderCounts.entries
+                    .sortedByDescending { it.value }
+                    .take(2)
+                    .map { (key, cnt) ->
+                        Triple(
+                            (borderR[key]!! / cnt).toInt(),
+                            (borderG[key]!! / cnt).toInt(),
+                            (borderB[key]!! / cnt).toInt()
+                        )
+                    }
+
+                // 2. Campiona la zona centrale (20%-80%) scartando i pixel simili allo sfondo
+                val xStart = (w * 0.2f).toInt()
+                val xEnd = (w * 0.8f).toInt().coerceAtLeast(xStart + 1)
+                val yStart = (h * 0.2f).toInt()
+                val yEnd = (h * 0.8f).toInt().coerceAtLeast(yStart + 1)
+                val cXStart = w * 0.3f
+                val cXEnd = w * 0.7f
+                val cYStart = h * 0.3f
+                val cYEnd = h * 0.7f
+
+                val chromaWeights = HashMap<Int, Float>()
+                val chromaR = HashMap<Int, Double>()
+                val chromaG = HashMap<Int, Double>()
+                val chromaB = HashMap<Int, Double>()
+                var totalChromaWeight = 0f
+
+                val neutralWeights = HashMap<Int, Float>()
+                val neutralR = HashMap<Int, Double>()
+                val neutralG = HashMap<Int, Double>()
+                val neutralB = HashMap<Int, Double>()
+
+                val hsv = FloatArray(3)
+                for (y in yStart until yEnd) {
+                    for (x in xStart until xEnd) {
+                        val px = bmp.getPixel(x, y)
+                        val r = (px shr 16) and 0xFF
+                        val g = (px shr 8) and 0xFF
+                        val b = px and 0xFF
+
+                        val matchesBg = bgCenters.any { (br, bg, bb) ->
+                            rgbDistSq(r, g, b, br, bg, bb) <= 2025
+                        }
+                        if (matchesBg) continue
+
+                        val isInnerCore = x in cXStart.toInt()..cXEnd.toInt() && y in cYStart.toInt()..cYEnd.toInt()
+                        val centerWeight = if (isInnerCore) 1.4f else 0.7f
+
+                        android.graphics.Color.RGBToHSV(r, g, b, hsv)
+                        val hue = hsv[0]
+                        val sat = hsv[1]
+                        val valLum = hsv[2]
+
+                        if (sat >= 0.18f && valLum in 0.12f..0.96f) {
+                            val hueBin = ((hue / 15f).toInt()).coerceIn(0, 23)
+                            val satBin = if (sat >= 0.45f) 1 else 0
+                            val valBin = if (valLum >= 0.50f) 1 else 0
+                            val key = (hueBin shl 2) or (satBin shl 1) or valBin
+                            val weight = (0.5f + sat * sat * 3.0f) *
+                                (1f - abs(valLum - 0.55f) * 0.4f) * centerWeight
+                            chromaWeights[key] = (chromaWeights[key] ?: 0f) + weight
+                            chromaR[key] = (chromaR[key] ?: 0.0) + r * weight
+                            chromaG[key] = (chromaG[key] ?: 0.0) + g * weight
+                            chromaB[key] = (chromaB[key] ?: 0.0) + b * weight
+                            totalChromaWeight += weight
+                        } else if (valLum in 0.08f..0.92f) {
+                            val key = ((r shr 5) shl 6) or ((g shr 5) shl 3) or (b shr 5)
+                            neutralWeights[key] = (neutralWeights[key] ?: 0f) + centerWeight
+                            neutralR[key] = (neutralR[key] ?: 0.0) + r * centerWeight
+                            neutralG[key] = (neutralG[key] ?: 0.0) + g * centerWeight
+                            neutralB[key] = (neutralB[key] ?: 0.0) + b * centerWeight
+                        }
+                    }
+                }
+
+                val topChroma = chromaWeights.maxByOrNull { it.value }
+                if (topChroma != null && totalChromaWeight >= 4f) {
+                    val key = topChroma.key
+                    val wSum = topChroma.value.coerceAtLeast(0.001f)
+                    val avgR = (chromaR[key]!! / wSum).toInt().coerceIn(0, 255)
+                    val avgG = (chromaG[key]!! / wSum).toInt().coerceIn(0, 255)
+                    val avgB = (chromaB[key]!! / wSum).toInt().coerceIn(0, 255)
+                    return@runCatching String.format("#%02X%02X%02X", avgR, avgG, avgB)
+                }
+
+                val topNeutral = neutralWeights.maxByOrNull { it.value } ?: return@runCatching null
+                val key = topNeutral.key
+                val wSum = topNeutral.value.coerceAtLeast(0.001f)
+                val avgR = (neutralR[key]!! / wSum).toInt().coerceIn(0, 255)
+                val avgG = (neutralG[key]!! / wSum).toInt().coerceIn(0, 255)
+                val avgB = (neutralB[key]!! / wSum).toInt().coerceIn(0, 255)
+                String.format("#%02X%02X%02X", avgR, avgG, avgB)
+            } finally {
+                bmp.recycle()
+            }
         }.getOrNull()
     }
 
