@@ -81,72 +81,55 @@ object GearTrackerStore {
 
     fun defaultChecklist(): List<GearChecklistItem> = listOf(
         GearChecklistItem(
-            id = "chk_divisa",
-            label = "Divisa completa (pantaloni + polo/felpa)",
-            linkedDpiIds = listOf("dpi_pantaloni", "dpi_polo")
+            id = "chk_pantaloni",
+            label = "Pantaloni",
+            linkedDpiIds = listOf("dpi_pantaloni")
         ),
         GearChecklistItem(
             id = "chk_gilet",
-            label = "Gilet / Giacca alta visibilità",
-            linkedDpiIds = listOf("dpi_gilet", "dpi_giacca")
+            label = "Gilet",
+            linkedDpiIds = listOf("dpi_gilet")
         ),
         GearChecklistItem(
-            id = "chk_scarpe",
-            label = "Scarpe antinfortunistiche",
-            linkedDpiIds = listOf("dpi_scarpe")
+            id = "chk_giacca",
+            label = "Giacca",
+            linkedDpiIds = listOf("dpi_giacca")
         ),
-        GearChecklistItem(id = "chk_tesserino", label = "Tesserino socio & certificazioni"),
         GearChecklistItem(
-            id = "chk_strumenti",
-            label = "Stetoscopio / Forbici Robin / Torcia",
-            linkedDpiIds = listOf("dpi_strumenti")
-        ),
-        GearChecklistItem(id = "chk_powerbank", label = "Caricabatterie / Powerbank"),
-        GearChecklistItem(id = "chk_acqua", label = "Acqua / Spuntino")
+            id = "chk_pile",
+            label = "Pile",
+            linkedDpiIds = listOf("dpi_pile")
+        )
     )
 
     fun defaultDpiItems(): List<DpiWashItem> = listOf(
         DpiWashItem(
             id = "dpi_pantaloni",
-            name = "Pantaloni alta visibilità",
+            name = "Pantaloni",
             washCount = 0,
             maxWashes = 25,
             maintenanceType = GearMaintenanceType.LAVAGGIO.code
         ),
         DpiWashItem(
             id = "dpi_gilet",
-            name = "Gilet alta visibilità",
+            name = "Gilet",
             washCount = 0,
             maxWashes = 25,
             maintenanceType = GearMaintenanceType.LAVAGGIO.code
         ),
         DpiWashItem(
             id = "dpi_giacca",
-            name = "Giacca alta visibilità",
+            name = "Giacca",
             washCount = 0,
             maxWashes = 25,
             maintenanceType = GearMaintenanceType.LAVAGGIO.code
         ),
         DpiWashItem(
-            id = "dpi_polo",
-            name = "Polo / Maglia divisa",
+            id = "dpi_pile",
+            name = "Pile",
             washCount = 0,
-            maxWashes = 50,
+            maxWashes = 25,
             maintenanceType = GearMaintenanceType.LAVAGGIO.code
-        ),
-        DpiWashItem(
-            id = "dpi_scarpe",
-            name = "Scarpe antinfortunistiche",
-            washCount = 0,
-            maxWashes = 40,
-            maintenanceType = GearMaintenanceType.SANIFICAZIONE.code
-        ),
-        DpiWashItem(
-            id = "dpi_strumenti",
-            name = "Stetoscopio / Forbici / Torcia",
-            washCount = 0,
-            maxWashes = 50,
-            maintenanceType = GearMaintenanceType.CONTROLLO.code
         )
     )
 

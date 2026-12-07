@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import it.cvto.diario.MainActivity
 import it.cvto.diario.R
@@ -179,13 +180,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             ShiftKind.ASSISTENZA -> "Assistenza"
         }
 
-        private fun formatDurationHours(next: ResolvedNextShift): String {
-            val mins = ChronoUnit.MINUTES.between(next.startDateTime, next.endDateTime).coerceAtLeast(0L)
-            val h = mins / 60
-            val m = mins % 60
-            return if (m > 0) "${h}h ${m}m" else "${h}h"
-        }
-
         private fun compactDaysBadge(daysDiff: Long): String = when {
             daysDiff == 0L -> "OGGI"
             daysDiff == 1L -> "DOMANI"
@@ -265,6 +259,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_badge, "CV TO")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
                 views.setTextViewText(R.id.widget_footer, "118")
+                views.setViewVisibility(R.id.widget_footer, View.VISIBLE)
                 return views
             }
 
@@ -290,7 +285,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 } else {
                     "${shortKindLabel(next.kind)} • ${next.startTime.format(timeFmt)} – ${next.endTime.format(timeFmt)}"
                 }
-                val footer = if (stationsText.isNotBlank()) shortKindLabel(next.kind) else formatDurationHours(next)
+                val footer = if (stationsText.isNotBlank()) shortKindLabel(next.kind) else ""
                 views.setTextViewText(R.id.widget_label, "IN GUARDIA")
                 views.setTextViewText(
                     R.id.widget_primary,
@@ -300,6 +295,10 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_badge, "Fine ${next.endTime.format(timeFmt)}")
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_live_bg)
                 views.setTextViewText(R.id.widget_footer, footer)
+                views.setViewVisibility(
+                    R.id.widget_footer,
+                    if (footer.isNotBlank()) View.VISIBLE else View.GONE
+                )
             } else {
                 val daysDiff = ChronoUnit.DAYS.between(today, next.date)
                 views.setTextViewText(R.id.widget_label, "PROSSIMA GUARDIA")
@@ -313,9 +312,10 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 )
                 views.setTextViewText(R.id.widget_badge, fullDaysBadge(daysDiff))
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
-                views.setTextViewText(
+                views.setTextViewText(R.id.widget_footer, stationsText)
+                views.setViewVisibility(
                     R.id.widget_footer,
-                    stationsText.ifBlank { formatDurationHours(next) }
+                    if (stationsText.isNotBlank()) View.VISIBLE else View.GONE
                 )
             }
             return views
@@ -374,7 +374,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 val daysDiff = ChronoUnit.DAYS.between(today, next.date)
                 views.setTextViewText(R.id.widget_badge, compactDaysBadge(daysDiff))
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
-                views.setTextViewText(R.id.widget_label, formatDurationHours(next).uppercase())
+                views.setTextViewText(R.id.widget_label, "")
                 views.setTextViewText(
                     R.id.widget_primary,
                     next.date.format(shortDateFmt).replaceFirstChar { it.uppercase() }
@@ -408,6 +408,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_secondary, "Tocca per aprire il calendario")
                 views.setTextViewText(R.id.widget_footer, "Croce Verde Torino")
                 views.setTextViewText(R.id.widget_meta, "")
+                views.setViewVisibility(R.id.widget_meta, View.GONE)
                 return views
             }
 
@@ -430,7 +431,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                         "${saved.emergencyInterventions.size} interventi"
                     }
                 } else {
-                    formatDurationHours(next)
+                    ""
                 }
                 views.setTextViewText(R.id.widget_label, "IN GUARDIA")
                 views.setTextViewText(R.id.widget_badge, "Fine ${next.endTime.format(timeFmt)}")
@@ -448,6 +449,10 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                     stationsText.ifBlank { "Postazione non segnata" }
                 )
                 views.setTextViewText(R.id.widget_meta, metaText)
+                views.setViewVisibility(
+                    R.id.widget_meta,
+                    if (metaText.isNotBlank()) View.VISIBLE else View.GONE
+                )
             } else {
                 val daysDiff = ChronoUnit.DAYS.between(today, next.date)
                 views.setTextViewText(R.id.widget_label, "PROSSIMA GUARDIA")
@@ -465,7 +470,8 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                     R.id.widget_footer,
                     stationsText.ifBlank { "Postazione non segnata" }
                 )
-                views.setTextViewText(R.id.widget_meta, formatDurationHours(next))
+                views.setTextViewText(R.id.widget_meta, "")
+                views.setViewVisibility(R.id.widget_meta, View.GONE)
             }
 
             return views

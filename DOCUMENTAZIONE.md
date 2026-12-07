@@ -99,20 +99,20 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 - Steccobende a depressione (tre misure e pompa)
 - Pedimate
 
-### Base — Vie Aeree, Ossigeno, DAE e Parametri
+### Base — Vie Aeree, Ossigeno e DAE
 - Impianto / bombole di ossigeno (fisse e portatili)
 - Aspiratore portatile a batteria
 - Ambu
 - DAE (Defibrillatore Semiautomatico Esterno)
-- Controllo glicemia
 
 ### Avanzata (`MSA1` / `MSA2`) — solo azioni di competenza del soccorritore
 - Monitoraggio base LP15
 - Monitoraggio 12 derivazioni LP15
 - Deflussaggio
 - Lucas
+- Controllo glicemia
 
-*(Su postazione **Base** l'app mostra solo i presidi Base; su postazione **MSA** mostra sia quelli Base — incluso **Controllo glicemia** — che questi 4 presidi Avanzata. Altre manovre sanitarie, es. intubazione, restano annotabili nelle **Prestazioni 118**.)*
+*(Su postazione **Base** l'app mostra solo i presidi Base; su postazione **MSA** mostra sia quelli Base che questi 5 presidi Avanzata. Altre manovre sanitarie, es. intubazione, restano annotabili nelle **Prestazioni 118**.)*
 
 ---
 
@@ -142,9 +142,9 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
   - Nel conteggio **Avanzate vs Basi**, un turno misto Base+Avanzata viene contato una sola volta come Avanzata per garantire piena coerenza tra Home e Statistiche.
   - Sezione **Interventi per guardia** in fondo alla schermata: su **Totale** e **Anno** mostra la **media interventi per guardia** (generale, Base e Avanzata); su **Mese** mostra un **grafico a barre verticali** per ogni singola guardia del mese, colorato in base alla postazione e alto in proporzione al numero di interventi.
 - **Impostazioni, Strumenti e Tessere**:
-  - 7 aree essenziali in Impostazioni: **Profilo** (monogramma, Nome opzionale, menu a tendina **Squadra 1–9** e **Qualifica / Ruolo**: *Aggregato*, *TPP — Tirocinio Pratico Protetto* con barra progresso **100 ore** calcolata sulle guardie + eventuali ore pregresse e data di inizio, *Milite Soccorritore*, *Autista Soccorritore*), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled, riconoscimento colore migliorato in spazio HSV con esclusione sfondo ai bordi e 6 colori rapidi a portata di tocco, oltre a modifica/eliminazione diretta), **Strumenti → Equipaggiamento & DPI** (schermata dedicata a due tab collegati tra loro: **Checklist guardia** personalizzabile con badge di stato in tempo reale delle dotazioni collegate e dialogo di fine guardia per segnare automaticamente come *da lavare / controllare* i capi usati prima di azzerare le spunte, e **Manutenzione & DPI** per tracciare *Lavaggi*, *Sanificazioni* e *Controlli* con soglie verde/giallo/rosso, ordinamento prioritario dei capi da manutenere, data ultimo intervento e collegamento bidirezionale con la checklist), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Notifiche** (card unificata con **Notifiche pre-guardia** `30 min`/`1h`/`2h`/`3h` e **Scadenza brevetti e tessere** `7`/`14`/`30`/`60 giorni` tramite `AlarmManager` 100% locale), **Caricamento dati** (pulsanti testuali **Scarica profilo** e **Carica profilo** in `.json`, inclusi preferenze notifiche, ruolo, contatore TPP ed equipaggiamento/DPI) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR e funzionamento 100% offline).
+  - 7 aree essenziali in Impostazioni: **Profilo** (monogramma, Nome opzionale, menu a tendina **Squadra 1–9** e **Qualifica / Ruolo**: *Aggregato*, *TPP — Tirocinio Pratico Protetto* con barra progresso **100 ore** calcolata sulle guardie + eventuali ore pregresse e data di inizio, *Milite Soccorritore*, *Autista Soccorritore*), **Tessere** (stile base manuale oppure **scansione OCR offline** con ML Kit bundled, riconoscimento colore migliorato in spazio HSV con esclusione sfondo ai bordi e 6 colori rapidi a portata di tocco, oltre a modifica/eliminazione diretta), **Strumenti → Equipaggiamento & DPI** (schermata dedicata a due tab collegati tra loro, con predefiniti iniziali limitati ai soli 4 capi della divisa *Pantaloni*, *Gilet*, *Giacca* e *Pile*: **Checklist guardia** personalizzabile con badge di stato in tempo reale delle dotazioni collegate e dialogo di fine guardia per segnare automaticamente come *da lavare / controllare* i capi usati prima di azzerare le spunte, e **Manutenzione & DPI** per tracciare *Lavaggi*, *Sanificazioni* e *Controlli* con soglie verde/giallo/rosso, ordinamento prioritario dei capi da manutenere, data ultimo intervento e collegamento bidirezionale con la checklist), **Modalità** (intero tile cliccabile per ciclare `Default: Scuro` → `Default: Chiaro` → `Default: Sistema`, sincronizzato col sistema Android), **Notifiche** (card unificata con **Notifiche pre-guardia** `30 min`/`1h`/`2h`/`3h` e **Scadenza brevetti e tessere** `7`/`14`/`30`/`60 giorni` tramite `AlarmManager` 100% locale), **Caricamento dati** (pulsanti testuali **Scarica profilo** e **Carica profilo** in `.json`, inclusi preferenze notifiche, ruolo, contatore TPP ed equipaggiamento/DPI) e **Info, Privacy e Note Legali** (disclaimer non ufficiale, conformità GDPR e funzionamento 100% offline).
 - **Widget Schermata Home Android (`Prossima guardia 118`)**:
-  - Widget nativo responsive (`NextShiftWidgetProvider`) compatibile con tema chiaro/scuro di sistema e ridimensionabile liberamente da **2×1** fino a **4×2+** grazie a 4 layout dinamici (`widget_next_shift_compact`, `widget_next_shift_wide`, `widget_next_shift_square`, `widget_next_shift`): compatto su **2×1** (badge + orario + data/postazione o conto alla rovescia), orizzontale su **3×1 / 4×1**, quadrato su **2×2** ed esteso su **3×2 / 4×2+** (con tipologia completa, postazioni e durata turno o conteggio interventi/uscite in diretta, senza la dicitura del numero squadra); un tocco apre subito l'app.
+  - Widget nativo responsive (`NextShiftWidgetProvider`) compatibile con tema chiaro/scuro di sistema e ridimensionabile liberamente da **2×1** fino a **4×2+** grazie a 4 layout dinamici (`widget_next_shift_compact`, `widget_next_shift_wide`, `widget_next_shift_square`, `widget_next_shift`): compatto su **2×1** (badge + orario + data/postazione o conto alla rovescia), orizzontale su **3×1 / 4×1**, quadrato su **2×2** ed esteso su **3×2 / 4×2+** (con tipologia completa, postazioni o conteggio interventi/uscite in diretta, senza la dicitura del numero squadra né la durata in ore del turno); un tocco apre subito l'app.
 
 ---
 

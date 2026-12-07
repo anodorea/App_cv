@@ -59,7 +59,7 @@ data class StationPreset(
 
 enum class EquipmentCategory(val label: String) {
     BASE_TRASPORTO("Base — Immobilizzazione e Trasporto"),
-    BASE_VIE_AEREE("Base — Vie Aeree, O2, DAE e Parametri"),
+    BASE_VIE_AEREE("Base — Vie Aeree, O2 e DAE"),
     AVANZATA("Avanzata (MSA1 / MSA2)"),
     ALTRO("Personalizzati")
 }
@@ -101,18 +101,18 @@ object CvTorinoCatalog {
         EquipmentPreset("steccobende", "Steccobende a depressione", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("pedimate", "Pedimate", EquipmentCategory.BASE_TRASPORTO, false),
 
-        // Base — Vie Aeree, O2, DAE e Parametri
+        // Base — Vie Aeree, O2 e DAE
         EquipmentPreset("ossigeno_o2", "Ossigeno (bombole fisse / portatili)", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("aspiratore", "Aspiratore portatile a batteria", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("ambu", "Ambu", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("dae", "DAE (Defibrillatore Semiautomatico)", EquipmentCategory.BASE_VIE_AEREE, false),
-        EquipmentPreset("controllo_glicemia", "Controllo glicemia", EquipmentCategory.BASE_VIE_AEREE, false),
 
         // Avanzata (MSA1 / MSA2) — solo azioni di competenza del soccorritore
         EquipmentPreset("lp15_base", "Monitoraggio base LP15", EquipmentCategory.AVANZATA, true),
         EquipmentPreset("lp15_12dev", "Monitoraggio 12 derivazioni LP15", EquipmentCategory.AVANZATA, true),
         EquipmentPreset("deflussaggio", "Deflussaggio", EquipmentCategory.AVANZATA, true),
-        EquipmentPreset("lucas3", "Lucas", EquipmentCategory.AVANZATA, true)
+        EquipmentPreset("lucas3", "Lucas", EquipmentCategory.AVANZATA, true),
+        EquipmentPreset("controllo_glicemia", "Controllo glicemia", EquipmentCategory.AVANZATA, true)
     )
 
     private val legacyEquipmentNames: Map<String, String> = mapOf(
@@ -133,7 +133,8 @@ object CvTorinoCatalog {
         "Monitoraggio 12 derivazioni LP15",
         "Deflussaggio",
         "Lucas",
-        "LUCAS 3"
+        "LUCAS 3",
+        "Controllo glicemia"
     )
 
     val defaultRoles: List<String> = listOf(
