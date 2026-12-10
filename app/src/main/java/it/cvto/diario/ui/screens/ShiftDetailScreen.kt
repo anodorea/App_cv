@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,13 +68,19 @@ import it.cvto.diario.data.catalog.CvTorinoCatalog
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ReturnOutcomeCode
 import it.cvto.diario.data.catalog.SeverityCode
+import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.InterventionEntity
 import it.cvto.diario.data.db.ShiftStationEntity
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
+import it.cvto.diario.data.db.WalletCardEntity
+import it.cvto.diario.data.export.ReportExportBuilder
+import it.cvto.diario.data.export.ReportExportData
+import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
+import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorAssistenzaViolet
 import it.cvto.diario.ui.theme.ColorSecondariGreen
@@ -83,6 +90,8 @@ import it.cvto.diario.ui.theme.returnCodeContentColor
 import it.cvto.diario.ui.theme.severityBgColor
 import it.cvto.diario.ui.theme.severityContentColor
 import it.cvto.diario.ui.theme.vehicleColorFromCode
+import it.cvto.diario.ui.viewmodel.AppSettings
+import it.cvto.diario.ui.viewmodel.TppProgressUi
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -101,9 +110,15 @@ fun ShiftDetailScreen(
     onNewIntervention: () -> Unit,
     onAddSecondaryTrip: () -> Unit,
     onEditIntervention: (Long) -> Unit,
-    onDeleteIntervention: (InterventionEntity) -> Unit
+    onDeleteIntervention: (InterventionEntity) -> Unit,
+    settings: AppSettings = AppSettings(),
+    walletCards: List<WalletCardEntity> = emptyList(),
+    tppProgress: TppProgressUi = TppProgressUi(),
+    customEquipment: List<CustomEquipmentEntity> = emptyList(),
+    isDarkTheme: Boolean = false
 ) {
     var showDeleteShiftConfirm by remember { mutableStateOf(false) }
+    var exportData by remember { mutableStateOf<ReportExportData?>(null) }
 
     if (bundle == null) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -160,16 +175,41 @@ fun ShiftDetailScreen(
             title = formattedDate,
             onBack = onBack,
             trailing = {
-                IconButton(
-                    onClick = { showDeleteShiftConfirm = true },
-                    modifier = Modifier.size(32.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Elimina",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    IconButton(
+                        onClick = {
+                            exportData = ReportExportBuilder.build(
+                                scope = ReportScope.SingleShift(bundle),
+                                allShifts = listOf(bundle),
+                                customEquipment = customEquipment,
+                                walletCards = walletCards,
+                                settings = settings,
+                                tppProgress = tppProgress
+                            )
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Esporta scheda",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { showDeleteShiftConfirm = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Elimina",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         )
@@ -661,6 +701,14 @@ fun ShiftDetailScreen(
                     Text("Annulla")
                 }
             }
+        )
+    }
+
+    exportData?.let { data ->
+        ExportReportDialog(
+            data = data,
+            initialDarkTheme = isDarkTheme,
+            onDismiss = { exportData = null }
         )
     }
 }

@@ -60,21 +60,29 @@ import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.ServiceBucket
 import it.cvto.diario.data.db.ShiftWithDetails
+import it.cvto.diario.data.db.WalletCardEntity
+import it.cvto.diario.data.export.ReportExportBuilder
+import it.cvto.diario.data.export.ReportExportData
+import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSegmentedTabs
+import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.components.ShiftColorBox
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorAvanzataRed
 import it.cvto.diario.ui.theme.ColorBaseBlue
 import it.cvto.diario.ui.theme.ColorGrayShift
 import it.cvto.diario.ui.theme.ColorSecondariGreen
+import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.theme.returnCodeBgColor
 import it.cvto.diario.ui.theme.serviceBucketColor
 import it.cvto.diario.ui.theme.severityBgColor
+import it.cvto.diario.ui.viewmodel.AppSettings
 import it.cvto.diario.ui.viewmodel.DetailedStatsUi
 import it.cvto.diario.ui.viewmodel.DiarioViewModel
 import it.cvto.diario.ui.viewmodel.ShiftInterventionsBar
 import it.cvto.diario.ui.viewmodel.StatsPeriod
+import it.cvto.diario.ui.viewmodel.TppProgressUi
 import it.cvto.diario.ui.viewmodel.UsageStatItem
 import java.time.LocalDate
 import java.time.Year
@@ -93,12 +101,16 @@ private data class ChartSegment(
 fun StatsScreen(
     allShifts: List<ShiftWithDetails>,
     customEquipment: List<CustomEquipmentEntity>,
+    settings: AppSettings = AppSettings(),
+    walletCards: List<WalletCardEntity> = emptyList(),
+    tppProgress: TppProgressUi = TppProgressUi(),
     isDarkTheme: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var selectedPeriod by remember { mutableStateOf(StatsPeriod.TOTAL) }
     var selectedYear by remember { mutableIntStateOf(Year.now().value) }
     var selectedMonth by remember { mutableStateOf(YearMonth.now()) }
+    var exportData by remember { mutableStateOf<ReportExportData?>(null) }
 
     val italianLocale = remember { Locale("it", "IT") }
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy", italianLocale) }
@@ -114,11 +126,46 @@ fun StatsScreen(
                 .padding(top = 18.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Statistiche",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Statistiche",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CvGreenSelected,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            val scope = when (selectedPeriod) {
+                                StatsPeriod.TOTAL -> ReportScope.Total
+                                StatsPeriod.YEAR -> ReportScope.YearScope(selectedYear)
+                                StatsPeriod.MONTH -> ReportScope.MonthScope(selectedMonth)
+                            }
+                            exportData = ReportExportBuilder.build(
+                                scope = scope,
+                                allShifts = allShifts,
+                                customEquipment = customEquipment,
+                                walletCards = walletCards,
+                                settings = settings,
+                                tppProgress = tppProgress
+                            )
+                        }
+                ) {
+                    Text(
+                        text = "Esporta",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
             CvSegmentedTabs(
                 options = StatsPeriod.entries.map { it to it.label },
                 selected = selectedPeriod,
@@ -332,6 +379,14 @@ fun StatsScreen(
         }
             }
         }
+    }
+
+    exportData?.let { data ->
+        ExportReportDialog(
+            data = data,
+            initialDarkTheme = isDarkTheme,
+            onDismiss = { exportData = null }
+        )
     }
 }
 

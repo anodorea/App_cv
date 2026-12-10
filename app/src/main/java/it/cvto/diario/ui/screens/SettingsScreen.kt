@@ -73,11 +73,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.data.export.ReportExportBuilder
+import it.cvto.diario.data.export.ReportExportData
+import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.notifications.ShiftReminderManager
 import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
+import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.viewmodel.AppThemeMode
@@ -86,6 +90,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.Year
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -104,6 +109,7 @@ fun SettingsScreen(
     onOpenInfo: () -> Unit,
     onExportBackup: suspend () -> String,
     onImportBackup: suspend (String) -> Result<Int>,
+    isDarkTheme: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -114,6 +120,7 @@ fun SettingsScreen(
     var permissionDeniedNotice by remember { mutableStateOf(false) }
     var pendingNotifyTarget by remember { mutableStateOf<String?>(null) }
     var showTppConfigDialog by remember { mutableStateOf(false) }
+    var exportTrainingData by remember { mutableStateOf<ReportExportData?>(null) }
 
     val notifyPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -455,6 +462,21 @@ fun SettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        TextButton(
+                                            onClick = {
+                                                exportTrainingData = ReportExportBuilder.build(
+                                                    scope = ReportScope.Training(Year.now().value),
+                                                    allShifts = state.allShifts,
+                                                    customEquipment = state.customEquipment,
+                                                    walletCards = state.walletCards,
+                                                    settings = state.settings,
+                                                    tppProgress = state.tppProgress
+                                                )
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("Esporta")
+                                        }
                                         TextButton(
                                             onClick = { showTppConfigDialog = true },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -879,6 +901,14 @@ fun SettingsScreen(
                 onUpdateTppConfig(extraHours, startDateIso)
                 showTppConfigDialog = false
             }
+        )
+    }
+
+    exportTrainingData?.let { data ->
+        ExportReportDialog(
+            data = data,
+            initialDarkTheme = isDarkTheme,
+            onDismiss = { exportTrainingData = null }
         )
     }
 }

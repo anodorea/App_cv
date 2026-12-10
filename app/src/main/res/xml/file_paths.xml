@@ -3,4 +3,7 @@
     <files-path
         name="wallet_photos"
         path="wallet_photos/" />
+    <cache-path
+        name="exports"
+        path="exports/" />
 </paths>

@@ -309,6 +309,9 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                     else -> StatsScreen(
                                         allShifts = uiState.allShifts,
                                         customEquipment = uiState.customEquipment,
+                                        settings = uiState.settings,
+                                        walletCards = uiState.walletCards,
+                                        tppProgress = uiState.tppProgress,
                                         isDarkTheme = isDarkTheme
                                     )
                                 }
@@ -322,7 +325,12 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 cards = uiState.walletCards,
                                 onBack = { navController.popBackStack() },
                                 onSaveCard = viewModel::saveWalletCard,
-                                onDeleteCard = viewModel::deleteWalletCard
+                                onDeleteCard = viewModel::deleteWalletCard,
+                                allShifts = uiState.allShifts,
+                                customEquipment = uiState.customEquipment,
+                                settings = uiState.settings,
+                                tppProgress = uiState.tppProgress,
+                                isDarkTheme = isDarkTheme
                             )
                         }
                     }
@@ -343,7 +351,8 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 onOpenGearTracker = { navController.navigate(AppRoute.GearTracker.route) },
                                 onOpenInfo = { navController.navigate(AppRoute.Info.route) },
                                 onExportBackup = viewModel::exportBackupJson,
-                                onImportBackup = viewModel::importBackupJson
+                                onImportBackup = viewModel::importBackupJson,
+                                isDarkTheme = isDarkTheme
                             )
                         }
                     }
@@ -415,7 +424,12 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 onEditIntervention = { ivId ->
                                     navController.navigate(AppRoute.InterventionForm.buildEdit(shiftId, ivId))
                                 },
-                                onDeleteIntervention = viewModel::deleteIntervention
+                                onDeleteIntervention = viewModel::deleteIntervention,
+                                settings = uiState.settings,
+                                walletCards = uiState.walletCards,
+                                tppProgress = uiState.tppProgress,
+                                customEquipment = uiState.customEquipment,
+                                isDarkTheme = isDarkTheme
                             )
                         }
                     }

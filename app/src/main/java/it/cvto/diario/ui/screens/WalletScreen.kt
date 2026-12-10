@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,15 +70,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import androidx.core.content.FileProvider
+import it.cvto.diario.data.db.CustomEquipmentEntity
+import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.db.WalletCardEntity
 import it.cvto.diario.data.db.WalletCategory
+import it.cvto.diario.data.export.ReportExportBuilder
+import it.cvto.diario.data.export.ReportExportData
+import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.ocr.WalletCardOcrParser
 import it.cvto.diario.ui.components.CvCompactTopBar
+import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.theme.CvGreenSelected
+import it.cvto.diario.ui.viewmodel.AppSettings
+import it.cvto.diario.ui.viewmodel.TppProgressUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.Year
 
 @Composable
 fun WalletScreen(
@@ -85,11 +95,17 @@ fun WalletScreen(
     onBack: () -> Unit,
     onSaveCard: (WalletCardEntity) -> Unit,
     onDeleteCard: (WalletCardEntity) -> Unit,
+    allShifts: List<ShiftWithDetails> = emptyList(),
+    customEquipment: List<CustomEquipmentEntity> = emptyList(),
+    settings: AppSettings = AppSettings(),
+    tppProgress: TppProgressUi = TppProgressUi(),
+    isDarkTheme: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var editingCard by remember { mutableStateOf<WalletCardEntity?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
     var viewingCard by remember { mutableStateOf<WalletCardEntity?>(null) }
+    var exportData by remember { mutableStateOf<ReportExportData?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
         CvCompactTopBar(
@@ -97,23 +113,48 @@ fun WalletScreen(
             title = "Tessere",
             onBack = onBack,
             trailing = {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = CvGreenSelected,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            editingCard = null
-                            showEditDialog = true
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = "+ Aggiungi",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                    )
+                    IconButton(
+                        onClick = {
+                            exportData = ReportExportBuilder.build(
+                                scope = ReportScope.Training(Year.now().value),
+                                allShifts = allShifts,
+                                customEquipment = customEquipment,
+                                walletCards = cards,
+                                settings = settings,
+                                tppProgress = tppProgress
+                            )
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Esporta formazione",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = CvGreenSelected,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                editingCard = null
+                                showEditDialog = true
+                            }
+                    ) {
+                        Text(
+                            text = "+ Aggiungi",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
         )
@@ -206,6 +247,14 @@ fun WalletScreen(
                 onSaveCard(updated)
                 showEditDialog = false
             }
+        )
+    }
+
+    exportData?.let { data ->
+        ExportReportDialog(
+            data = data,
+            initialDarkTheme = isDarkTheme,
+            onDismiss = { exportData = null }
         )
     }
 }
