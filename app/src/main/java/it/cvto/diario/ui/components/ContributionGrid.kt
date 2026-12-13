@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,20 +48,25 @@ import it.cvto.diario.data.db.ServiceBucket
 import it.cvto.diario.data.db.ShiftGridCategory
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
+import it.cvto.diario.data.schedule.ScheduledShiftCandidate
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.ui.theme.ColorGrayShift
 import it.cvto.diario.ui.theme.ColorGrayShiftDark
 import it.cvto.diario.ui.theme.pastelGridBgColor
 import it.cvto.diario.ui.theme.serviceBucketColor
+import it.cvto.diario.ui.viewmodel.HomeSummaryPeriod
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private data class ShiftSquareItem(
+    val key: String,
     val date: LocalDate,
+    val isAssistenzaSquare: Boolean,
     val savedShifts: List<ShiftWithDetails>,
-    val autoNightKind: ShiftKind?,
+    val autoScheduled: ScheduledShiftCandidate?,
     val buckets: List<ServiceBucket>
 )
 
@@ -68,37 +74,87 @@ private data class ShiftSquareItem(
 @Composable
 fun ContributionGridCard(
     shiftsByDate: Map<LocalDate, List<ShiftWithDetails>>,
-    anchorDate: LocalDate,
+    squadNumber: Int,
+    period: HomeSummaryPeriod,
     isDarkTheme: Boolean,
     today: LocalDate = LocalDate.now(),
     onOpenSavedShift: (Long) -> Unit,
-    onOpenOrCreateScheduled: (LocalDate, ShiftKind) -> Unit,
+    onOpenOrCreateScheduled: (LocalDate, ShiftKind, LocalTime, LocalTime) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shiftSquares = remember(shiftsByDate, anchorDate, today) {
-        val startDate = LocalDate.of(today.year, 1, 1)
+    val shiftSquares = remember(shiftsByDate, squadNumber, period, today) {
+        val firstRecordedDate = shiftsByDate.entries
+            .asSequence()
+            .filter { (d, list) -> !d.isAfter(today) && list.isNotEmpty() }
+            .minOfOrNull { it.key }
+            ?: return@remember emptyList()
+
+        val periodStart = period.startDate(today)
+        val effectiveStart = if (periodStart != null && periodStart.isAfter(firstRecordedDate)) {
+            periodStart
+        } else {
+            firstRecordedDate
+        }
+        if (effectiveStart.isAfter(today)) {
+            return@remember emptyList()
+        }
+
         val items = mutableListOf<ShiftSquareItem>()
-        var cursor = startDate
-        while (!cursor.isAfter(today)) {
-            val saved = shiftsByDate[cursor].orEmpty().filterNot { it.isAssistenza }
-            val autoNight = ShiftScheduleEngine.scheduledNightForDate(cursor, anchorDate)
-            if (saved.isNotEmpty() || autoNight != null) {
-                val buckets = resolveDayServiceBuckets(saved)
+        var cursor = today
+        while (!cursor.isBefore(effectiveStart) && items.size < 60) {
+            val dayAll = shiftsByDate[cursor].orEmpty()
+            val assistenze = dayAll.filter { it.isAssistenza }
+            val nonAssShifts = dayAll.filterNot { it.isAssistenza }
+            val autoShift = ShiftScheduleEngine.scheduledShiftForDate(cursor, squadNumber)
+            val guardiaBuckets = resolveDayServiceBuckets(nonAssShifts)
+            val hasGuardiaService = guardiaBuckets.isNotEmpty() ||
+                nonAssShifts.any { it.shift.status != ShiftStatus.SALTATA.code && it.interventions.isNotEmpty() }
+
+            if (assistenze.isNotEmpty()) {
+                if (hasGuardiaService) {
+                    items.add(
+                        ShiftSquareItem(
+                            key = "${cursor}_SHF",
+                            date = cursor,
+                            isAssistenzaSquare = false,
+                            savedShifts = nonAssShifts,
+                            autoScheduled = autoShift,
+                            buckets = guardiaBuckets
+                        )
+                    )
+                }
                 items.add(
                     ShiftSquareItem(
+                        key = "${cursor}_ASS",
                         date = cursor,
-                        savedShifts = saved,
-                        autoNightKind = autoNight?.kind,
-                        buckets = buckets
+                        isAssistenzaSquare = true,
+                        savedShifts = assistenze,
+                        autoScheduled = null,
+                        buckets = listOf(ServiceBucket.ASSISTENZA)
+                    )
+                )
+            } else if (nonAssShifts.isNotEmpty() || autoShift != null) {
+                items.add(
+                    ShiftSquareItem(
+                        key = "${cursor}_SHF",
+                        date = cursor,
+                        isAssistenzaSquare = false,
+                        savedShifts = nonAssShifts,
+                        autoScheduled = autoShift,
+                        buckets = guardiaBuckets
                     )
                 )
             }
-            cursor = cursor.plusDays(1)
+            cursor = cursor.minusDays(1)
         }
-        items
+        val chronological = items.reversed()
+        if (chronological.size > 60) chronological.takeLast(60) else chronological
     }
 
-    var selectedItem by remember { mutableStateOf<ShiftSquareItem?>(null) }
+    var selectedKey by remember(period, squadNumber) { mutableStateOf<String?>(null) }
+    val selectedItem = remember(selectedKey, shiftSquares) {
+        shiftSquares.firstOrNull { it.key == selectedKey }
+    }
 
     val emptyCellColor = MaterialTheme.colorScheme.surfaceVariant
     val italianLocale = remember { Locale("it", "IT") }
@@ -123,7 +179,7 @@ fun ContributionGridCard(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Anno ${today.year}",
+                    text = period.label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -133,48 +189,65 @@ fun ContributionGridCard(
 
             if (shiftSquares.isEmpty()) {
                 Text(
-                    text = "Nessuna guardia ancora nel ${today.year}.",
+                    text = if (period == HomeSummaryPeriod.TOTAL) {
+                        "Nessuna guardia registrata."
+                    } else {
+                        "Nessuna guardia nel periodo selezionato."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                // Quadretti più ravvicinati (4.dp) con eventuale taglio diagonale bicolore
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
-                    shiftSquares.forEach { item ->
-                        val isSelected = selectedItem?.date == item.date
-                        val primaryColor = if (item.buckets.isEmpty()) {
-                            grayColor
-                        } else {
-                            serviceBucketColor(item.buckets[0], isDarkTheme)
-                        }
-                        val secondaryColor = item.buckets.getOrNull(1)?.let {
-                            serviceBucketColor(it, isDarkTheme)
-                        }
-                        ShiftColorBox(
-                            primaryColor = primaryColor,
-                            secondaryColor = secondaryColor,
-                            cornerRadius = 4.dp,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .then(
-                                    if (isSelected) {
-                                        Modifier.border(
-                                            width = 1.8.dp,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            shape = RoundedCornerShape(4.dp)
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable {
-                                    selectedItem = if (isSelected) null else item
+                // Griglia fino a 4 righe x 15 quadrati (ultime 60 voci) con eventuale taglio diagonale bicolore
+                val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
+                val rows = remember(shiftSquares) { shiftSquares.chunked(15) }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    rows.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                val isSelected = selectedItem?.key == item.key
+                                val primaryColor = if (item.buckets.isEmpty()) {
+                                    grayColor
+                                } else {
+                                    serviceBucketColor(item.buckets[0], isDarkTheme)
                                 }
-                        )
+                                val secondaryColor = item.buckets.getOrNull(1)?.let {
+                                    serviceBucketColor(it, isDarkTheme)
+                                }
+                                ShiftColorBox(
+                                    primaryColor = primaryColor,
+                                    secondaryColor = secondaryColor,
+                                    cornerRadius = 4.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.border(
+                                                    width = 1.8.dp,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clickable {
+                                            selectedKey = if (isSelected) null else item.key
+                                        }
+                                )
+                            }
+                            repeat(15 - rowItems.size) {
+                                Spacer(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -196,6 +269,10 @@ fun ContributionGridCard(
                 LegendItem(
                     color = pastelGridBgColor(ShiftGridCategory.SECONDARI_GREEN, isDarkTheme, emptyCellColor),
                     label = "Secondari"
+                )
+                LegendItem(
+                    color = pastelGridBgColor(ShiftGridCategory.ASSISTENZA_VIOLET, isDarkTheme, emptyCellColor),
+                    label = "Assistenza"
                 )
                 LegendItem(
                     color = pastelGridBgColor(ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT, isDarkTheme, emptyCellColor),
@@ -228,50 +305,77 @@ fun ContributionGridCard(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    TextButton(onClick = { selectedItem = null }) {
+                                    TextButton(onClick = { selectedKey = null }) {
                                         Text("Chiudi")
                                     }
                                 }
 
                                 if (item.savedShifts.isNotEmpty()) {
-                                    item.savedShifts.forEach { bundle ->
-                                        val status = ShiftStatus.fromCode(bundle.shift.status)
-                                        val stationsText = if (bundle.orderedStations.isEmpty()) {
-                                            "Nessuna postazione assegnata"
+                                    item.savedShifts.forEachIndexed { idx, bundle ->
+                                        if (idx > 0) {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                        }
+                                        if (bundle.isAssistenza) {
+                                            val stCode = bundle.orderedStations.firstOrNull()?.stationCode.orEmpty()
+                                            Text(
+                                                text = "Assistenza • ${bundle.eventName.ifBlank { "Evento" }}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            val locPart = if (bundle.eventLocation.isNotBlank()) " • ${bundle.eventLocation}" else ""
+                                            Text(
+                                                text = "${bundle.shift.startTime} – ${bundle.shift.endTime}" +
+                                                    (if (stCode.isNotBlank()) " • Postazione $stCode" else "") +
+                                                    locPart,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
+                                                Text("Apri dettaglio")
+                                            }
                                         } else {
-                                            bundle.orderedStations.joinToString(" → ") {
-                                                val chk = if (it.checklistDone) " ✓" else ""
-                                                "${it.stationCode} (${it.vehicleType}$chk)"
+                                            val status = ShiftStatus.fromCode(bundle.shift.status)
+                                            val stationsText = if (bundle.orderedStations.isEmpty()) {
+                                                "Nessuna postazione assegnata"
+                                            } else {
+                                                bundle.orderedStations.joinToString(" → ") {
+                                                    val chk = if (it.checklistDone) " ✓" else ""
+                                                    "${it.stationCode} (${it.vehicleType}$chk)"
+                                                }
+                                            }
+                                            Text(
+                                                text = "${ShiftKind.fromCode(bundle.shift.kind).label} • ${status.label}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            val countLabel = if (bundle.isOnlySecondari) {
+                                                "${bundle.secondaryTrips.size} uscite"
+                                            } else {
+                                                "${bundle.emergencyInterventions.size} interventi"
+                                            }
+                                            Text(
+                                                text = "$stationsText • $countLabel",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
+                                                Text("Apri dettaglio guardia")
                                             }
                                         }
-                                        Text(
-                                            text = "${ShiftKind.fromCode(bundle.shift.kind).label} • ${status.label}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        val countLabel = if (bundle.isOnlySecondari) {
-                                            "${bundle.secondaryTrips.size} uscite"
-                                        } else {
-                                            "${bundle.emergencyInterventions.size} interventi"
-                                        }
-                                        Text(
-                                            text = "$stationsText • $countLabel",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Button(onClick = { onOpenSavedShift(bundle.shift.id) }) {
-                                            Text("Apri dettaglio guardia")
-                                        }
                                     }
-                                } else if (item.autoNightKind != null) {
+                                } else if (item.autoScheduled != null) {
+                                    val auto = item.autoScheduled
                                     Text(
-                                        text = "${item.autoNightKind.label} — non ancora segnata",
+                                        text = "${auto.kind.label} — non ancora segnata",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    Button(onClick = { onOpenOrCreateScheduled(item.date, item.autoNightKind) }) {
+                                    Button(onClick = {
+                                        onOpenOrCreateScheduled(item.date, auto.kind, auto.startTime, auto.endTime)
+                                    }) {
                                         Text("Segna postazione / assenza")
                                     }
                                 }

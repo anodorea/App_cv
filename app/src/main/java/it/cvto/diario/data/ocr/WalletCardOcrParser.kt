@@ -35,14 +35,32 @@ object WalletCardOcrParser {
     private val DMY_REGEX = Regex("""\b(\d{2})[/\-.](\d{2})[/\-.](\d{4})\b""")
     private val YMD_REGEX = Regex("""\b(\d{4})[/\-.](\d{2})[/\-.](\d{2})\b""")
 
+    private val ISSUER_KEYWORDS = listOf(
+        "CROCE", "ANPAS", "118", "REGIONE", "SALVAMENTO", "AGENZIA", "ACADEMY", "ISTITUTO"
+    )
+    private val NUMBER_LABEL_KEYWORDS = listOf(
+        "matricola", "diver no", "numero tessera", "n. tessera"
+    )
+    private val NAME_STOP_WORDS = setOf(
+        "CROCE", "VERDE", "TORINO", "SOCIO", "VOLONTARIO", "ANPAS", "NADD", "DIVE", "PASSION",
+        "BLSD", "BASIC", "LIFE", "SUPPORT", "DEFIBRILLATION", "EXPIRES", "BIRTHDATE", "INSTRUCTOR",
+        "DATA", "NASCITA", "INGRESSO", "CARTA", "TESSERA", "SOCCORRITORE", "REGIONE", "PIEMONTE",
+        "CERTIFIED", "DIVING", "COURSE", "ITALY", "MILAN", "FIRST", "AID"
+    )
+    private val EXPIRY_DATE_KEYWORDS = listOf("scad", "expir", "valid", "rinnov")
+    private val ISSUE_DATE_KEYWORDS = listOf(
+        "ingresso", "ottenut", "rilasc", "cert", "emission", "conseguit"
+    )
+
     fun decodeSampledBitmap(photoPath: String, maxDimension: Int): Bitmap? = runCatching {
+        val safeMax = maxDimension.coerceAtLeast(64)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(photoPath, bounds)
         val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
         if (longestSide <= 0) return@runCatching null
 
         var sampleSize = 1
-        while (longestSide / sampleSize > maxDimension) {
+        while (longestSide / sampleSize > safeMax) {
             sampleSize *= 2
         }
         val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
@@ -54,31 +72,35 @@ object WalletCardOcrParser {
             runCatching {
                 val bitmap = decodeSampledBitmap(photoPath, maxDimension = 1600)
                     ?: return@withContext ExtractedCardData()
-                val rawText = try {
-                    recognizeText(InputImage.fromBitmap(bitmap, 0))
-                } finally {
-                    bitmap.recycle()
-                }
+                val rawText = recognizeText(bitmap)
                 parseOcrText(rawText)
             }.getOrDefault(ExtractedCardData())
         }
 
-    private suspend fun recognizeText(image: InputImage): String =
+    private suspend fun recognizeText(bitmap: Bitmap): String =
         suspendCancellableCoroutine { cont ->
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val image = InputImage.fromBitmap(bitmap, 0)
             cont.invokeOnCancellation {
                 runCatching { recognizer.close() }
             }
-            recognizer.process(image)
-                .addOnSuccessListener { result ->
-                    if (cont.isActive) cont.resume(result.text)
-                }
-                .addOnFailureListener {
-                    if (cont.isActive) cont.resume("")
-                }
-                .addOnCompleteListener {
-                    runCatching { recognizer.close() }
-                }
+            try {
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        if (cont.isActive) cont.resume(result.text)
+                    }
+                    .addOnFailureListener {
+                        if (cont.isActive) cont.resume("")
+                    }
+                    .addOnCompleteListener {
+                        runCatching { recognizer.close() }
+                        runCatching { bitmap.recycle() }
+                    }
+            } catch (_: Throwable) {
+                runCatching { recognizer.close() }
+                runCatching { bitmap.recycle() }
+                if (cont.isActive) cont.resume("")
+            }
         }
 
     fun parseOcrText(rawText: String): ExtractedCardData {
@@ -118,8 +140,7 @@ object WalletCardOcrParser {
 
         val orgLine = lines.firstOrNull { line ->
             val up = line.uppercase()
-            listOf("CROCE", "ANPAS", "118", "REGIONE", "SALVAMENTO", "AGENZIA", "ACADEMY", "ISTITUTO")
-                .any { kw -> kw in up }
+            ISSUER_KEYWORDS.any { kw -> kw in up }
         }
         return orgLine.orEmpty().take(50)
     }
@@ -132,11 +153,15 @@ object WalletCardOcrParser {
                 if (cand.any { it.isDigit() }) return cand
             }
             val lower = lines[idx].lowercase()
-            if (listOf("matricola", "diver no", "numero tessera", "n. tessera").any { it in lower } &&
+            if (NUMBER_LABEL_KEYWORDS.any { it in lower } &&
                 idx + 1 < lines.size
             ) {
                 val nextVal = lines[idx + 1].trim()
-                if (nextVal.any { it.isDigit() } && !nextVal.contains("20") && nextVal.length <= 24) {
+                if (nextVal.any { it.isDigit() } &&
+                    !DMY_REGEX.containsMatchIn(nextVal) &&
+                    !YMD_REGEX.containsMatchIn(nextVal) &&
+                    nextVal.length <= 24
+                ) {
                     return nextVal
                 }
             }
@@ -176,17 +201,11 @@ object WalletCardOcrParser {
             return formatTitleCase("$firstName $lastName")
         }
 
-        val stopWords = setOf(
-            "CROCE", "VERDE", "TORINO", "SOCIO", "VOLONTARIO", "ANPAS", "NADD", "DIVE", "PASSION",
-            "BLSD", "BASIC", "LIFE", "SUPPORT", "DEFIBRILLATION", "EXPIRES", "BIRTHDATE", "INSTRUCTOR",
-            "DATA", "NASCITA", "INGRESSO", "CARTA", "TESSERA", "SOCCORRITORE", "REGIONE", "PIEMONTE",
-            "CERTIFIED", "DIVING", "COURSE", "ITALY", "MILAN", "FIRST", "AID"
-        )
         for (line in lines) {
             val words = line.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
             if (words.size in 2..3 &&
                 words.all { w -> w.length >= 2 && w.all { c -> c.isLetter() || c == '\'' || c == '-' } } &&
-                words.none { it.uppercase() in stopWords }
+                words.none { it.uppercase() in NAME_STOP_WORDS }
             ) {
                 return formatTitleCase(words.joinToString(" "))
             }
@@ -234,10 +253,10 @@ object WalletCardOcrParser {
         relevant.forEach { d ->
             val ctx = "${d.prevLower} ${d.lineLower}"
             when {
-                listOf("scad", "expir", "valid", "rinnov").any { it in ctx } -> {
+                EXPIRY_DATE_KEYWORDS.any { it in ctx } -> {
                     if (expiryDate.isBlank()) expiryDate = d.iso
                 }
-                listOf("ingresso", "ottenut", "rilasc", "cert", "emission", "conseguit").any { it in ctx } -> {
+                ISSUE_DATE_KEYWORDS.any { it in ctx } -> {
                     if (issueDate.isBlank()) issueDate = d.iso
                 }
             }

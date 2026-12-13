@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import androidx.core.content.FileProvider
@@ -83,11 +84,14 @@ import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.viewmodel.AppSettings
 import it.cvto.diario.ui.viewmodel.TppProgressUi
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
 import java.time.Year
+import java.util.Locale
 
 @Composable
 fun WalletScreen(
@@ -350,12 +354,16 @@ private fun RescuerWalletCard(
                             text = card.issuer.ifBlank { "Ente erogatore non specificato" },
                             color = contentColor,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = cat.label,
                             color = secondaryTextColor,
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -366,7 +374,9 @@ private fun RescuerWalletCard(
                     text = card.title,
                     color = contentColor,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (card.cardNumber.isNotBlank()) {
                     Text(
@@ -374,7 +384,9 @@ private fun RescuerWalletCard(
                         color = contentColor,
                         style = MaterialTheme.typography.titleMedium,
                         fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -390,7 +402,9 @@ private fun RescuerWalletCard(
                             text = card.holderName.uppercase(),
                             color = contentColor,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     val datesLine = listOfNotNull(
@@ -551,10 +565,13 @@ private fun WalletCardEditorDialog(
     var isScanningOcr by remember { mutableStateOf(false) }
     var ocrStatusMsg by remember { mutableStateOf<String?>(null) }
 
+    val issueValid = issueDate.isBlank() || runCatching { LocalDate.parse(issueDate.trim()) }.isSuccess
+    val expiryValid = expiryDate.isBlank() || runCatching { LocalDate.parse(expiryDate.trim()) }.isSuccess
+
     fun dismissWithoutSaving() {
         val toDelete = tempCreatedPaths
         if (toDelete.isNotEmpty()) {
-            scope.launch(Dispatchers.IO) {
+            CoroutineScope(Dispatchers.IO).launch {
                 toDelete.forEach { p -> runCatching { File(p).delete() } }
             }
         }
@@ -718,8 +735,7 @@ private fun WalletCardEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    QUICK_WALLET_COLORS.forEach { hex ->
-                        val swatch = parseHexColorOrNull(hex) ?: return@forEach
+                    QUICK_WALLET_SWATCHES.forEach { (hex, swatch) ->
                         val isPicked = accentColorHex.equals(hex, ignoreCase = true)
                         Box(
                             modifier = Modifier
@@ -769,6 +785,7 @@ private fun WalletCardEditorDialog(
                         value = issueDate,
                         onValueChange = { issueDate = it },
                         label = { Text("Ottenuta (AAAA-MM-GG)") },
+                        isError = !issueValid,
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -776,8 +793,16 @@ private fun WalletCardEditorDialog(
                         value = expiryDate,
                         onValueChange = { expiryDate = it },
                         label = { Text("Scadenza (AAAA-MM-GG)") },
+                        isError = !expiryValid,
                         singleLine = true,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+                if (!issueValid || !expiryValid) {
+                    Text(
+                        text = "Inserisci le date nel formato AAAA-MM-GG (es. 2027-06-15)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
                 OutlinedTextField(
@@ -791,10 +816,11 @@ private fun WalletCardEditorDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = issueValid && expiryValid,
                 onClick = {
                     val unusedTemp = tempCreatedPaths.filter { it != photoPath }
                     if (unusedTemp.isNotEmpty()) {
-                        scope.launch(Dispatchers.IO) {
+                        CoroutineScope(Dispatchers.IO).launch {
                             unusedTemp.forEach { p -> runCatching { File(p).delete() } }
                         }
                     }
@@ -843,13 +869,13 @@ private suspend fun copyImageToLocalWallet(context: Context, uri: Uri): String? 
         }.getOrNull()
     }
 
-private val QUICK_WALLET_COLORS = listOf(
-    "#1B6E3A",
-    "#C62828",
-    "#1565C0",
-    "#D97706",
-    "#6D28D9",
-    "#374151"
+private val QUICK_WALLET_SWATCHES: List<Pair<String, Color>> = listOf(
+    "#1B6E3A" to Color(0xFF1B6E3A),
+    "#C62828" to Color(0xFFC62828),
+    "#1565C0" to Color(0xFF1565C0),
+    "#D97706" to Color(0xFFD97706),
+    "#6D28D9" to Color(0xFF6D28D9),
+    "#374151" to Color(0xFF374151)
 )
 
 private fun rgbDistSq(r1: Int, g1: Int, b1: Int, r2: Int, g2: Int, b2: Int): Int {
@@ -873,6 +899,9 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                 val h = bmp.height
                 if (w < 8 || h < 8) return@runCatching null
 
+                val pixels = IntArray(w * h)
+                bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+
                 // 1. Rileva i colori dominanti dello sfondo lungo il margine esterno (8%)
                 val borderCounts = HashMap<Int, Int>()
                 val borderR = HashMap<Int, Long>()
@@ -882,10 +911,11 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                 val marginY = (h * 0.08f).toInt().coerceAtLeast(1)
 
                 for (y in 0 until h) {
+                    val rowOffset = y * w
                     for (x in 0 until w) {
                         val isBorder = x < marginX || x >= w - marginX || y < marginY || y >= h - marginY
                         if (!isBorder) continue
-                        val px = bmp.getPixel(x, y)
+                        val px = pixels[rowOffset + x]
                         val r = (px shr 16) and 0xFF
                         val g = (px shr 8) and 0xFF
                         val b = px and 0xFF
@@ -931,8 +961,9 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
 
                 val hsv = FloatArray(3)
                 for (y in yStart until yEnd) {
+                    val rowOffset = y * w
                     for (x in xStart until xEnd) {
-                        val px = bmp.getPixel(x, y)
+                        val px = pixels[rowOffset + x]
                         val r = (px shr 16) and 0xFF
                         val g = (px shr 8) and 0xFF
                         val b = px and 0xFF
@@ -979,7 +1010,7 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                     val avgR = (chromaR[key]!! / wSum).toInt().coerceIn(0, 255)
                     val avgG = (chromaG[key]!! / wSum).toInt().coerceIn(0, 255)
                     val avgB = (chromaB[key]!! / wSum).toInt().coerceIn(0, 255)
-                    return@runCatching String.format("#%02X%02X%02X", avgR, avgG, avgB)
+                    return@runCatching String.format(Locale.US, "#%02X%02X%02X", avgR, avgG, avgB)
                 }
 
                 val topNeutral = neutralWeights.maxByOrNull { it.value } ?: return@runCatching null
@@ -988,7 +1019,7 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                 val avgR = (neutralR[key]!! / wSum).toInt().coerceIn(0, 255)
                 val avgG = (neutralG[key]!! / wSum).toInt().coerceIn(0, 255)
                 val avgB = (neutralB[key]!! / wSum).toInt().coerceIn(0, 255)
-                String.format("#%02X%02X%02X", avgR, avgG, avgB)
+                String.format(Locale.US, "#%02X%02X%02X", avgR, avgG, avgB)
             } finally {
                 bmp.recycle()
             }

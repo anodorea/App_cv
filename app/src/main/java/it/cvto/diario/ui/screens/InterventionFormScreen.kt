@@ -138,6 +138,11 @@ fun InterventionFormScreen(
         VehicleType.MSA1.name, VehicleType.MSA2.name -> true
         else -> shiftBundle?.hasAdvancedVehicle ?: false
     }
+    val visibleCustomEq = remember(customEquipment, showAdvancedEquipment, selectedEquipment) {
+        customEquipment
+            .filter { showAdvancedEquipment || !it.isAdvanced }
+            .sortedByDescending { eq -> eq.name in selectedEquipment }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         CvCompactTopBar(
@@ -492,11 +497,13 @@ fun InterventionFormScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
-                        val dynText = if (selectedDynamics.isEmpty()) {
-                            "Dinamica riscontrata (Tab. C, max 2)"
-                        } else {
-                            selectedDynamics.joinToString(", ") { code ->
-                                Codici118Catalog.findDynamic(code)?.let { "${it.code} ${it.label}" } ?: code
+                        val dynText = remember(selectedDynamics) {
+                            if (selectedDynamics.isEmpty()) {
+                                "Dinamica riscontrata (Tab. C, max 2)"
+                            } else {
+                                selectedDynamics.joinToString(", ") { code ->
+                                    Codici118Catalog.findDynamic(code)?.let { "${it.code} ${it.label}" } ?: code
+                                }
                             }
                         }
                         OutlinedButton(
@@ -506,15 +513,17 @@ fun InterventionFormScreen(
                             Text(dynText)
                         }
 
-                        val procText = if (selectedProcedures.isEmpty()) {
-                            if (showAdvancedEquipment) {
-                                "Prestazioni erogate 118 (Base + Avanzata)"
+                        val procText = remember(selectedProcedures, showAdvancedEquipment) {
+                            if (selectedProcedures.isEmpty()) {
+                                if (showAdvancedEquipment) {
+                                    "Prestazioni erogate 118 (Base + Avanzata)"
+                                } else {
+                                    "Prestazioni erogate 118 (solo Base)"
+                                }
                             } else {
-                                "Prestazioni erogate 118 (solo Base)"
-                            }
-                        } else {
-                            selectedProcedures.joinToString(", ") { code ->
-                                Codici118Catalog.findProcedure(code)?.let { "${it.code} ${it.label}" } ?: code
+                                selectedProcedures.joinToString(", ") { code ->
+                                    Codici118Catalog.findProcedure(code)?.let { "${it.code} ${it.label}" } ?: code
+                                }
                             }
                         }
                         OutlinedButton(
@@ -555,9 +564,11 @@ fun InterventionFormScreen(
 
             categoriesOrder.forEach { category ->
                 item {
-                    val itemsInCat = CvTorinoCatalog.equipment
-                        .filter { it.category == category }
-                        .sortedByDescending { eq -> eq.id in selectedEquipment || eq.name in selectedEquipment }
+                    val itemsInCat = remember(category, selectedEquipment) {
+                        CvTorinoCatalog.equipment
+                            .filter { it.category == category }
+                            .sortedByDescending { eq -> eq.id in selectedEquipment || eq.name in selectedEquipment }
+                    }
                     Text(
                         text = category.label,
                         style = MaterialTheme.typography.labelMedium,
@@ -586,9 +597,6 @@ fun InterventionFormScreen(
                 }
             }
 
-            val visibleCustomEq = customEquipment
-                .filter { showAdvancedEquipment || !it.isAdvanced }
-                .sortedByDescending { eq -> eq.name in selectedEquipment }
             if (visibleCustomEq.isNotEmpty()) {
                 item {
                     Text(

@@ -42,6 +42,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 updateAllFromStorage(appContext)
+            } catch (_: Throwable) {
             } finally {
                 pendingResult.finish()
             }
@@ -55,11 +56,13 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 updateAllFromStorage(appContext)
+            } catch (_: Throwable) {
             } finally {
                 pendingResult.finish()
             }
@@ -74,6 +77,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     updateAllFromStorage(appContext)
+                } catch (_: Throwable) {
                 } finally {
                     pendingResult.finish()
                 }
@@ -91,6 +95,10 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         private const val REFRESH_REQUEST_CODE = 4102
         private const val OPEN_APP_REQUEST_CODE = 4100
 
+        private val italianLocale: Locale = Locale.ITALY
+        private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE dd MMM", italianLocale)
+        private val fullDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE dd MMMM", italianLocale)
+
         suspend fun updateAllFromStorage(context: Context) {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
@@ -103,14 +111,14 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             val shifts = CvDatabase.getInstance(appContext).dao().getAllShiftsForBackup()
             updateAll(
                 context = appContext,
-                anchorDate = prefs.anchorDate,
+                squadNumber = prefs.squadNumber,
                 shifts = shifts
             )
         }
 
         fun updateAll(
             context: Context,
-            anchorDate: LocalDate,
+            squadNumber: Int,
             shifts: List<ShiftWithDetails>
         ) {
             val appContext = context.applicationContext
@@ -123,10 +131,12 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
 
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
-            val byDate = shifts.groupBy {
-                runCatching { LocalDate.parse(it.shift.dateIso) }.getOrElse { today }
-            }
-            val next = NextShiftResolver.resolveCurrentOrNext(now, anchorDate, byDate)
+            val byDate = shifts
+                .mapNotNull { s ->
+                    runCatching { LocalDate.parse(s.shift.dateIso) }.getOrNull()?.let { it to s }
+                }
+                .groupBy({ it.first }, { it.second })
+            val next = NextShiftResolver.resolveCurrentOrNext(now, squadNumber, byDate)
             val openPending = buildOpenPendingIntent(appContext)
 
             val compactViews = buildCompactViews(appContext, openPending, today, next)
@@ -176,6 +186,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
         private fun shortKindLabel(kind: ShiftKind): String = when (kind) {
             ShiftKind.NOTTURNA -> "Notturna"
             ShiftKind.FESTIVA_DIURNA -> "Festiva"
+            ShiftKind.DIURNA_SABATO -> "Diurna"
             ShiftKind.SUPPORTO -> "Supporto"
             ShiftKind.ASSISTENZA -> "Assistenza"
         }
@@ -212,8 +223,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             }
 
             val timeFmt = ShiftScheduleEngine.timeFormatter
-            val italianLocale = Locale("it", "IT")
-            val shortDateFmt = DateTimeFormatter.ofPattern("EEE dd MMM", italianLocale)
             val firstStation = next.savedShift?.orderedStations?.firstOrNull()
 
             if (next.isInProgress) {
@@ -264,8 +273,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             }
 
             val timeFmt = ShiftScheduleEngine.timeFormatter
-            val italianLocale = Locale("it", "IT")
-            val dateFmt = DateTimeFormatter.ofPattern("EEE dd MMMM", italianLocale)
             val squadInfo = next.savedShift?.shift?.supportSquad
                 ?.takeIf { it.isNotBlank() }
                 ?.let { " • $it" }
@@ -304,7 +311,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_label, "PROSSIMA GUARDIA")
                 views.setTextViewText(
                     R.id.widget_primary,
-                    next.date.format(dateFmt).replaceFirstChar { it.uppercase() }
+                    next.date.format(fullDateFmt).replaceFirstChar { it.uppercase() }
                 )
                 views.setTextViewText(
                     R.id.widget_secondary,
@@ -341,8 +348,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             }
 
             val timeFmt = ShiftScheduleEngine.timeFormatter
-            val italianLocale = Locale("it", "IT")
-            val shortDateFmt = DateTimeFormatter.ofPattern("EEE dd MMM", italianLocale)
             val stations = next.savedShift?.orderedStations.orEmpty()
             val stationsText = stations.joinToString(" / ") { "${it.stationCode} ${it.vehicleType}" }
 
@@ -413,8 +418,6 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
             }
 
             val timeFmt = ShiftScheduleEngine.timeFormatter
-            val italianLocale = Locale("it", "IT")
-            val dateFmt = DateTimeFormatter.ofPattern("EEE dd MMMM", italianLocale)
             val squadInfo = next.savedShift?.shift?.supportSquad
                 ?.takeIf { it.isNotBlank() }
                 ?.let { " • $it" }
@@ -460,7 +463,7 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.widget_badge_next_bg)
                 views.setTextViewText(
                     R.id.widget_primary,
-                    next.date.format(dateFmt).replaceFirstChar { it.uppercase() }
+                    next.date.format(fullDateFmt).replaceFirstChar { it.uppercase() }
                 )
                 views.setTextViewText(
                     R.id.widget_secondary,
@@ -505,7 +508,9 @@ class NextShiftWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val triggerMillis = nextRefresh.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, triggerMillis, pending)
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, triggerMillis, pending)
+            }
         }
 
         private fun cancelRefreshAlarm(context: Context) {

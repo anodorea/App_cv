@@ -129,8 +129,9 @@ fun GearTrackerScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
+            val gearTabOptions = remember { GearTab.entries.map { it to it.label } }
             CvSegmentedTabs(
-                options = GearTab.entries.map { it to it.label },
+                options = gearTabOptions,
                 selected = selectedTab,
                 onSelect = { selectedTab = it }
             )

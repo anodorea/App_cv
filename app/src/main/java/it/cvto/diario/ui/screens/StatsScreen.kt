@@ -166,8 +166,9 @@ fun StatsScreen(
                     )
                 }
             }
+            val periodOptions = remember { StatsPeriod.entries.map { it to it.label } }
             CvSegmentedTabs(
-                options = StatsPeriod.entries.map { it to it.label },
+                options = periodOptions,
                 selected = selectedPeriod,
                 onSelect = { selectedPeriod = it }
             )
@@ -511,8 +512,16 @@ private fun InterventionsPerShiftCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    val maxCount = (bars.maxOfOrNull { it.interventionCount } ?: 1).coerceAtLeast(1)
+                    val maxCount = remember(bars) {
+                        (bars.maxOfOrNull { it.interventionCount } ?: 1).coerceAtLeast(1)
+                    }
                     val dateFmt = remember { DateTimeFormatter.ofPattern("dd/MM") }
+                    val formattedDates = remember(bars) {
+                        bars.map { bar ->
+                            runCatching { LocalDate.parse(bar.dateIso).format(dateFmt) }
+                                .getOrElse { bar.dateIso.takeLast(5) }
+                        }
+                    }
 
                     Row(
                         modifier = Modifier
@@ -522,7 +531,7 @@ private fun InterventionsPerShiftCard(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
-                        bars.forEach { bar ->
+                        bars.forEachIndexed { idx, bar ->
                             val primaryColor = bar.primaryBucket?.let { serviceBucketColor(it, isDarkTheme) }
                                 ?: ColorGrayShift
                             val secondaryColor = bar.secondaryBucket?.let { serviceBucketColor(it, isDarkTheme) }
@@ -531,9 +540,7 @@ private fun InterventionsPerShiftCard(
                             } else {
                                 (bar.interventionCount.toFloat() / maxCount.toFloat()).coerceAtLeast(0.14f)
                             }
-                            val dateLabel = runCatching {
-                                LocalDate.parse(bar.dateIso).format(dateFmt)
-                            }.getOrElse { bar.dateIso.takeLast(5) }
+                            val dateLabel = formattedDates[idx]
 
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -633,7 +640,7 @@ private fun InteractiveSegmentedBarCard(
         tonalElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize()
+            .animateContentSize(cvSpring())
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -772,7 +779,7 @@ private fun UsageRankingCard(
     emptyMessage: String,
     items: List<UsageStatItem>
 ) {
-    val maxCount = items.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+    val maxCount = remember(items) { items.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1 }
 
     Surface(
         shape = RoundedCornerShape(18.dp),

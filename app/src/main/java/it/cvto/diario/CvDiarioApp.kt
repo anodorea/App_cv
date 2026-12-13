@@ -122,10 +122,13 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
             }
             themeAnimJob?.cancel()
             themeAnimJob = coroutineScope.launch {
-                captureSnapshot = true
-                withFrameNanos { }
-                val bmp = runCatching { rootGraphicsLayer.toImageBitmap() }.getOrNull()
-                captureSnapshot = false
+                val bmp = try {
+                    captureSnapshot = true
+                    withFrameNanos { }
+                    runCatching { rootGraphicsLayer.toImageBitmap() }.getOrNull()
+                } finally {
+                    captureSnapshot = false
+                }
                 if (bmp != null) {
                     themeSnapshot = bmp
                     snapshotAlpha.snapTo(1f)
@@ -295,8 +298,8 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                                 navController.navigate(AppRoute.ShiftDetail.build(shiftId))
                                             }
                                         },
-                                        onCreateAssistenza = { date, eventName, postazione, start, end ->
-                                            viewModel.createAssistenza(date, eventName, postazione, start, end)
+                                        onCreateAssistenza = { date, eventName, location, postazione, start, end ->
+                                            viewModel.createAssistenza(date, eventName, location, postazione, start, end)
                                         },
                                         onMarkNightSkipped = { date, kind, start, end ->
                                             viewModel.markScheduledNightSkipped(date, kind, start, end)
@@ -341,6 +344,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 state = uiState,
                                 onBack = { navController.popBackStack() },
                                 onUpdateThemeMode = ::switchThemeSmoothly,
+                                onUpdateHomeSummaryPeriod = viewModel::updateHomeSummaryPeriod,
                                 onUpdateUserName = viewModel::updateUserName,
                                 onUpdateSquadNumber = viewModel::updateSquadNumber,
                                 onUpdateUserRole = viewModel::updateUserRole,
@@ -396,7 +400,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         arguments = listOf(navArgument("shiftId") { type = NavType.LongType })
                     ) { entry ->
                         val shiftId = entry.arguments?.getLong("shiftId") ?: return@composable
-                        val shiftBundle by viewModel.observeShift(shiftId)
+                        val shiftBundle by remember(shiftId) { viewModel.observeShift(shiftId) }
                             .collectAsStateWithLifecycle(initialValue = null)
 
                         ScreenContainer(reserveBottomBar = false) {
@@ -446,33 +450,40 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                     ) { entry ->
                         val shiftId = entry.arguments?.getLong("shiftId") ?: return@composable
                         val interventionId = entry.arguments?.getLong("interventionId") ?: -1L
-                        val shiftBundle by viewModel.observeShift(shiftId)
+                        val shiftBundle by remember(shiftId) { viewModel.observeShift(shiftId) }
                             .collectAsStateWithLifecycle(initialValue = null)
                         var existingIntervention by remember(interventionId) {
                             mutableStateOf<InterventionEntity?>(null)
                         }
+                        var isLoadingIntervention by remember(interventionId) {
+                            mutableStateOf(interventionId > 0L)
+                        }
 
                         LaunchedEffect(interventionId) {
-                            existingIntervention = if (interventionId > 0L) {
-                                viewModel.getIntervention(interventionId)
+                            if (interventionId > 0L) {
+                                isLoadingIntervention = true
+                                existingIntervention = viewModel.getIntervention(interventionId)
                             } else {
-                                null
+                                existingIntervention = null
                             }
+                            isLoadingIntervention = false
                         }
 
                         ScreenContainer(reserveBottomBar = false) {
-                            InterventionFormScreen(
-                                shiftId = shiftId,
-                                existingIntervention = existingIntervention,
-                                shiftBundle = shiftBundle,
-                                customEquipment = uiState.customEquipment,
-                                onBack = { navController.popBackStack() },
-                                onSave = { intervention ->
-                                    viewModel.saveIntervention(intervention) {
-                                        navController.popBackStack()
+                            if (!isLoadingIntervention) {
+                                InterventionFormScreen(
+                                    shiftId = shiftId,
+                                    existingIntervention = existingIntervention,
+                                    shiftBundle = shiftBundle,
+                                    customEquipment = uiState.customEquipment,
+                                    onBack = { navController.popBackStack() },
+                                    onSave = { intervention ->
+                                        viewModel.saveIntervention(intervention) {
+                                            navController.popBackStack()
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 }

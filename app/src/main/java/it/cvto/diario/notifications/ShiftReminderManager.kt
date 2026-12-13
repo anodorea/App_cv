@@ -14,7 +14,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import it.cvto.diario.MainActivity
 import it.cvto.diario.R
-import it.cvto.diario.data.db.CvDatabase
 import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
@@ -62,7 +61,7 @@ object ShiftReminderManager {
         context: Context,
         enabled: Boolean,
         leadMinutes: Int,
-        anchorDate: LocalDate,
+        squadNumber: Int,
         shifts: List<ShiftWithDetails>
     ) {
         val appContext = context.applicationContext
@@ -85,13 +84,15 @@ object ShiftReminderManager {
         if (!enabled) return
 
         val now = LocalDateTime.now()
-        val byDate = shifts.groupBy {
-            runCatching { LocalDate.parse(it.shift.dateIso) }.getOrElse { now.toLocalDate() }
-        }
+        val byDate = shifts
+            .mapNotNull { s ->
+                runCatching { LocalDate.parse(s.shift.dateIso) }.getOrNull()?.let { it to s }
+            }
+            .groupBy({ it.first }, { it.second })
         val resolved = NextShiftResolver.resolveNextForReminder(
             now = now,
             leadMinutes = leadMinutes,
-            anchorDate = anchorDate,
+            squadNumber = squadNumber,
             byDate = byDate
         ) ?: return
 
@@ -120,20 +121,9 @@ object ShiftReminderManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val triggerMillis = triggerTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, firePending)
-    }
-
-    suspend fun rescheduleFromStorage(context: Context) {
-        val appContext = context.applicationContext
-        val prefs = NextShiftResolver.loadPrefsSummary(appContext)
-        val shifts = CvDatabase.getInstance(appContext).dao().getAllShiftsForBackup()
-        reschedule(
-            context = appContext,
-            enabled = prefs.preShiftNotifyEnabled,
-            leadMinutes = prefs.preShiftNotifyMinutes,
-            anchorDate = prefs.anchorDate,
-            shifts = shifts
-        )
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, firePending)
+        }
     }
 
     fun showNotification(context: Context, intent: Intent) {

@@ -30,48 +30,57 @@ class ShiftReminderReceiver : BroadcastReceiver() {
 
         if (!shouldSync) return
 
+        val syncShiftsAndWidget = action != WalletExpiryReminderManager.ACTION_WALLET_EXPIRY_REMINDER
+        val syncWalletExpiry = action != ShiftReminderManager.ACTION_SHIFT_REMINDER
+
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val prefs = NextShiftResolver.loadPrefsSummary(appContext)
                 val dao = CvDatabase.getInstance(appContext).dao()
-                val shifts = dao.getAllShiftsForBackup()
-                ShiftReminderManager.reschedule(
-                    context = appContext,
-                    enabled = prefs.preShiftNotifyEnabled,
-                    leadMinutes = prefs.preShiftNotifyMinutes,
-                    anchorDate = prefs.anchorDate,
-                    shifts = shifts
-                )
-                NextShiftWidgetProvider.updateAll(
-                    context = appContext,
-                    anchorDate = prefs.anchorDate,
-                    shifts = shifts
-                )
-
-                val rawPrefs = appContext.getSharedPreferences(NextShiftResolver.PREFS_NAME, Context.MODE_PRIVATE)
-                val expiryEnabled = rawPrefs.getBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, false)
-                val expiryDays = rawPrefs.getInt(
-                    WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS,
-                    WalletExpiryReminderManager.DEFAULT_LEAD_DAYS
-                ).coerceIn(1, 180)
-                if (expiryEnabled) {
-                    val cards = dao.getAllWalletCardsForBackup()
-                    WalletExpiryReminderManager.reschedule(
+                if (syncShiftsAndWidget) {
+                    val prefs = NextShiftResolver.loadPrefsSummary(appContext)
+                    val shifts = dao.getAllShiftsForBackup()
+                    ShiftReminderManager.reschedule(
                         context = appContext,
-                        enabled = true,
-                        leadDays = expiryDays,
-                        cards = cards
+                        enabled = prefs.preShiftNotifyEnabled,
+                        leadMinutes = prefs.preShiftNotifyMinutes,
+                        squadNumber = prefs.squadNumber,
+                        shifts = shifts
                     )
-                } else {
-                    WalletExpiryReminderManager.reschedule(
+                    NextShiftWidgetProvider.updateAll(
                         context = appContext,
-                        enabled = false,
-                        leadDays = expiryDays,
-                        cards = emptyList()
+                        squadNumber = prefs.squadNumber,
+                        shifts = shifts
                     )
                 }
+
+                if (syncWalletExpiry) {
+                    val rawPrefs = appContext.getSharedPreferences(NextShiftResolver.PREFS_NAME, Context.MODE_PRIVATE)
+                    val expiryEnabled = rawPrefs.getBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, false)
+                    val expiryDays = rawPrefs.getInt(
+                        WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS,
+                        WalletExpiryReminderManager.DEFAULT_LEAD_DAYS
+                    ).coerceIn(1, 180)
+                    if (expiryEnabled) {
+                        val cards = dao.getAllWalletCardsForBackup()
+                        WalletExpiryReminderManager.reschedule(
+                            context = appContext,
+                            enabled = true,
+                            leadDays = expiryDays,
+                            cards = cards
+                        )
+                    } else {
+                        WalletExpiryReminderManager.reschedule(
+                            context = appContext,
+                            enabled = false,
+                            leadDays = expiryDays,
+                            cards = emptyList()
+                        )
+                    }
+                }
+            } catch (_: Throwable) {
+                // Evita crash silenziosi in background su eccezioni di sistema/storage
             } finally {
                 pendingResult.finish()
             }

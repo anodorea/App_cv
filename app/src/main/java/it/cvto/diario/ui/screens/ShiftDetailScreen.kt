@@ -102,7 +102,7 @@ fun ShiftDetailScreen(
     bundle: ShiftWithDetails?,
     onBack: () -> Unit,
     onUpdateShift: (it.cvto.diario.data.db.ShiftEntity) -> Unit,
-    onUpdateAssistenza: (it.cvto.diario.data.db.ShiftEntity, ShiftStationEntity?, String, String) -> Unit = { _, _, _, _ -> },
+    onUpdateAssistenza: (it.cvto.diario.data.db.ShiftEntity, ShiftStationEntity?, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onDeleteShift: (it.cvto.diario.data.db.ShiftEntity) -> Unit,
     onAddPresetStation: (it.cvto.diario.data.catalog.StationPreset, String, String, Boolean) -> Unit,
     onToggleStationChecklist: (ShiftStationEntity) -> Unit,
@@ -143,16 +143,18 @@ fun ShiftDetailScreen(
     var status by remember(shift.id) { mutableStateOf(shift.status) }
     var notes by remember(shift.id) { mutableStateOf(shift.notes) }
     var eventName by remember(shift.id) { mutableStateOf(shift.supportSquad) }
+    var eventLocation by remember(shift.id) { mutableStateOf(bundle.eventLocation) }
     var assStationCode by remember(shift.id) {
         mutableStateOf(currentAssistenzaStation?.stationCode ?: CvTorinoCatalog.assistenzaStations.first())
     }
 
-    LaunchedEffect(shift.startTime, shift.endTime, shift.status, shift.notes, shift.supportSquad, currentAssistenzaStation?.stationCode) {
+    LaunchedEffect(shift.startTime, shift.endTime, shift.status, shift.notes, shift.supportSquad, currentAssistenzaStation?.stationCode, currentAssistenzaStation?.location) {
         startTime = shift.startTime
         endTime = shift.endTime
         status = shift.status
         notes = shift.notes
         eventName = shift.supportSquad
+        eventLocation = bundle.eventLocation
         if (currentAssistenzaStation != null) {
             assStationCode = currentAssistenzaStation.stationCode
         }
@@ -255,6 +257,15 @@ fun ShiftDetailScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
+                            OutlinedTextField(
+                                value = eventLocation,
+                                onValueChange = { eventLocation = it },
+                                label = { Text("Luogo (opzionale)") },
+                                placeholder = { Text("es. Stadio Olimpico, Piazza Castello") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
                             Text("Postazione", style = MaterialTheme.typography.labelMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CvTorinoCatalog.assistenzaStations.forEach { stCode ->
@@ -303,7 +314,8 @@ fun ShiftDetailScreen(
                                         updatedShift,
                                         currentAssistenzaStation,
                                         assStationCode,
-                                        eventName.trim()
+                                        eventName.trim(),
+                                        eventLocation.trim()
                                     )
                                 },
                                 modifier = Modifier.fillMaxWidth()

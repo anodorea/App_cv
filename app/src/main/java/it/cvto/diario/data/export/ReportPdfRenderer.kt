@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -37,30 +38,33 @@ object ReportPdfRenderer {
 
     fun renderPdfBytes(data: ReportExportData): ByteArray {
         val doc = PdfDocument()
+        var paginator: PdfPaginator? = null
         return try {
-            val paginator = PdfPaginator(doc, data)
-            paginator.startFirstPage()
+            paginator = PdfPaginator(doc, data).also { p ->
+                p.startFirstPage()
 
-            drawHeaderBanner(paginator, data)
+                drawHeaderBanner(p, data)
 
-            val single = data.singleShift
-            if (single != null) {
-                drawSingleShiftSummary(paginator, data, single)
-                drawSingleShiftInterventions(paginator, single)
-            } else {
-                drawOperationalSummary(paginator, data)
-                drawTrainingSection(paginator, data)
-                drawShiftsTable(paginator, data)
+                val single = data.singleShift
+                if (single != null) {
+                    drawSingleShiftSummary(p, data, single)
+                    drawSingleShiftInterventions(p, single)
+                } else {
+                    drawOperationalSummary(p, data)
+                    drawTrainingSection(p, data)
+                    drawShiftsTable(p, data)
+                }
+
+                p.finishCurrentPage()
             }
-
-            paginator.finishCurrentPage()
 
             ByteArrayOutputStream(64 * 1024).use { out ->
                 doc.writeTo(out)
                 out.toByteArray()
             }
         } finally {
-            doc.close()
+            runCatching { paginator?.finishCurrentPage() }
+            runCatching { doc.close() }
         }
     }
 
@@ -117,11 +121,10 @@ object ReportPdfRenderer {
                 }
                 canvas.drawText("DIARIO 118 • ${data.periodLabel}", MARGIN_X, 24f, leftPaint)
                 val volText = buildVolunteerLine(data)
+                val ellipsizedVol = WrappedPngRenderer.ellipsizeText(volText, rightPaint, 230f)
                 canvas.drawText(
-                    WrappedPngRenderer.ellipsizeText(volText, rightPaint, 230f),
-                    PAGE_WIDTH - MARGIN_X - rightPaint.measureText(
-                        WrappedPngRenderer.ellipsizeText(volText, rightPaint, 230f)
-                    ),
+                    ellipsizedVol,
+                    PAGE_WIDTH - MARGIN_X - rightPaint.measureText(ellipsizedVol),
                     24f,
                     rightPaint
                 )
@@ -845,6 +848,6 @@ object ReportPdfRenderer {
             append(data.volunteerName)
             append(" • ")
         }
-        append("Squadra ${data.squadNumber}")
+        append(ShiftScheduleEngine.squadLabel(data.squadNumber))
     }
 }

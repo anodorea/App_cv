@@ -54,11 +54,11 @@ fun OnboardingScreen(
     var selectedSquad by remember { mutableIntStateOf(ShiftScheduleEngine.DEFAULT_SQUAD_NUMBER) }
     var importError by remember { mutableStateOf<String?>(null) }
 
-    val previewNights = remember(selectedSquad) {
-        ShiftScheduleEngine.upcomingScheduledNights(
+    val previewShifts = remember(selectedSquad) {
+        ShiftScheduleEngine.upcomingScheduledShifts(
             fromDate = LocalDate.now(),
             count = 2,
-            anchorDate = ShiftScheduleEngine.anchorDateForSquad(selectedSquad)
+            squadNumber = selectedSquad
         )
     }
 
@@ -68,7 +68,9 @@ fun OnboardingScreen(
         if (uri != null) {
             scope.launch {
                 val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
                 }
                 if (raw == null) {
                     importError = "Impossibile leggere il file selezionato."
@@ -140,7 +142,7 @@ fun OnboardingScreen(
                         )
 
                         Text(
-                            text = "Seleziona la tua squadra (1 – 9)",
+                            text = "Seleziona la tua squadra",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -149,23 +151,28 @@ fun OnboardingScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            (1..9).forEach { sq ->
+                            ShiftScheduleEngine.ALL_SQUADS.forEach { sq ->
                                 FilterChip(
                                     selected = selectedSquad == sq,
                                     onClick = { selectedSquad = sq },
-                                    label = { Text("Sq. $sq") }
+                                    label = { Text(ShiftScheduleEngine.squadShortLabel(sq)) }
                                 )
                             }
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            val previewTitle = if (ShiftScheduleEngine.isSaturdaySquad(selectedSquad)) {
+                                "Prossime guardie (Squadra del sabato):"
+                            } else {
+                                "Prossime guardie notturne (Squadra $selectedSquad):"
+                            }
                             Text(
-                                text = "Prossime guardie notturne (Squadra $selectedSquad):",
+                                text = previewTitle,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            previewNights.forEach { n ->
+                            previewShifts.forEach { n ->
                                 Text(
                                     text = "• ${n.date.format(ShiftScheduleEngine.dateFormatterIt)} (${n.startTime}–${n.endTime})",
                                     style = MaterialTheme.typography.bodySmall,

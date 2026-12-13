@@ -1,5 +1,6 @@
 package it.cvto.diario.data.export
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -11,13 +12,17 @@ import java.io.File
 
 object ReportExportIO {
 
+    private val SAFE_FILENAME_REGEX = Regex("[^A-Za-z0-9._-]")
+
     suspend fun saveBytesToUri(
         context: Context,
         uri: Uri,
         bytes: ByteArray
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
+            val stream = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
+                ?: context.contentResolver.openOutputStream(uri)
+            stream?.use { out ->
                 out.write(bytes)
                 out.flush()
             } ?: error("Impossibile aprire il file selezionato")
@@ -35,7 +40,7 @@ object ReportExportIO {
             runCatching {
                 val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
                 cleanOldExports(exportsDir)
-                val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val safeName = fileName.replace(SAFE_FILENAME_REGEX, "_")
                 val outFile = File(exportsDir, safeName)
                 outFile.writeBytes(bytes)
                 FileProvider.getUriForFile(
@@ -59,6 +64,9 @@ object ReportExportIO {
                 }
                 val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if (context !is Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                 }
                 context.startActivity(chooser)
             }

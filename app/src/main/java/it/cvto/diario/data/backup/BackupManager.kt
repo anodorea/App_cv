@@ -15,10 +15,10 @@ import java.time.Instant
 @Serializable
 data class BackupPayload(
     val version: Int = 3,
-    val exportedAt: String,
-    val anchorDateIso: String,
-    val showEarlyArrival: Boolean,
-    val defaultRole: String,
+    val exportedAt: String = "",
+    val anchorDateIso: String = "",
+    val showEarlyArrival: Boolean = true,
+    val defaultRole: String = "MILITE",
     val userName: String = "",
     val squadNumber: Int = 9,
     val themeMode: String = "DARK",
@@ -28,6 +28,7 @@ data class BackupPayload(
     val tppStartDateIso: String = "",
     val expiryNotifyEnabled: Boolean = false,
     val expiryNotifyDays: Int = 30,
+    val homeSummaryPeriod: String = "TOTAL",
     val shifts: List<ShiftBackup> = emptyList(),
     val customEquipment: List<CustomEquipmentBackup> = emptyList(),
     val walletCards: List<WalletCardBackup> = emptyList(),
@@ -118,6 +119,7 @@ object BackupManager {
         tppStartDateIso: String = "",
         expiryNotifyEnabled: Boolean = false,
         expiryNotifyDays: Int = 30,
+        homeSummaryPeriod: String = "TOTAL",
         shifts: List<ShiftWithDetails>,
         customEquipment: List<CustomEquipmentEntity>,
         walletCards: List<WalletCardEntity>,
@@ -138,6 +140,7 @@ object BackupManager {
             tppStartDateIso = tppStartDateIso,
             expiryNotifyEnabled = expiryNotifyEnabled,
             expiryNotifyDays = expiryNotifyDays,
+            homeSummaryPeriod = homeSummaryPeriod,
             shifts = shifts.map { bundle ->
                 ShiftBackup(
                     dateIso = bundle.shift.dateIso,

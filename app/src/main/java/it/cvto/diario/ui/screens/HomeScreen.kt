@@ -8,9 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,10 +24,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -33,6 +39,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -44,11 +51,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.schedule.NextShiftResolver
@@ -59,17 +74,27 @@ import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.ShiftColorBox
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.components.resolveDayServiceBuckets
+import it.cvto.diario.ui.theme.ColorAssistenzaViolet
+import it.cvto.diario.ui.theme.ColorAssistenzaVioletDark
 import it.cvto.diario.ui.theme.ColorAvanzataRed
 import it.cvto.diario.ui.theme.ColorBaseBlue
 import it.cvto.diario.ui.theme.ColorGrayShift
 import it.cvto.diario.ui.theme.ColorGrayShiftDark
 import it.cvto.diario.ui.theme.ColorSecondariGreen
+import it.cvto.diario.ui.theme.CvVioletBadgeDark
+import it.cvto.diario.ui.theme.CvVioletContainer
+import it.cvto.diario.ui.theme.CvVioletContainerDark
+import it.cvto.diario.ui.theme.CvVioletOnBadgeDark
+import it.cvto.diario.ui.theme.CvVioletOnContainer
+import it.cvto.diario.ui.theme.CvVioletOnContainerDark
 import it.cvto.diario.ui.theme.serviceBucketColor
 import it.cvto.diario.ui.theme.severityBgColor
 import it.cvto.diario.ui.theme.severityContentColor
 import it.cvto.diario.ui.theme.vehicleColorFromCode
 import it.cvto.diario.ui.viewmodel.DiarioUiState
+import it.cvto.diario.ui.viewmodel.NextAssistenzaUi
 import it.cvto.diario.ui.viewmodel.NextShiftUi
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -91,6 +116,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val today = state.currentDate
+    val pagerScope = rememberCoroutineScope()
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -151,31 +177,141 @@ fun HomeScreen(
             }
         }
 
-        item {
-            state.nextShift?.let { next ->
+        val nextShift = state.nextShift
+        val nextAssistenza = state.nextAssistenza
+        if (nextShift != null && nextAssistenza != null) {
+            item(key = "next_shift_carousel") {
+                val cardPagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+                var page0HeightPx by remember { mutableIntStateOf(0) }
+                var page1HeightPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                val matchedMinHeight = with(density) { maxOf(page0HeightPx, page1HeightPx).toDp() }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    HorizontalPager(
+                        state = cardPagerState,
+                        pageSpacing = 12.dp,
+                        beyondViewportPageCount = 1,
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { page ->
+                        if (page == 0) {
+                            NextShiftCard(
+                                nextShift = nextShift,
+                                today = today,
+                                minHeight = matchedMinHeight,
+                                onContentHeightPx = { page0HeightPx = it },
+                                onClickOpen = {
+                                    val saved = nextShift.savedShift
+                                    if (saved != null) {
+                                        onOpenSavedShift(saved.shift.id)
+                                    } else {
+                                        onOpenOrCreateScheduled(
+                                            nextShift.date,
+                                            nextShift.kind,
+                                            nextShift.startTime,
+                                            nextShift.endTime
+                                        )
+                                    }
+                                },
+                                onClickQuickAdd = {
+                                    val saved = nextShift.savedShift
+                                    if (saved != null) {
+                                        onQuickAddIntervention(saved.shift.id)
+                                    }
+                                },
+                                onClickQuickAddSecondary = {
+                                    val saved = nextShift.savedShift
+                                    if (saved != null) {
+                                        onQuickAddSecondaryTrip(saved.shift.id)
+                                    }
+                                }
+                            )
+                        } else {
+                            NextAssistenzaCard(
+                                nextAssistenza = nextAssistenza,
+                                today = today,
+                                isDarkTheme = isDarkTheme,
+                                minHeight = matchedMinHeight,
+                                onContentHeightPx = { page1HeightPx = it },
+                                onClickOpen = { onOpenSavedShift(nextAssistenza.shiftId) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val activeColor = if (cardPagerState.currentPage == 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        if (isDarkTheme) CvVioletBadgeDark else ColorAssistenzaViolet
+                    }
+                    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(2) { idx ->
+                            val isActive = cardPagerState.currentPage == idx
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isActive) 8.dp else 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isActive) activeColor else inactiveColor)
+                                    .clickable {
+                                        pagerScope.launch {
+                                            cardPagerState.animateScrollToPage(
+                                                page = idx,
+                                                animationSpec = tween(280, easing = CvMotionEasing)
+                                            )
+                                        }
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (nextShift != null) {
+            item(key = "next_shift_single") {
                 NextShiftCard(
-                    nextShift = next,
+                    nextShift = nextShift,
                     today = today,
                     onClickOpen = {
-                        val saved = next.savedShift
+                        val saved = nextShift.savedShift
                         if (saved != null) {
                             onOpenSavedShift(saved.shift.id)
                         } else {
-                            onOpenOrCreateScheduled(next.date, next.kind, next.startTime, next.endTime)
+                            onOpenOrCreateScheduled(
+                                nextShift.date,
+                                nextShift.kind,
+                                nextShift.startTime,
+                                nextShift.endTime
+                            )
                         }
                     },
                     onClickQuickAdd = {
-                        val saved = next.savedShift
+                        val saved = nextShift.savedShift
                         if (saved != null) {
                             onQuickAddIntervention(saved.shift.id)
                         }
                     },
                     onClickQuickAddSecondary = {
-                        val saved = next.savedShift
+                        val saved = nextShift.savedShift
                         if (saved != null) {
                             onQuickAddSecondaryTrip(saved.shift.id)
                         }
                     }
+                )
+            }
+        } else if (nextAssistenza != null) {
+            item(key = "next_assistenza_single") {
+                NextAssistenzaCard(
+                    nextAssistenza = nextAssistenza,
+                    today = today,
+                    isDarkTheme = isDarkTheme,
+                    onClickOpen = { onOpenSavedShift(nextAssistenza.shiftId) }
                 )
             }
         }
@@ -250,14 +386,12 @@ private fun HomeSummarySection(
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ContributionGridCard(
             shiftsByDate = state.shiftsByDate,
-            anchorDate = state.settings.anchorDate,
+            squadNumber = state.settings.squadNumber,
+            period = state.settings.homeSummaryPeriod,
             isDarkTheme = isDarkTheme,
             today = today,
             onOpenSavedShift = onOpenSavedShift,
-            onOpenOrCreateScheduled = { date, kind ->
-                val (start, end) = ShiftScheduleEngine.calculateNightShiftHours(date)
-                onOpenOrCreateScheduled(date, kind, start, end)
-            }
+            onOpenOrCreateScheduled = onOpenOrCreateScheduled
         )
 
         Row(
@@ -298,9 +432,9 @@ private fun HomeSummarySection(
                     }
                     Text(
                         text = if (state.stats.secondariCount > 0) {
-                            "${state.stats.secondariCount} secondari • Anno ${today.year}"
+                            "${state.stats.secondariCount} secondari • ${state.settings.homeSummaryPeriod.label}"
                         } else {
-                            "Anno ${today.year}"
+                            state.settings.homeSummaryPeriod.label
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -310,7 +444,7 @@ private fun HomeSummarySection(
             StatPillCard(
                 title = "Interventi 118",
                 value = state.stats.totalInterventions.toString(),
-                subtitle = "Anno ${today.year}",
+                subtitle = state.settings.homeSummaryPeriod.label,
                 onClick = onOpenStats,
                 modifier = Modifier.weight(1f)
             )
@@ -344,7 +478,7 @@ private fun CodiciReferenceTile(onClick: () -> Unit) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Patologie (Tab. A/B), prestazioni per patologia, dinamiche e località →",
+                    text = "Patologie (Tab. A/B), prestazioni, dinamiche, località e parametri vitali →",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -358,6 +492,8 @@ private fun CodiciReferenceTile(onClick: () -> Unit) {
 private fun NextShiftCard(
     nextShift: NextShiftUi,
     today: LocalDate,
+    minHeight: Dp = 0.dp,
+    onContentHeightPx: ((Int) -> Unit)? = null,
     onClickOpen: () -> Unit,
     onClickQuickAdd: () -> Unit,
     onClickQuickAddSecondary: () -> Unit
@@ -384,9 +520,21 @@ private fun NextShiftCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = minHeight)
             .animateContentSize(cvSpring())
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onContentHeightPx != null) {
+                        Modifier.onSizeChanged { onContentHeightPx(it.height) }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -404,7 +552,7 @@ private fun NextShiftCard(
                 ) {
                     Text(
                         text = countdownText,
-                        color = Color.White,
+                        color = if (nextShift.isInProgress) Color.White else MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -479,7 +627,7 @@ private fun NextShiftCard(
                                             imageVector = Icons.Default.CheckCircle,
                                             contentDescription = "Checklist fatta",
                                             tint = Color.White,
-                                            modifier = Modifier.height(14.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
@@ -495,10 +643,10 @@ private fun NextShiftCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
             val saved = nextShift.savedShift
             val onlySecondari = saved?.isOnlySecondari == true
             if (nextShift.isInProgress) {
+                Spacer(modifier = Modifier.height(12.dp))
                 if (saved != null && stations.isNotEmpty() && !onlySecondari) {
                     Button(
                         onClick = onClickQuickAdd,
@@ -525,15 +673,168 @@ private fun NextShiftCard(
                         Text("Scegli prima la postazione")
                     }
                 }
-            } else {
+            } else if (saved == null || stations.isEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onClickOpen,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    Text("Apri e segna postazione")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextAssistenzaCard(
+    nextAssistenza: NextAssistenzaUi,
+    today: LocalDate,
+    isDarkTheme: Boolean,
+    minHeight: Dp = 0.dp,
+    onContentHeightPx: ((Int) -> Unit)? = null,
+    onClickOpen: () -> Unit
+) {
+    val italianLocale = remember { Locale("it", "IT") }
+    val dateFmt = remember { DateTimeFormatter.ofPattern("EEEE dd MMMM yyyy", italianLocale) }
+    val timeFmt = ShiftScheduleEngine.timeFormatter
+
+    val daysDiff = ChronoUnit.DAYS.between(today, nextAssistenza.date)
+    val remainingShort = NextShiftResolver.formatRemaining(nextAssistenza.remainingMinutes)
+    val countdownText = when {
+        nextAssistenza.isInProgress -> remainingShort
+        daysDiff == 0L -> "OGGI"
+        daysDiff == 1L -> "DOMANI"
+        daysDiff < 0L -> "IN CORSO"
+        else -> "TRA $daysDiff GIORNI"
+    }
+
+    val containerCol = if (isDarkTheme) CvVioletContainerDark else CvVioletContainer
+    val onContainerCol = if (isDarkTheme) CvVioletOnContainerDark else CvVioletOnContainer
+    val badgeBg = when {
+        nextAssistenza.isInProgress -> ColorSecondariGreen
+        isDarkTheme -> CvVioletBadgeDark
+        else -> ColorAssistenzaViolet
+    }
+    val badgeFg = when {
+        nextAssistenza.isInProgress -> Color.White
+        isDarkTheme -> CvVioletOnBadgeDark
+        else -> Color.White
+    }
+    val chipBg = if (isDarkTheme) ColorAssistenzaVioletDark else ColorAssistenzaViolet
+
+    Card(
+        onClick = onClickOpen,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = containerCol),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .animateContentSize(cvSpring())
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onContentHeightPx != null) {
+                        Modifier.onSizeChanged { onContentHeightPx(it.height) }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (nextAssistenza.isInProgress) "IN ASSISTENZA" else "PROSSIMA ASSISTENZA",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = onContainerCol
+                )
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = badgeBg
+                ) {
                     Text(
-                        if (saved == null) "Apri e segna postazione"
-                        else if (onlySecondari) "${saved.secondaryTrips.size} uscite"
-                        else "${saved.emergencyInterventions.size} interventi"
+                        text = countdownText,
+                        color = badgeFg,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = nextAssistenza.date.format(dateFmt).replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = onContainerCol
+            )
+            Text(
+                text = nextAssistenza.eventName,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = onContainerCol
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = onContainerCol
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                val officialRange = "${nextAssistenza.startTime.format(timeFmt)} – ${nextAssistenza.endTime.format(timeFmt)}"
+                val endLabel = nextAssistenza.endTime.format(timeFmt)
+                Text(
+                    text = if (nextAssistenza.isInProgress) {
+                        "Fine alle $endLabel"
+                    } else {
+                        officialRange
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onContainerCol
+                )
+            }
+
+            if (nextAssistenza.location.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = onContainerCol,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = nextAssistenza.location,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = onContainerCol
+                    )
+                }
+            }
+
+            if (nextAssistenza.stationCode.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = chipBg
+                ) {
+                    Text(
+                        text = "Postazione ${nextAssistenza.stationCode}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -549,13 +850,13 @@ private fun InGuardiaTilesRow(
     onOpenActiveShift: () -> Unit
 ) {
     val saved = nextShift.savedShift
-    val onlySecondari = saved?.isOnlySecondari == true
-    val emergIvs = saved?.emergencyInterventions.orEmpty()
-    val secTrips = saved?.secondaryTrips.orEmpty()
-    val stations = saved?.orderedStations.orEmpty()
+    val onlySecondari = remember(saved) { saved?.isOnlySecondari == true }
+    val emergIvs = remember(saved) { saved?.emergencyInterventions.orEmpty() }
+    val secTrips = remember(saved) { saved?.secondaryTrips.orEmpty() }
+    val stations = remember(saved) { saved?.orderedStations.orEmpty() }
 
     val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
-    val buckets = saved?.let { resolveDayServiceBuckets(listOf(it)) }.orEmpty()
+    val buckets = remember(saved) { saved?.let { resolveDayServiceBuckets(listOf(it)) }.orEmpty() }
     val primaryCol = if (buckets.isEmpty()) grayColor else serviceBucketColor(buckets[0], isDarkTheme)
     val secondaryCol = buckets.getOrNull(1)?.let { serviceBucketColor(it, isDarkTheme) }
 
@@ -600,14 +901,16 @@ private fun InGuardiaTilesRow(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    val nonZeroSevs = listOf(
-                        SeverityCode.ROSSO,
-                        SeverityCode.GIALLO,
-                        SeverityCode.VERDE,
-                        SeverityCode.BIANCO
-                    ).mapNotNull { sev ->
-                        val cnt = emergIvs.count { SeverityCode.fromCode(it.severity) == sev }
-                        if (cnt > 0) sev to cnt else null
+                    val nonZeroSevs = remember(emergIvs) {
+                        listOf(
+                            SeverityCode.ROSSO,
+                            SeverityCode.GIALLO,
+                            SeverityCode.VERDE,
+                            SeverityCode.BIANCO
+                        ).mapNotNull { sev ->
+                            val cnt = emergIvs.count { SeverityCode.fromCode(it.severity) == sev }
+                            if (cnt > 0) sev to cnt else null
+                        }
                     }
                     if (nonZeroSevs.isNotEmpty()) {
                         FlowRow(

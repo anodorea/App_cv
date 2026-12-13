@@ -6,7 +6,6 @@ import it.cvto.diario.data.db.ShiftWithDetails
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 data class ResolvedNextShift(
@@ -27,7 +26,6 @@ data class ResolvedNextShift(
 
 data class ReminderAndSchedulePrefs(
     val squadNumber: Int,
-    val anchorDate: LocalDate,
     val preShiftNotifyEnabled: Boolean,
     val preShiftNotifyMinutes: Int
 )
@@ -41,25 +39,22 @@ object NextShiftResolver {
     const val KEY_PRE_SHIFT_NOTIFY_MINUTES = "pre_shift_notify_minutes"
     const val DEFAULT_PRE_SHIFT_MINUTES = 60
 
-    private val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
     fun loadPrefsSummary(context: Context): ReminderAndSchedulePrefs {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val anchorStr = prefs.getString(KEY_ANCHOR_DATE, null)
         val parsedAnchor = runCatching {
             if (anchorStr != null) LocalDate.parse(anchorStr) else ShiftScheduleEngine.DEFAULT_ANCHOR_DATE
         }.getOrElse { ShiftScheduleEngine.DEFAULT_ANCHOR_DATE }
-        val squadNumber = prefs.getInt(
+        val rawSquad = prefs.getInt(
             KEY_SQUAD_NUMBER,
             ShiftScheduleEngine.squadNumberForAnchor(parsedAnchor)
-        ).coerceIn(1, 9)
-        val effectiveAnchor = ShiftScheduleEngine.anchorDateForSquad(squadNumber)
+        )
+        val squadNumber = ShiftScheduleEngine.normalizeSquadNumber(rawSquad)
         val notifyEnabled = prefs.getBoolean(KEY_PRE_SHIFT_NOTIFY_ENABLED, false)
         val notifyMinutes = prefs.getInt(KEY_PRE_SHIFT_NOTIFY_MINUTES, DEFAULT_PRE_SHIFT_MINUTES)
             .coerceIn(15, 720)
         return ReminderAndSchedulePrefs(
             squadNumber = squadNumber,
-            anchorDate = effectiveAnchor,
             preShiftNotifyEnabled = notifyEnabled,
             preShiftNotifyMinutes = notifyMinutes
         )
@@ -67,13 +62,13 @@ object NextShiftResolver {
 
     fun resolveCurrentOrNext(
         now: LocalDateTime,
-        anchorDate: LocalDate,
+        squadNumber: Int,
         byDate: Map<LocalDate, List<ShiftWithDetails>>
     ): ResolvedNextShift? {
         val today = now.toLocalDate()
         for (offset in -1L..45L) {
             val date = today.plusDays(offset)
-            val valid = candidatesForDate(date, now, anchorDate, byDate)
+            val valid = candidatesForDate(date, now, squadNumber, byDate)
                 .filter { it.endDateTime.isAfter(now) }
                 .minByOrNull { it.startDateTime }
             if (valid != null) return valid
@@ -84,13 +79,13 @@ object NextShiftResolver {
     fun resolveNextForReminder(
         now: LocalDateTime,
         leadMinutes: Int,
-        anchorDate: LocalDate,
+        squadNumber: Int,
         byDate: Map<LocalDate, List<ShiftWithDetails>>
     ): Pair<ResolvedNextShift, LocalDateTime>? {
         val today = now.toLocalDate()
         for (offset in 0L..45L) {
             val date = today.plusDays(offset)
-            val match = candidatesForDate(date, now, anchorDate, byDate)
+            val match = candidatesForDate(date, now, squadNumber, byDate)
                 .map { cand -> cand to cand.startDateTime.minusMinutes(leadMinutes.toLong()) }
                 .filter { (_, trigger) -> trigger.isAfter(now) }
                 .minByOrNull { (_, trigger) -> trigger }
@@ -102,16 +97,16 @@ object NextShiftResolver {
     private fun candidatesForDate(
         date: LocalDate,
         now: LocalDateTime,
-        anchorDate: LocalDate,
+        squadNumber: Int,
         byDate: Map<LocalDate, List<ShiftWithDetails>>
     ): List<ResolvedNextShift> {
         val savedForDay = byDate[date].orEmpty()
         val candidates = mutableListOf<ResolvedNextShift>()
 
         savedForDay.filter { it.shift.status != ShiftStatus.SALTATA.code && !it.isAssistenza }.forEach { saved ->
-            val start = runCatching { LocalTime.parse(saved.shift.startTime, timeFmt) }
+            val start = runCatching { LocalTime.parse(saved.shift.startTime, ShiftScheduleEngine.timeFormatter) }
                 .getOrElse { LocalTime.of(20, 0) }
-            val end = runCatching { LocalTime.parse(saved.shift.endTime, timeFmt) }
+            val end = runCatching { LocalTime.parse(saved.shift.endTime, ShiftScheduleEngine.timeFormatter) }
                 .getOrElse { LocalTime.of(6, 0) }
             val active = isShiftActiveAt(date, start, end, now)
             val endDt = shiftEndDateTime(date, start, end)
@@ -129,19 +124,19 @@ object NextShiftResolver {
             )
         }
 
-        val autoNight = ShiftScheduleEngine.scheduledNightForDate(date, anchorDate)
-        if (autoNight != null) {
-            val alreadyHandled = savedForDay.any { it.shift.kind == autoNight.kind.code }
+        val autoShift = ShiftScheduleEngine.scheduledShiftForDate(date, squadNumber)
+        if (autoShift != null) {
+            val alreadyHandled = savedForDay.any { ShiftKind.fromCode(it.shift.kind) == autoShift.kind }
             if (!alreadyHandled) {
-                val active = isShiftActiveAt(date, autoNight.startTime, autoNight.endTime, now)
-                val endDt = shiftEndDateTime(date, autoNight.startTime, autoNight.endTime)
+                val active = isShiftActiveAt(date, autoShift.startTime, autoShift.endTime, now)
+                val endDt = shiftEndDateTime(date, autoShift.startTime, autoShift.endTime)
                 val remaining = if (active) ChronoUnit.MINUTES.between(now, endDt).coerceAtLeast(0L) else 0L
                 candidates.add(
                     ResolvedNextShift(
                         date = date,
-                        kind = autoNight.kind,
-                        startTime = autoNight.startTime,
-                        endTime = autoNight.endTime,
+                        kind = autoShift.kind,
+                        startTime = autoShift.startTime,
+                        endTime = autoShift.endTime,
                         savedShift = null,
                         isInProgress = active,
                         remainingMinutes = remaining

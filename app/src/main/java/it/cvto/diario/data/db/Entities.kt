@@ -31,7 +31,6 @@ enum class ServiceBucket {
 
 enum class ShiftGridCategory {
     EMPTY,
-    SCHEDULED_FUTURE,
     GRAY_UNASSIGNED_OR_ABSENT,
     BASE_BLUE,
     AVANZATA_RED,
@@ -43,6 +42,8 @@ enum class WalletCategory(val code: String, val label: String) {
     TESSERA_SOCCORRITORE("TESSERA_SOCCORRITORE", "Socio Volontario / Soccorritore"),
     AUTORIZZAZIONE_AED("AUTORIZZAZIONE_AED", "Autorizzazione AED / DAE"),
     BLSD("BLSD", "Brevetto BLSD"),
+    LUCAS("LUCAS", "Brevetto LUCAS"),
+    PHTLS_FR("PHTLS_FR", "Brevetto PHTLS-FR"),
     CERTIFICAZIONE("CERTIFICAZIONE", "Certificazioni / Corsi"),
     PATENTE("PATENTE", "Patente / Abilitazione"),
     ALTRO("ALTRO", "Altro documento");
@@ -169,6 +170,14 @@ data class ShiftWithDetails(
     val eventName: String
         get() = if (isAssistenza) shift.supportSquad else ""
 
+    val eventLocation: String
+        get() {
+            if (!isAssistenza) return ""
+            val raw = orderedStations.firstOrNull()?.location?.trim().orEmpty()
+            if (raw.isBlank() || raw == "Evento" || raw == eventName.trim()) return ""
+            return raw
+        }
+
     val serviceBuckets: List<ServiceBucket>
         get() {
             if (shift.status == ShiftStatus.SALTATA.code) {
@@ -227,11 +236,12 @@ data class ShiftWithDetails(
         get() {
             val buckets = serviceBuckets
             if (buckets.isEmpty()) return ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT
-            return when (buckets.first()) {
-                ServiceBucket.AVANZATA -> ShiftGridCategory.AVANZATA_RED
-                ServiceBucket.BASE -> ShiftGridCategory.BASE_BLUE
-                ServiceBucket.SECONDARI -> ShiftGridCategory.SECONDARI_GREEN
-                ServiceBucket.ASSISTENZA -> ShiftGridCategory.ASSISTENZA_VIOLET
+            return when {
+                ServiceBucket.AVANZATA in buckets -> ShiftGridCategory.AVANZATA_RED
+                ServiceBucket.BASE in buckets -> ShiftGridCategory.BASE_BLUE
+                ServiceBucket.SECONDARI in buckets -> ShiftGridCategory.SECONDARI_GREEN
+                ServiceBucket.ASSISTENZA in buckets -> ShiftGridCategory.ASSISTENZA_VIOLET
+                else -> ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT
             }
         }
 

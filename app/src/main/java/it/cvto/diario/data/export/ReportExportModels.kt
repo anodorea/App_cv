@@ -128,15 +128,6 @@ data class ReportExportData(
 
     val totalAssistenzaHoursFormatted: String
         get() = ReportExportBuilder.formatDurationMinutes(assistenzaMinutes)
-
-    val expiredCertsCount: Int
-        get() = certs.count { it.status == TrainingCertStatus.EXPIRED }
-
-    val expiringSoonCertsCount: Int
-        get() = certs.count { it.status == TrainingCertStatus.EXPIRING_SOON }
-
-    val validCertsCount: Int
-        get() = certs.count { it.status == TrainingCertStatus.VALID || it.status == TrainingCertStatus.NO_EXPIRY }
 }
 
 object ReportExportBuilder {
@@ -227,7 +218,9 @@ object ReportExportBuilder {
 
         val totalShiftMinutes = activeNonAssistenza.sumOf { computeShiftDurationMinutes(it.shift) }
         val assistenzaMinutes = activeAssistenza.sumOf { computeShiftDurationMinutes(it.shift) }
-        val secondaryTripsCount = activeNonAssistenza.sumOf { it.secondaryTrips.size }
+        val secondaryTripsCount = activeNonAssistenza.sumOf { bundle ->
+            bundle.interventions.count { it.isSecondaryTrip }
+        }
 
         val certs = buildCertRows(walletCards, today)
         val shiftRows = buildShiftRows(scopedShifts)
@@ -367,7 +360,7 @@ object ReportExportBuilder {
                 }
             }
 
-            TrainingCertRow(
+            val row = TrainingCertRow(
                 title = card.title.ifBlank { category },
                 categoryLabel = category,
                 issuer = card.issuer.trim(),
@@ -377,11 +370,12 @@ object ReportExportBuilder {
                 status = status,
                 statusLabel = statusLabel
             )
+            (expiryDate ?: LocalDate.MAX) to row
         }.sortedWith(
-            compareBy<TrainingCertRow> { it.status.sortOrder }
-                .thenBy { it.expiryDateFormatted }
-                .thenBy { it.title.lowercase(italianLocale) }
-        )
+            compareBy<Pair<LocalDate, TrainingCertRow>> { it.second.status.sortOrder }
+                .thenBy { it.first }
+                .thenBy { it.second.title.lowercase(italianLocale) }
+        ).map { it.second }
     }
 
     private fun buildShiftRows(shifts: List<ShiftWithDetails>): List<ShiftReportRow> {
@@ -418,8 +412,8 @@ object ReportExportBuilder {
                     ShiftStatus.PROGRAMMATA -> "Programmata"
                 }
 
-                val emergCount = bundle.emergencyInterventions.size
-                val secCount = bundle.secondaryTrips.size
+                val emergCount = bundle.interventions.count { !it.isSecondaryTrip }
+                val secCount = bundle.interventions.count { it.isSecondaryTrip }
                 val summaryLabel = when {
                     isSkipped -> "Assente"
                     bundle.isAssistenza -> "Evento"

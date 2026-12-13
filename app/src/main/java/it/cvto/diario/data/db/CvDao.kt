@@ -70,9 +70,6 @@ interface CvDao {
     @Insert
     suspend fun insertCustomEquipment(item: CustomEquipmentEntity): Long
 
-    @Delete
-    suspend fun deleteCustomEquipment(item: CustomEquipmentEntity)
-
     @Query("SELECT * FROM wallet_cards ORDER BY category ASC, title ASC")
     fun observeWalletCards(): Flow<List<WalletCardEntity>>
 

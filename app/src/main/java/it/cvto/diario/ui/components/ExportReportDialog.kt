@@ -84,7 +84,11 @@ fun ExportReportDialog(
     var isWorking by remember { mutableStateOf(false) }
     var feedbackMessage by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
-    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, data, themeChoice) {
+    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, data, themeChoice, format) {
+        if (format != ExportFormat.PNG) {
+            value = null
+            return@produceState
+        }
         value = withContext(Dispatchers.Default) {
             runCatching {
                 WrappedPngRenderer.renderBitmap(
@@ -190,8 +194,9 @@ fun ExportReportDialog(
                     }
                 }
 
+                val formatOptions = remember { ExportFormat.entries.map { it to it.label } }
                 CvSegmentedTabs(
-                    options = ExportFormat.entries.map { it to it.label },
+                    options = formatOptions,
                     selected = format,
                     onSelect = {
                         format = it
@@ -200,8 +205,9 @@ fun ExportReportDialog(
                 )
 
                 if (format == ExportFormat.PNG) {
+                    val themeOptions = remember { PngThemeChoice.entries.map { it to it.label } }
                     CvSegmentedTabs(
-                        options = PngThemeChoice.entries.map { it to it.label },
+                        options = themeOptions,
                         selected = themeChoice,
                         onSelect = {
                             themeChoice = it

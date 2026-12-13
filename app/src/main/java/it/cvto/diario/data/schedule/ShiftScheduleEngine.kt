@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class ShiftKind(val code: String, val label: String) {
     NOTTURNA(code = "NOTTURNA", label = "Guardia notturna"),
     FESTIVA_DIURNA(code = "FESTIVA_DIURNA", label = "Guardia festiva diurna"),
+    DIURNA_SABATO(code = "DIURNA_SABATO", label = "Guardia diurna (Sabato)"),
     SUPPORTO(code = "SUPPORTO", label = "Supporto altra squadra"),
     ASSISTENZA(code = "ASSISTENZA", label = "Assistenza sanitaria");
 
@@ -38,26 +39,41 @@ object ShiftScheduleEngine {
      * 18/11/2026, 27/11/2026, 06/12/2026, 15/12/2026, 24/12/2026...
      */
     const val DEFAULT_SQUAD_NUMBER: Int = 9
+    const val SATURDAY_SQUAD_NUMBER: Int = 10
+    val ALL_SQUADS: List<Int> = (1..9).toList() + SATURDAY_SQUAD_NUMBER
     val DEFAULT_ANCHOR_DATE: LocalDate = LocalDate.of(2026, 12, 6)
 
     val FESTIVO_DIURNO_START: LocalTime = LocalTime.of(8, 0)
     val FESTIVO_DIURNO_END: LocalTime = LocalTime.of(19, 0)
 
+    fun normalizeSquadNumber(squadNumber: Int): Int =
+        if (squadNumber == SATURDAY_SQUAD_NUMBER) SATURDAY_SQUAD_NUMBER else squadNumber.coerceIn(1, 9)
+
+    fun isSaturdaySquad(squadNumber: Int): Boolean = squadNumber == SATURDAY_SQUAD_NUMBER
+
+    fun squadLabel(squadNumber: Int): String =
+        if (isSaturdaySquad(squadNumber)) "Squadra del sabato" else "Squadra ${squadNumber.coerceIn(1, 9)}"
+
+    fun squadShortLabel(squadNumber: Int): String =
+        if (isSaturdaySquad(squadNumber)) "Sq. Sabato" else "Sq. ${squadNumber.coerceIn(1, 9)}"
+
+    fun nightSquadOnDate(date: LocalDate): Int = squadNumberForAnchor(date)
+
     val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     val dateFormatterIt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
-    private val FIXED_HOLIDAYS: Set<Pair<Int, Int>> = setOf(
-        1 to 1,   // Capodanno
-        1 to 6,   // Epifania
-        4 to 25,  // Liberazione
-        5 to 1,   // Festa dei Lavoratori
-        6 to 2,   // Festa della Repubblica
-        6 to 24,  // San Giovanni (Patrono di Torino)
-        8 to 15,  // Ferragosto
-        11 to 1,  // Tutti i Santi
-        12 to 8,  // Immacolata Concezione
-        12 to 25, // Natale
-        12 to 26  // Santo Stefano
+    private val FIXED_HOLIDAYS: Set<Int> = setOf(
+        101,  // Capodanno
+        106,  // Epifania
+        425,  // Liberazione
+        501,  // Festa dei Lavoratori
+        602,  // Festa della Repubblica
+        624,  // San Giovanni (Patrono di Torino)
+        815,  // Ferragosto
+        1101, // Tutti i Santi
+        1208, // Immacolata Concezione
+        1225, // Natale
+        1226  // Santo Stefano
     )
 
     private val easterCache = ConcurrentHashMap<Int, LocalDate>()
@@ -68,7 +84,7 @@ object ShiftScheduleEngine {
     fun isFestivo(date: LocalDate): Boolean {
         if (date.dayOfWeek == DayOfWeek.SUNDAY) return true
 
-        val monthDay = date.monthValue to date.dayOfMonth
+        val monthDay = date.monthValue * 100 + date.dayOfMonth
         if (monthDay in FIXED_HOLIDAYS) return true
 
         val easter = easterSunday(date.year)
@@ -79,7 +95,7 @@ object ShiftScheduleEngine {
     /**
      * Ritorna true se la notte appartiene al turno della squadra (1 notte ogni 9 giorni, 8 di riposo).
      */
-    fun isNightShiftDate(date: LocalDate, anchorDate: LocalDate = DEFAULT_ANCHOR_DATE): Boolean {
+    private fun isNightShiftDate(date: LocalDate, anchorDate: LocalDate = DEFAULT_ANCHOR_DATE): Boolean {
         val diff = ChronoUnit.DAYS.between(anchorDate, date)
         val mod = ((diff % 9L) + 9L) % 9L
         return mod == 0L
@@ -104,7 +120,16 @@ object ShiftScheduleEngine {
         return start to end
     }
 
+    fun calculateSaturdayShiftHours(date: LocalDate): Pair<LocalTime, LocalTime> {
+        return if (isFestivo(date)) {
+            FESTIVO_DIURNO_START to FESTIVO_DIURNO_END
+        } else {
+            LocalTime.of(7, 0) to LocalTime.of(20, 0)
+        }
+    }
+
     fun anchorDateForSquad(squadNumber: Int): LocalDate {
+        if (isSaturdaySquad(squadNumber)) return DEFAULT_ANCHOR_DATE
         val sq = squadNumber.coerceIn(1, 9)
         val offsetDays = (sq % 9).toLong()
         return DEFAULT_ANCHOR_DATE.plusDays(offsetDays)
@@ -116,7 +141,7 @@ object ShiftScheduleEngine {
         return if (mod == 0) 9 else mod
     }
 
-    fun scheduledNightForDate(
+    private fun scheduledNightForDate(
         date: LocalDate,
         anchorDate: LocalDate = DEFAULT_ANCHOR_DATE
     ): ScheduledShiftCandidate? {
@@ -130,31 +155,48 @@ object ShiftScheduleEngine {
         )
     }
 
-    fun upcomingScheduledNights(
+    fun scheduledShiftForDate(
+        date: LocalDate,
+        squadNumber: Int
+    ): ScheduledShiftCandidate? {
+        if (isSaturdaySquad(squadNumber)) {
+            if (date.dayOfWeek != DayOfWeek.SATURDAY) return null
+            val (start, end) = calculateSaturdayShiftHours(date)
+            return ScheduledShiftCandidate(
+                date = date,
+                kind = ShiftKind.DIURNA_SABATO,
+                startTime = start,
+                endTime = end
+            )
+        }
+        return scheduledNightForDate(date, anchorDateForSquad(squadNumber))
+    }
+
+    fun upcomingScheduledShifts(
         fromDate: LocalDate,
         count: Int,
-        anchorDate: LocalDate = DEFAULT_ANCHOR_DATE
+        squadNumber: Int
     ): List<ScheduledShiftCandidate> {
         val result = mutableListOf<ScheduledShiftCandidate>()
         var cursor = fromDate
         var guard = 0
         while (result.size < count && guard < 365) {
-            scheduledNightForDate(cursor, anchorDate)?.let { result.add(it) }
+            scheduledShiftForDate(cursor, squadNumber)?.let { result.add(it) }
             cursor = cursor.plusDays(1)
             guard++
         }
         return result
     }
 
-    fun scheduledNightsInMonth(
+    fun scheduledShiftsInMonth(
         yearMonth: YearMonth,
-        anchorDate: LocalDate = DEFAULT_ANCHOR_DATE
+        squadNumber: Int
     ): Map<LocalDate, ScheduledShiftCandidate> {
         val result = linkedMapOf<LocalDate, ScheduledShiftCandidate>()
         val daysInMonth = yearMonth.lengthOfMonth()
         for (day in 1..daysInMonth) {
             val date = yearMonth.atDay(day)
-            scheduledNightForDate(date, anchorDate)?.let { result[date] = it }
+            scheduledShiftForDate(date, squadNumber)?.let { result[date] = it }
         }
         return result
     }

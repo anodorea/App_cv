@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,6 +48,7 @@ object WrappedPngRenderer {
     private const val CONTENT_W = BASE_WIDTH - MARGIN_X * 2f
     private const val CARD_GAP = 22f
     private const val BOTTOM_PADDING = 52f
+    private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ITALY)
 
     private val darkPalette = WrappedPalette(
         bgTop = Color.rgb(10, 22, 16),
@@ -119,44 +121,49 @@ object WrappedPngRenderer {
         val height = (totalHeight * safeScale).toInt().coerceAtLeast(1)
 
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        if (safeScale != 1f) {
-            canvas.scale(safeScale, safeScale)
-        }
-
-        val palette = if (isDarkTheme) darkPalette else lightPalette
-        drawBackground(canvas, totalHeight, palette)
-        drawHeader(canvas, data, palette)
-        drawHeroTitle(canvas, data, palette)
-
-        var cursorY = 278f
-        cursorY = drawPrimaryKpiRow(canvas, data, cursorY, palette) + CARD_GAP
-
-        val single = data.singleShift
-        if (single != null) {
-            val stripH = singleShiftExtrasHeight(single)
-            if (stripH > 0f) {
-                drawSingleShiftExtrasCard(canvas, single, cursorY, stripH, palette)
-                cursorY += stripH + CARD_GAP
+        try {
+            val canvas = Canvas(bitmap)
+            if (safeScale != 1f) {
+                canvas.scale(safeScale, safeScale)
             }
-            val ivH = interventionsCardHeight(data)
-            drawUnifiedInterventionsCard(canvas, data, cursorY, ivH, palette)
-        } else {
-            val breakdownH = serviceBreakdownCardHeight(data)
-            drawServiceBreakdownCard(canvas, data, cursorY, breakdownH, palette)
-            cursorY += breakdownH + CARD_GAP
 
-            val ivH = interventionsCardHeight(data)
-            drawUnifiedInterventionsCard(canvas, data, cursorY, ivH, palette)
-            cursorY += ivH + CARD_GAP
+            val palette = if (isDarkTheme) darkPalette else lightPalette
+            drawBackground(canvas, totalHeight, palette)
+            drawHeader(canvas, data, palette)
+            drawHeroTitle(canvas, data, palette)
 
-            if (shouldShowTrainingCard(data)) {
-                val trH = trainingCardHeight(data)
-                drawTrainingCard(canvas, data, cursorY, trH, palette)
+            var cursorY = 278f
+            cursorY = drawPrimaryKpiRow(canvas, data, cursorY, palette) + CARD_GAP
+
+            val single = data.singleShift
+            if (single != null) {
+                val stripH = singleShiftExtrasHeight(single)
+                if (stripH > 0f) {
+                    drawSingleShiftExtrasCard(canvas, single, cursorY, stripH, palette)
+                    cursorY += stripH + CARD_GAP
+                }
+                val ivH = interventionsCardHeight(data)
+                drawUnifiedInterventionsCard(canvas, data, cursorY, ivH, palette)
+            } else {
+                val breakdownH = serviceBreakdownCardHeight(data)
+                drawServiceBreakdownCard(canvas, data, cursorY, breakdownH, palette)
+                cursorY += breakdownH + CARD_GAP
+
+                val ivH = interventionsCardHeight(data)
+                drawUnifiedInterventionsCard(canvas, data, cursorY, ivH, palette)
+                cursorY += ivH + CARD_GAP
+
+                if (shouldShowTrainingCard(data)) {
+                    val trH = trainingCardHeight(data)
+                    drawTrainingCard(canvas, data, cursorY, trH, palette)
+                }
             }
-        }
 
-        return bitmap
+            return bitmap
+        } catch (t: Throwable) {
+            bitmap.recycle()
+            throw t
+        }
     }
 
     private fun computeTotalHeight(data: ReportExportData): Int {
@@ -201,7 +208,7 @@ object WrappedPngRenderer {
             stats.avanzataCount > 0 ||
             stats.secondariCount > 0 ||
             data.assistenzaCount > 0
-        return if (hasSegments) 224f else 138f
+        return if (hasSegments) 224f else 156f
     }
 
     private fun interventionsCardHeight(data: ReportExportData): Float {
@@ -286,7 +293,7 @@ object WrappedPngRenderer {
                 append(data.volunteerName)
                 append(" • ")
             }
-            append("Sq. ${data.squadNumber}")
+            append(ShiftScheduleEngine.squadShortLabel(data.squadNumber))
         }
         val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.pillText
@@ -335,7 +342,6 @@ object WrappedPngRenderer {
         val subtitle = if (single != null) {
             "${single.kindLabel}  •  ${single.statusLabel}"
         } else if (data.scope is ReportScope.Total) {
-            val dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("it", "IT"))
             "${data.role.label}  •  al ${data.generatedDate.format(dateFmt)}"
         } else {
             data.role.label
@@ -510,7 +516,7 @@ object WrappedPngRenderer {
             canvas.drawText(
                 "Nessuna postazione assegnata nel periodo",
                 cardRect.left + pad,
-                cardRect.top + 114f,
+                cardRect.top + 136f,
                 metaPaint
             )
         } else {
@@ -758,7 +764,7 @@ object WrappedPngRenderer {
                 p1
             )
             canvas.drawText(
-                ellipsizeText("Qualifica: ${data.role.label} • Squadra ${data.squadNumber}", p2, innerW - 36f),
+                ellipsizeText("Qualifica: ${data.role.label} • ${ShiftScheduleEngine.squadLabel(data.squadNumber)}", p2, innerW - 36f),
                 emptyBox.left + 18f,
                 emptyBox.top + 66f,
                 p2
@@ -798,11 +804,11 @@ object WrappedPngRenderer {
                     statusPaint
                 )
 
-                val expiryText = "Scad. ${cert.expiryDateFormatted}"
                 val expiryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = palette.textSecondary
                     textSize = 19f
                 }
+                val expiryText = ellipsizeText("Scad. ${cert.expiryDateFormatted}", expiryPaint, 220f)
                 val expiryW = expiryPaint.measureText(expiryText)
                 val expiryX = statusRect.left - 14f - expiryW
                 canvas.drawText(expiryText, expiryX, rowRect.centerY() + 7f, expiryPaint)
@@ -985,8 +991,7 @@ object WrappedPngRenderer {
         var high = text.length
         while (low < high) {
             val mid = (low + high + 1) / 2
-            val candidate = text.substring(0, mid)
-            if (paint.measureText(candidate) + ellipsisW <= maxWidth) {
+            if (paint.measureText(text, 0, mid) + ellipsisW <= maxWidth) {
                 low = mid
             } else {
                 high = mid - 1

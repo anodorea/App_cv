@@ -41,22 +41,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ProcedureCode
+import it.cvto.diario.data.catalog.VitalAgeGroup
+import it.cvto.diario.data.catalog.VitalBandRow
+import it.cvto.diario.data.catalog.VitalCategory
+import it.cvto.diario.data.catalog.VitalReferenceItem
+import it.cvto.diario.data.catalog.VitalSignsCatalog
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSearchField
 import it.cvto.diario.ui.components.CvSegmentedTabs
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorBaseBlue
+import it.cvto.diario.ui.theme.CvGreenSelected
 
 private enum class ReferenceTab(val label: String) {
     PATHOLOGIES("Patologie"),
     PROCEDURES("Prestazioni"),
-    DYNAMICS_LOCATIONS("Dinamiche/Luoghi")
+    DYNAMICS_LOCATIONS("Dinamiche"),
+    VITALS("Parametri")
 }
 
 @Composable
@@ -66,6 +75,7 @@ fun CodiciReferenceScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var activeTab by remember { mutableStateOf(ReferenceTab.PATHOLOGIES) }
+    var selectedAgeGroup by remember { mutableStateOf(VitalAgeGroup.ADULT) }
     var expandedClasses by remember { mutableStateOf(setOf<String>()) }
     var expandedPathologies by remember { mutableStateOf(setOf<String>()) }
 
@@ -97,6 +107,26 @@ fun CodiciReferenceScreen(
             q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
         }
     }
+    val filteredVitals = remember(q, selectedAgeGroup) {
+        VitalSignsCatalog.items.filter { item ->
+            if (item.onlyPediatric && selectedAgeGroup == VitalAgeGroup.ADULT && q.isEmpty()) {
+                return@filter false
+            }
+            q.isEmpty() ||
+                item.name.contains(q, true) ||
+                item.shortCode.contains(q, true) ||
+                item.unit.contains(q, true) ||
+                item.adultRange.contains(q, true) ||
+                item.adultNotes.contains(q, true) ||
+                item.pediatricNotes.contains(q, true) ||
+                item.adultBands.any { it.label.contains(q, true) || it.range.contains(q, true) } ||
+                item.pediatricBands.any { it.label.contains(q, true) || it.range.contains(q, true) }
+        }
+    }
+    val (vitalItems, scaleItems) = remember(filteredVitals) {
+        filteredVitals.partition { it.category == VitalCategory.VITALS }
+    }
+    val ageOptions = remember { VitalAgeGroup.entries.map { it to it.label } }
 
     Column(modifier = modifier.fillMaxSize()) {
         CvCompactTopBar(
@@ -114,10 +144,11 @@ fun CodiciReferenceScreen(
             CvSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = "Cerca codice, patologia o prestazione..."
+                placeholder = "Cerca codice, patologia, prestazione o parametro..."
             )
+            val tabOptions = remember { ReferenceTab.entries.map { it to it.label } }
             CvSegmentedTabs(
-                options = ReferenceTab.entries.map { it to it.label },
+                options = tabOptions,
                 selected = activeTab,
                 onSelect = { activeTab = it }
             )
@@ -325,48 +356,107 @@ fun CodiciReferenceScreen(
                     }
 
                     ReferenceTab.PROCEDURES -> {
-                        items(filteredProcs, key = { it.code }) { proc ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                tonalElevation = 1.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    ProcedureRefRow(proc = proc)
+                        if (filteredProcs.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Nessuna prestazione trovata per \"$q\".",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        } else {
+                            items(filteredProcs, key = { it.code }) { proc ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    tonalElevation = 1.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        ProcedureRefRow(proc = proc)
+                                    }
                                 }
                             }
                         }
                     }
 
                     ReferenceTab.DYNAMICS_LOCATIONS -> {
-                        item {
-                            Text(
-                                text = "Località 118 (Lettere)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                tonalElevation = 2.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    filteredLocs.forEach { loc ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (filteredLocs.isEmpty() && filteredDyns.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Nessuna località o dinamica trovata per \"$q\".",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        } else {
+                            if (filteredLocs.isNotEmpty()) {
+                                item {
+                                    Text(
+                                        text = "Località 118 (Lettere)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        tonalElevation = 2.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            filteredLocs.forEach { loc ->
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        text = loc.code,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.width(32.dp)
+                                                    )
+                                                    Text(
+                                                        text = loc.label,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (filteredDyns.isNotEmpty()) {
+                                item {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Dinamiche riscontrate (Tab. C)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                items(filteredDyns, key = { it.code }) { dyn ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        tonalElevation = 1.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text(
-                                                text = loc.code,
-                                                style = MaterialTheme.typography.titleSmall,
+                                                text = dyn.code,
+                                                style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.width(32.dp)
+                                                modifier = Modifier.width(36.dp)
                                             )
                                             Text(
-                                                text = loc.label,
+                                                text = dyn.label,
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                         }
@@ -374,42 +464,220 @@ fun CodiciReferenceScreen(
                                 }
                             }
                         }
+                    }
 
-                        item {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Dinamiche riscontrate (Tab. C)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                    ReferenceTab.VITALS -> {
+                        item(key = "vitals_age_tabs") {
+                            CvSegmentedTabs(
+                                options = ageOptions,
+                                selected = selectedAgeGroup,
+                                onSelect = { selectedAgeGroup = it }
                             )
                         }
-                        items(filteredDyns, key = { it.code }) { dyn ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                tonalElevation = 1.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                        if (filteredVitals.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Nessun parametro trovato per \"$q\".",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        } else {
+                            if (vitalItems.isNotEmpty()) {
+                                item(key = "vitals_header") {
                                     Text(
-                                        text = dyn.code,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.width(36.dp)
-                                    )
-                                    Text(
-                                        text = dyn.label,
-                                        style = MaterialTheme.typography.bodySmall
+                                        text = VitalCategory.VITALS.label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
+                                items(vitalItems, key = { it.id }) { item ->
+                                    VitalReferenceCard(
+                                        item = item,
+                                        ageGroup = selectedAgeGroup
+                                    )
+                                }
+                            }
+                            if (scaleItems.isNotEmpty()) {
+                                item(key = "scales_header") {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = VitalCategory.SCALES.label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                items(scaleItems, key = { it.id }) { item ->
+                                    VitalReferenceCard(
+                                        item = item,
+                                        ageGroup = selectedAgeGroup
+                                    )
+                                }
+                            }
+                            item(key = "vitals_footer_note") {
+                                Text(
+                                    text = "Valori indicativi di riferimento 118/IRC; valutare sempre il contesto clinico.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
                             }
                         }
                     }
                 }
                 item { Spacer(modifier = Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VitalReferenceCard(
+    item: VitalReferenceItem,
+    ageGroup: VitalAgeGroup
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        tonalElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(cvSpring())
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = CvGreenSelected
+                    ) {
+                        Text(
+                            text = item.shortCode,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = item.unit,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            AnimatedContent(
+                targetState = ageGroup,
+                transitionSpec = {
+                    fadeIn(tween(200, easing = CvMotionEasing)) togetherWith
+                        fadeOut(tween(120))
+                },
+                label = "vitalAgeAnim_${item.id}"
+            ) { group ->
+                val showPediatric = group == VitalAgeGroup.PEDIATRIC || item.onlyPediatric
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!showPediatric) {
+                        if (item.adultBands.isNotEmpty()) {
+                            VitalBandsTable(bands = item.adultBands)
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Valore ideale",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = item.adultRange,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = item.adultNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        VitalBandsTable(bands = item.pediatricBands)
+                        Text(
+                            text = item.pediatricNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VitalBandsTable(bands: List<VitalBandRow>) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            bands.forEachIndexed { idx, band ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = band.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(0.45f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = band.range,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(0.55f)
+                    )
+                }
+                if (idx < bands.lastIndex) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                    )
+                }
             }
         }
     }

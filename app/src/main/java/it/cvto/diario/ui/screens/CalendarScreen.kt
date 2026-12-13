@@ -75,6 +75,7 @@ import it.cvto.diario.ui.theme.ColorGrayShiftDark
 import it.cvto.diario.ui.theme.pastelGridBgColor
 import it.cvto.diario.ui.theme.serviceBucketColor
 import it.cvto.diario.ui.viewmodel.DiarioUiState
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -99,17 +100,18 @@ fun CalendarScreen(
     onOpenSavedShift: (Long) -> Unit,
     onOpenOrCreateScheduled: (LocalDate, ShiftKind, LocalTime, LocalTime) -> Unit,
     onCreateExtraShift: (LocalDate, ShiftKind, LocalTime, LocalTime, String) -> Unit,
-    onCreateAssistenza: (LocalDate, String, String, LocalTime, LocalTime) -> Unit,
+    onCreateAssistenza: (LocalDate, String, String, String, LocalTime, LocalTime) -> Unit,
     onMarkNightSkipped: (LocalDate, ShiftKind, LocalTime, LocalTime) -> Unit,
     onClearSkippedShift: (ShiftEntity, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var currentMonth by remember { mutableStateOf(YearMonth.now()) }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var currentMonth by remember { mutableStateOf(YearMonth.from(state.currentDate)) }
+    var selectedDate by remember { mutableStateOf(state.currentDate) }
     var addDialogInitialKind by remember { mutableStateOf<ShiftKind?>(null) }
     var showAssistenzaDialog by remember { mutableStateOf(false) }
 
-    val italianLocale = remember { Locale("it", "IT") }
+    val dayHeaders = remember { listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom") }
+    val italianLocale = Locale.ITALY
     val monthTitleFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy", italianLocale) }
     val selectedDayFmt = remember { DateTimeFormatter.ofPattern("EEEE dd MMMM yyyy", italianLocale) }
 
@@ -134,7 +136,7 @@ fun CalendarScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Squadra ${state.settings.squadNumber}",
+                            text = ShiftScheduleEngine.squadLabel(state.settings.squadNumber),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -148,7 +150,7 @@ fun CalendarScreen(
 
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom").forEach { d ->
+                    dayHeaders.forEach { d ->
                         Text(
                             text = d,
                             modifier = Modifier.weight(1f),
@@ -173,8 +175,8 @@ fun CalendarScreen(
                     },
                     label = "calMonthAnim"
                 ) { monthToDraw ->
-                    val monthNights = remember(monthToDraw, state.settings.anchorDate) {
-                        ShiftScheduleEngine.scheduledNightsInMonth(monthToDraw, state.settings.anchorDate)
+                    val monthShifts = remember(monthToDraw, state.settings.squadNumber) {
+                        ShiftScheduleEngine.scheduledShiftsInMonth(monthToDraw, state.settings.squadNumber)
                     }
                     val firstOfMonth = monthToDraw.atDay(1)
                     val leadingEmpty = firstOfMonth.dayOfWeek.value - 1
@@ -189,7 +191,7 @@ fun CalendarScreen(
                     val cells = remember(
                         monthToDraw,
                         state.shiftsByDate,
-                        state.settings.anchorDate,
+                        state.settings.squadNumber,
                         today,
                         isDarkTheme,
                         nonShiftCellBg,
@@ -205,7 +207,7 @@ fun CalendarScreen(
                         (1..daysInMonth).map { dayNum ->
                             val date = monthToDraw.atDay(dayNum)
                             val savedShifts = state.shiftsByDate[date].orEmpty()
-                            val autoNight = monthNights[date]
+                            val autoShift = monthShifts[date]
                             val isToday = date == today
                             val isFestivo = ShiftScheduleEngine.isFestivo(date)
                             val dayBuckets = if (savedShifts.isNotEmpty()) {
@@ -214,20 +216,22 @@ fun CalendarScreen(
                                 emptyList()
                             }
                             val nonAssShifts = savedShifts.filterNot { it.isAssistenza }
-                            val isFutureAuto = nonAssShifts.isEmpty() && autoNight != null && date.isAfter(today)
-                            val isPastUnassigned = (nonAssShifts.isNotEmpty() && dayBuckets.isEmpty()) ||
-                                (nonAssShifts.isEmpty() && autoNight != null && !date.isAfter(today))
+                            val hasSkippedNonAss = nonAssShifts.any { it.shift.status == ShiftStatus.SALTATA.code }
+                            val isFutureScheduled = dayBuckets.isEmpty() && !hasSkippedNonAss && date.isAfter(today) &&
+                                (autoShift != null || nonAssShifts.isNotEmpty())
+                            val isPastUnassigned = dayBuckets.isEmpty() && !isFutureScheduled &&
+                                (nonAssShifts.isNotEmpty() || (autoShift != null && !date.isAfter(today)))
                             val primaryColor = when {
                                 dayBuckets.isNotEmpty() -> serviceBucketColor(dayBuckets[0], isDarkTheme)
                                 isPastUnassigned -> grayColor
-                                isFutureAuto -> futureBgColor
+                                isFutureScheduled -> futureBgColor
                                 isToday -> todayNeutralBg
                                 else -> nonShiftCellBg
                             }
                             val secondaryColor = dayBuckets.getOrNull(1)?.let {
                                 serviceBucketColor(it, isDarkTheme)
                             }
-                            val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureAuto
+                            val isShiftDay = dayBuckets.isNotEmpty() || isPastUnassigned || isFutureScheduled
                             val dayTextColor = when {
                                 dayBuckets.isNotEmpty() -> Color.White
                                 isPastUnassigned -> pastUnassignedTextColor
@@ -245,7 +249,7 @@ fun CalendarScreen(
                                 secondaryColor = secondaryColor,
                                 textColor = dayTextColor,
                                 dotColor = dotColor,
-                                hasBorderByDefault = isFutureAuto || isToday,
+                                hasBorderByDefault = isToday,
                                 isBoldByDefault = isToday || isShiftDay
                             )
                         }
@@ -346,9 +350,8 @@ fun CalendarScreen(
                         label = "Assistenza"
                     )
                     CalLegendDot(
-                        color = MaterialTheme.colorScheme.primary,
-                        label = "Futura",
-                        outlined = true
+                        color = if (isDarkTheme) ColorFutureShiftDark else ColorFutureShift,
+                        label = "Futura"
                     )
                     CalLegendDot(
                         color = pastelGridBgColor(ShiftGridCategory.GRAY_UNASSIGNED_OR_ABSENT, isDarkTheme, empty),
@@ -376,7 +379,7 @@ fun CalendarScreen(
                         label = "calDayDetailAnim"
                     ) { day ->
                         val savedForDay = state.shiftsByDate[day].orEmpty()
-                        val autoNight = ShiftScheduleEngine.scheduledNightForDate(day, state.settings.anchorDate)
+                        val autoShift = ShiftScheduleEngine.scheduledShiftForDate(day, state.settings.squadNumber)
 
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -425,9 +428,11 @@ fun CalendarScreen(
                                                         fontWeight = FontWeight.SemiBold
                                                     )
                                                 }
+                                                val locPart = if (bundle.eventLocation.isNotBlank()) " • ${bundle.eventLocation}" else ""
                                                 Text(
                                                     text = "${bundle.shift.startTime} – ${bundle.shift.endTime}" +
-                                                        if (stCode.isNotBlank()) " • Postazione $stCode" else "",
+                                                        (if (stCode.isNotBlank()) " • Postazione $stCode" else "") +
+                                                        locPart,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -450,10 +455,17 @@ fun CalendarScreen(
                                             ""
                                         }
                                         val hasDetails = bundle.stations.isNotEmpty() || bundle.interventions.isNotEmpty()
-                                        val shiftAccent = resolveDayServiceBuckets(listOf(bundle))
-                                            .firstOrNull()
+                                        val firstDayBucket = remember(bundle) {
+                                            resolveDayServiceBuckets(listOf(bundle)).firstOrNull()
+                                        }
+                                        val shiftAccent = firstDayBucket
                                             ?.let { serviceBucketColor(it, isDarkTheme) }
                                             ?: MaterialTheme.colorScheme.primary
+                                        val shiftBadgeTextColor = if (firstDayBucket == null) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            Color.White
+                                        }
                                         Surface(
                                             shape = RoundedCornerShape(12.dp),
                                             color = shiftAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
@@ -474,7 +486,7 @@ fun CalendarScreen(
                                                     ) {
                                                         Text(
                                                             text = kindText,
-                                                            color = Color.White,
+                                                            color = shiftBadgeTextColor,
                                                             style = MaterialTheme.typography.labelSmall,
                                                             fontWeight = FontWeight.Bold,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -520,7 +532,7 @@ fun CalendarScreen(
                                 }
                             }
 
-                            if (autoNight != null && savedForDay.none { it.shift.kind == autoNight.kind.code }) {
+                            if (autoShift != null && savedForDay.none { it.shift.kind == autoShift.kind.code }) {
                                 val timeFmt = ShiftScheduleEngine.timeFormatter
                                 val autoAccent = MaterialTheme.colorScheme.primary
                                 Surface(
@@ -543,20 +555,20 @@ fun CalendarScreen(
                                             ) {
                                                 Text(
                                                     text = "Turnazione",
-                                                    color = Color.White,
+                                                    color = MaterialTheme.colorScheme.onPrimary,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                 )
                                             }
                                             Text(
-                                                text = autoNight.kind.label,
+                                                text = autoShift.kind.label,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                         Text(
-                                            text = "Orario ufficiale: ${autoNight.startTime.format(timeFmt)} – ${autoNight.endTime.format(timeFmt)}",
+                                            text = "Orario ufficiale: ${autoShift.startTime.format(timeFmt)} – ${autoShift.endTime.format(timeFmt)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -565,9 +577,9 @@ fun CalendarScreen(
                                                 onClick = {
                                                     onOpenOrCreateScheduled(
                                                         day,
-                                                        autoNight.kind,
-                                                        autoNight.startTime,
-                                                        autoNight.endTime
+                                                        autoShift.kind,
+                                                        autoShift.startTime,
+                                                        autoShift.endTime
                                                     )
                                                 }
                                             ) {
@@ -577,9 +589,9 @@ fun CalendarScreen(
                                                 onClick = {
                                                     onMarkNightSkipped(
                                                         day,
-                                                        autoNight.kind,
-                                                        autoNight.startTime,
-                                                        autoNight.endTime
+                                                        autoShift.kind,
+                                                        autoShift.startTime,
+                                                        autoShift.endTime
                                                     )
                                                 }
                                             ) {
@@ -590,9 +602,15 @@ fun CalendarScreen(
                                 }
                             }
 
-                            if (savedForDay.isEmpty() && autoNight == null) {
+                            if (savedForDay.isEmpty() && autoShift == null) {
+                                val nightSquad = ShiftScheduleEngine.nightSquadOnDate(day)
+                                val turnInfo = if (day.dayOfWeek == DayOfWeek.SATURDAY) {
+                                    "In turno: Squadra del sabato (diurna) • Squadra $nightSquad (notturna)"
+                                } else {
+                                    "In turno: Squadra $nightSquad"
+                                }
                                 Text(
-                                    text = "Giorno di riposo nella turnazione a 9 squadre.",
+                                    text = turnInfo,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -647,28 +665,22 @@ fun CalendarScreen(
         AddAssistenzaDialog(
             date = selectedDate,
             onDismiss = { showAssistenzaDialog = false },
-            onConfirm = { eventName, postazione, start, end ->
+            onConfirm = { eventName, location, postazione, start, end ->
                 showAssistenzaDialog = false
-                onCreateAssistenza(selectedDate, eventName, postazione, start, end)
+                onCreateAssistenza(selectedDate, eventName, location, postazione, start, end)
             }
         )
     }
 }
 
 @Composable
-private fun CalLegendDot(color: Color, label: String, outlined: Boolean = false) {
+private fun CalLegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
                 .size(10.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .then(
-                    if (outlined) {
-                        Modifier.border(1.4.dp, color, RoundedCornerShape(3.dp))
-                    } else {
-                        Modifier.background(color)
-                    }
-                )
+                .background(color)
         )
         Spacer(modifier = Modifier.width(3.dp))
         Text(text = label, style = MaterialTheme.typography.labelSmall)
@@ -687,7 +699,7 @@ private fun AddFestiveOrSupportDialog(
     val defaultNight = remember(date) { ShiftScheduleEngine.calculateNightShiftHours(date) }
 
     var selectedKind by remember(initialKind) { mutableStateOf(initialKind) }
-    var selectedSquadNumber by remember { mutableStateOf(1) }
+    var selectedSquadNumber by remember(date) { mutableStateOf(ShiftScheduleEngine.nightSquadOnDate(date)) }
     var startText by remember(initialKind, date) {
         mutableStateOf(
             if (initialKind == ShiftKind.FESTIVA_DIURNA) "08:00"
@@ -721,8 +733,13 @@ private fun AddFestiveOrSupportDialog(
                         selected = selectedKind == ShiftKind.SUPPORTO,
                         onClick = {
                             selectedKind = ShiftKind.SUPPORTO
-                            startText = defaultNight.first.format(timeFmt)
-                            endText = defaultNight.second.format(timeFmt)
+                            val (s, e) = if (ShiftScheduleEngine.isSaturdaySquad(selectedSquadNumber)) {
+                                ShiftScheduleEngine.calculateSaturdayShiftHours(date)
+                            } else {
+                                defaultNight
+                            }
+                            startText = s.format(timeFmt)
+                            endText = e.format(timeFmt)
                         },
                         label = { Text("Supporto squadra") }
                     )
@@ -734,11 +751,20 @@ private fun AddFestiveOrSupportDialog(
                         style = MaterialTheme.typography.labelMedium
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (1..9).forEach { sq ->
+                        ShiftScheduleEngine.ALL_SQUADS.forEach { sq ->
                             FilterChip(
                                 selected = selectedSquadNumber == sq,
-                                onClick = { selectedSquadNumber = sq },
-                                label = { Text("Sq. $sq") }
+                                onClick = {
+                                    selectedSquadNumber = sq
+                                    val (s, e) = if (ShiftScheduleEngine.isSaturdaySquad(sq)) {
+                                        ShiftScheduleEngine.calculateSaturdayShiftHours(date)
+                                    } else {
+                                        defaultNight
+                                    }
+                                    startText = s.format(timeFmt)
+                                    endText = e.format(timeFmt)
+                                },
+                                label = { Text(ShiftScheduleEngine.squadShortLabel(sq)) }
                             )
                         }
                     }
@@ -774,7 +800,7 @@ private fun AddFestiveOrSupportDialog(
                         errorMsg = "Inserisci gli orari nel formato HH:mm (es. 08:00)"
                     } else {
                         val squadLabel = if (selectedKind == ShiftKind.SUPPORTO) {
-                            "Squadra $selectedSquadNumber"
+                            ShiftScheduleEngine.squadLabel(selectedSquadNumber)
                         } else {
                             ""
                         }
@@ -798,10 +824,11 @@ private fun AddFestiveOrSupportDialog(
 private fun AddAssistenzaDialog(
     date: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (String, String, LocalTime, LocalTime) -> Unit
+    onConfirm: (String, String, String, LocalTime, LocalTime) -> Unit
 ) {
     val timeFmt = ShiftScheduleEngine.timeFormatter
     var eventName by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
     var selectedStation by remember { mutableStateOf(CvTorinoCatalog.assistenzaStations.first()) }
     var startText by remember { mutableStateOf("08:00") }
     var endText by remember { mutableStateOf("18:00") }
@@ -817,6 +844,14 @@ private fun AddAssistenzaDialog(
                     onValueChange = { eventName = it; errorMsg = null },
                     label = { Text("Evento") },
                     placeholder = { Text("es. Concerto, Maratona, Partita") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("Luogo (opzionale)") },
+                    placeholder = { Text("es. Stadio Olimpico, Piazza Castello") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -862,7 +897,7 @@ private fun AddAssistenzaDialog(
                     when {
                         eventName.isBlank() -> errorMsg = "Inserisci il nome dell'evento"
                         s == null || e == null -> errorMsg = "Inserisci gli orari nel formato HH:mm (es. 08:00)"
-                        else -> onConfirm(eventName.trim(), selectedStation, s, e)
+                        else -> onConfirm(eventName.trim(), location.trim(), selectedStation, s, e)
                     }
                 }
             ) {

@@ -58,6 +58,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,15 +78,18 @@ import it.cvto.diario.data.export.ReportExportBuilder
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.schedule.NextShiftResolver
+import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.notifications.ShiftReminderManager
 import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
+import it.cvto.diario.ui.components.CvSegmentedTabs
 import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.viewmodel.AppThemeMode
 import it.cvto.diario.ui.viewmodel.DiarioUiState
+import it.cvto.diario.ui.viewmodel.HomeSummaryPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +102,7 @@ fun SettingsScreen(
     state: DiarioUiState,
     onBack: () -> Unit,
     onUpdateThemeMode: (AppThemeMode) -> Unit,
+    onUpdateHomeSummaryPeriod: (HomeSummaryPeriod) -> Unit,
     onUpdateUserName: (String) -> Unit,
     onUpdateSquadNumber: (Int) -> Unit,
     onUpdateUserRole: (VolontarioRole) -> Unit,
@@ -116,7 +121,12 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     var backupFeedback by remember { mutableStateOf<String?>(null) }
-    var userNameInput by remember(state.settings.userName) { mutableStateOf(state.settings.userName) }
+    var userNameInput by remember { mutableStateOf(state.settings.userName) }
+    LaunchedEffect(state.settings.userName) {
+        if (userNameInput.trim() != state.settings.userName) {
+            userNameInput = state.settings.userName
+        }
+    }
     var permissionDeniedNotice by remember { mutableStateOf(false) }
     var pendingNotifyTarget by remember { mutableStateOf<String?>(null) }
     var showTppConfigDialog by remember { mutableStateOf(false) }
@@ -171,7 +181,9 @@ fun SettingsScreen(
         if (uri != null) {
             scope.launch {
                 val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
                 }
                 if (raw == null) {
                     backupFeedback = "Impossibile leggere il file selezionato."
@@ -267,7 +279,7 @@ fun SettingsScreen(
                                         )
                                     }
                                     Text(
-                                        text = "Squadra ${state.settings.squadNumber}",
+                                        text = ShiftScheduleEngine.squadLabel(state.settings.squadNumber),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -308,7 +320,7 @@ fun SettingsScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            text = "Squadra ${state.settings.squadNumber}",
+                                            text = ShiftScheduleEngine.squadLabel(state.settings.squadNumber),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -319,11 +331,11 @@ fun SettingsScreen(
                                         expanded = squadMenuExpanded,
                                         onDismissRequest = { squadMenuExpanded = false }
                                     ) {
-                                        (1..9).forEach { sq ->
+                                        ShiftScheduleEngine.ALL_SQUADS.forEach { sq ->
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        text = "Squadra $sq",
+                                                        text = ShiftScheduleEngine.squadLabel(sq),
                                                         fontWeight = if (state.settings.squadNumber == sq) {
                                                             FontWeight.Bold
                                                         } else {
@@ -652,12 +664,38 @@ fun SettingsScreen(
                 }
             }
 
+            // 4b. Periodo riepilogo Home
+            item {
+                val periodOptions = remember { HomeSummaryPeriod.entries.map { it to it.label } }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Periodo riepilogo Home",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        CvSegmentedTabs(
+                            options = periodOptions,
+                            selected = state.settings.homeSummaryPeriod,
+                            onSelect = onUpdateHomeSummaryPeriod
+                        )
+                    }
+                }
+            }
+
             // 5. Notifiche (pre-guardia + scadenza brevetti/tessere)
             item {
                 val notifyEnabled = state.settings.preShiftNotifyEnabled
                 val expiryEnabled = state.settings.expiryNotifyEnabled
-                val leadOptions = listOf(30, 60, 120, 180)
-                val expiryLeadOptions = listOf(7, 14, 30, 60)
+                val leadOptions = remember { listOf(30, 60, 120, 180) }
+                val expiryLeadOptions = remember { listOf(7, 14, 30, 60) }
 
                 fun handlePreShiftToggle(checked: Boolean) {
                     if (!checked) {
@@ -827,7 +865,7 @@ fun SettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
-                                    val fileName = "profilo_cv_torino_${LocalDate.now()}.json"
+                                    val fileName = "profilo_cv_torino_${state.currentDate}.json"
                                     exportLauncher.launch(fileName)
                                 },
                                 modifier = Modifier.weight(1f)
@@ -844,11 +882,14 @@ fun SettingsScreen(
                             }
                         }
                         backupFeedback?.let { msg ->
+                            val isErr = msg.startsWith("Errore") ||
+                                msg.startsWith("File non valido") ||
+                                msg.startsWith("Impossibile")
                             Text(
                                 text = msg,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = if (isErr) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -896,6 +937,7 @@ fun SettingsScreen(
         TppConfigDialog(
             initialExtraHours = state.settings.tppExtraHours,
             initialStartDateIso = state.settings.tppStartDateIso,
+            today = state.currentDate,
             onDismiss = { showTppConfigDialog = false },
             onConfirm = { extraHours, startDateIso ->
                 onUpdateTppConfig(extraHours, startDateIso)
@@ -918,6 +960,7 @@ fun SettingsScreen(
 private fun TppConfigDialog(
     initialExtraHours: Int,
     initialStartDateIso: String,
+    today: LocalDate,
     onDismiss: () -> Unit,
     onConfirm: (extraHours: Int, startDateIso: String) -> Unit
 ) {
@@ -958,9 +1001,10 @@ private fun TppConfigDialog(
                         onClick = { startDateText = "" },
                         label = { Text("Tutte") }
                     )
+                    val todayIso = today.toString()
                     FilterChip(
-                        selected = startDateText == LocalDate.now().toString(),
-                        onClick = { startDateText = LocalDate.now().toString() },
+                        selected = startDateText == todayIso,
+                        onClick = { startDateText = todayIso },
                         label = { Text("Da oggi") }
                     )
                 }
@@ -969,7 +1013,7 @@ private fun TppConfigDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (isValid && parsedHours != null) {
+                    if (parsedHours != null && dateValid && parsedHours in 0..200) {
                         onConfirm(parsedHours, startDateText.trim())
                     }
                 },

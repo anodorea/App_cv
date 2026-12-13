@@ -86,8 +86,8 @@ object WalletExpiryReminderManager {
         val safeLead = leadDays.coerceIn(1, 180)
 
         var bestTrigger: LocalDateTime? = null
-        var bestCard: WalletCardEntity? = null
         var bestExpiry: LocalDate? = null
+        val matchingTitles = mutableListOf<String>()
 
         for (card in cards) {
             if (card.expiryDateIso.isBlank()) continue
@@ -102,21 +102,29 @@ object WalletExpiryReminderManager {
             }
             if (!candidateTrigger.isAfter(now)) continue
 
+            val title = card.title.ifBlank { "Tessera / Certificato" }
             if (bestTrigger == null || candidateTrigger.isBefore(bestTrigger)) {
                 bestTrigger = candidateTrigger
-                bestCard = card
                 bestExpiry = expiry
+                matchingTitles.clear()
+                matchingTitles.add(title)
+            } else if (candidateTrigger == bestTrigger) {
+                matchingTitles.add(title)
             }
         }
 
         val trigger = bestTrigger ?: return
-        val card = bestCard ?: return
         val expiry = bestExpiry ?: return
+        val distinctTitles = matchingTitles.distinct()
+        val combinedTitle = when {
+            distinctTitles.size <= 2 -> distinctTitles.joinToString(", ")
+            else -> "${distinctTitles[0]}, ${distinctTitles[1]} (+${distinctTitles.size - 2})"
+        }
         val daysLeft = ChronoUnit.DAYS.between(trigger.toLocalDate(), expiry).coerceAtLeast(0L)
 
         val fireIntent = Intent(appContext, ShiftReminderReceiver::class.java).apply {
             action = ACTION_WALLET_EXPIRY_REMINDER
-            putExtra(EXTRA_CARD_TITLE, card.title)
+            putExtra(EXTRA_CARD_TITLE, combinedTitle)
             putExtra(EXTRA_EXPIRY_ISO, expiry.format(dateFmt))
             putExtra(EXTRA_DAYS_LEFT, daysLeft)
         }
@@ -127,7 +135,9 @@ object WalletExpiryReminderManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val triggerMillis = trigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, firePending)
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, firePending)
+        }
     }
 
     fun showNotification(context: Context, intent: Intent) {
