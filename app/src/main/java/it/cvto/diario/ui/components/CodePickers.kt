@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
+import it.cvto.diario.data.catalog.CodiciSearchEngine
 
 @Composable
 fun SingleCodePickerDialog(
@@ -37,16 +38,31 @@ fun SingleCodePickerDialog(
     items: List<Pair<String, String>>,
     selectedCode: String,
     onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    extraKeywordsProvider: (String) -> String = { "" }
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query, items, selectedCode) {
-        val q = query.trim()
-        val matched = if (q.isEmpty()) items
-        else items.filter {
-            it.first.contains(q, ignoreCase = true) || it.second.contains(q, ignoreCase = true)
+    val q = query.trim()
+    val compiled = remember(q) { CodiciSearchEngine.compileQuery(q) }
+    val filtered = remember(compiled, items, selectedCode, extraKeywordsProvider) {
+        if (compiled.isEmpty) {
+            items.sortedByDescending { selectedCode.isNotBlank() && it.first == selectedCode }
+        } else {
+            items
+                .mapNotNull { entry ->
+                    val score = compiled.score(
+                        code = entry.first,
+                        primaryText = entry.second,
+                        extraKeywords = extraKeywordsProvider(entry.first)
+                    )
+                    if (score > 0) entry to score else null
+                }
+                .sortedWith(
+                    compareByDescending<Pair<Pair<String, String>, Int>> { it.second }
+                        .thenByDescending { selectedCode.isNotBlank() && it.first.first == selectedCode }
+                )
+                .map { it.first }
         }
-        matched.sortedByDescending { selectedCode.isNotBlank() && it.first == selectedCode }
     }
 
     AlertDialog(
@@ -71,6 +87,16 @@ fun SingleCodePickerDialog(
                             }
                         ) {
                             Text("Nessuna selezione")
+                        }
+                    }
+                    if (filtered.isEmpty() && q.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Nessuna voce trovata per \"$q\".",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)
+                            )
                         }
                     }
                     items(filtered, key = { it.first }) { (code, label) ->
@@ -129,11 +155,26 @@ fun FoundPathologyPickerDialog(
         }
     }
 
-    val filtered = remember(query, baseList) {
-        val q = query.trim()
-        if (q.isEmpty()) baseList
-        else baseList.filter {
-            it.code.contains(q, ignoreCase = true) || it.label.contains(q, ignoreCase = true)
+    val q = query.trim()
+    val compiled = remember(q) { CodiciSearchEngine.compileQuery(q) }
+    val filtered = remember(compiled, baseList, selectedCode) {
+        if (compiled.isEmpty) {
+            baseList.sortedByDescending { selectedCode.isNotBlank() && it.code == selectedCode }
+        } else {
+            baseList
+                .mapNotNull { item ->
+                    val score = compiled.score(
+                        code = item.code,
+                        primaryText = item.label,
+                        extraKeywords = CodiciSearchEngine.keywordsForFound(item.code)
+                    )
+                    if (score > 0) item to score else null
+                }
+                .sortedWith(
+                    compareByDescending<Pair<it.cvto.diario.data.catalog.FoundPathology, Int>> { it.second }
+                        .thenByDescending { selectedCode.isNotBlank() && it.first.code == selectedCode }
+                )
+                .map { it.first }
         }
     }
 
@@ -178,6 +219,31 @@ fun FoundPathologyPickerDialog(
                             }
                         ) {
                             Text("Nessuna selezione")
+                        }
+                    }
+                    if (filtered.isEmpty() && q.isNotEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (filterByClass && presumedClassCode.isNotBlank()) {
+                                        "Nessuna patologia trovata nella classe $presumedClassCode per \"$q\"."
+                                    } else {
+                                        "Nessuna patologia trovata per \"$q\"."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (filterByClass && presumedClassCode.isNotBlank()) {
+                                    TextButton(onClick = { filterByClass = false }) {
+                                        Text("Cerca in tutte le classi")
+                                    }
+                                }
+                            }
                         }
                     }
                     items(filtered, key = { it.code }) { item ->
@@ -225,18 +291,33 @@ fun MultiCodePickerDialog(
     selectedCodes: List<String>,
     maxSelections: Int?,
     onConfirm: (List<String>) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    extraKeywordsProvider: (String) -> String = { "" }
 ) {
     var query by remember { mutableStateOf("") }
     var current by remember { mutableStateOf(selectedCodes) }
 
-    val filtered = remember(query, items, selectedCodes) {
-        val q = query.trim()
-        val matched = if (q.isEmpty()) items
-        else items.filter {
-            it.first.contains(q, ignoreCase = true) || it.second.contains(q, ignoreCase = true)
+    val q = query.trim()
+    val compiled = remember(q) { CodiciSearchEngine.compileQuery(q) }
+    val filtered = remember(compiled, items, selectedCodes, extraKeywordsProvider) {
+        if (compiled.isEmpty) {
+            items.sortedByDescending { it.first in selectedCodes }
+        } else {
+            items
+                .mapNotNull { entry ->
+                    val score = compiled.score(
+                        code = entry.first,
+                        primaryText = entry.second,
+                        extraKeywords = extraKeywordsProvider(entry.first)
+                    )
+                    if (score > 0) entry to score else null
+                }
+                .sortedWith(
+                    compareByDescending<Pair<Pair<String, String>, Int>> { it.second }
+                        .thenByDescending { it.first.first in selectedCodes }
+                )
+                .map { it.first }
         }
-        matched.sortedByDescending { it.first in selectedCodes }
     }
 
     AlertDialog(
@@ -258,6 +339,16 @@ fun MultiCodePickerDialog(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyColumn(modifier = Modifier.heightIn(max = 330.dp)) {
+                    if (filtered.isEmpty() && q.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Nessuna voce trovata per \"$q\".",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)
+                            )
+                        }
+                    }
                     items(filtered, key = { it.first }) { (code, label) ->
                         val checked = code in current
                         val canCheck = checked || maxSelections == null || current.size < maxSelections

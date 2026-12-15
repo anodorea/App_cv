@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --cv-primary: #7AD896;
+  --cv-on-primary: #003919;
+  --cv-primary-container: #0A5127;
+  --cv-on-primary-container: #C6F7D4;
+  --cv-selected: #047857;
+  --cv-on-selected: #FFFFFF;
+
+  --cv-bg: #111412;
+  --cv-on-bg: #E1E3DF;
+  --cv-surface: #1C221E;
+  --cv-on-surface: #E1E3DF;
+  --cv-surface-variant: #232A25;
+  --cv-on-surface-variant: #A7B2A8;
+  --cv-border: rgba(167, 178, 168, 0.16);
+
+  --cv-violet-container: #352157;
+  --cv-on-violet-container: #E7DAFF;
+  --cv-violet-badge: #B395E8;
+  --cv-on-violet-badge: #230F42;
+
+  --cv-base: #4A83BA;
+  --cv-avanzata: #C94D49;
+  --cv-secondari: #428E56;
+  --cv-assistenza: #7D5AB8;
+  --cv-gray-shift: #4D5960;
+  --cv-future-shift: #333936;
+
+  --cv-error: #F2B8B5;
+  --cv-on-error: #601410;
+
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --cv-primary: #1B6E3A;
+  --cv-on-primary: #FFFFFF;
+  --cv-primary-container: #D7F3DF;
+  --cv-on-primary-container: #072914;
+  --cv-selected: #047857;
+  --cv-on-selected: #FFFFFF;
+
+  --cv-bg: #F7F9F7;
+  --cv-on-bg: #191C1A;
+  --cv-surface: #FFFFFF;
+  --cv-on-surface: #191C1A;
+  --cv-surface-variant: #E7EDE8;
+  --cv-on-surface-variant: #414942;
+  --cv-border: rgba(25, 28, 26, 0.1);
+
+  --cv-violet-container: #EDE4FA;
+  --cv-on-violet-container: #28124D;
+  --cv-violet-badge: #8E6BC8;
+  --cv-on-violet-badge: #FFFFFF;
+
+  --cv-base: #5B9BD5;
+  --cv-avanzata: #DC5A56;
+  --cv-secondari: #52A869;
+  --cv-assistenza: #8E6BC8;
+  --cv-gray-shift: #A7B6BE;
+  --cv-future-shift: #D3D8D6;
+
+  --cv-error: #B3261E;
+  --cv-on-error: #FFFFFF;
+
+  color-scheme: light;
+}
+
+:root {
+  --sev-white-bg: #F5F5F5;
+  --sev-white-fg: #263238;
+  --sev-green-bg: #2E7D32;
+  --sev-yellow-bg: #F9A825;
+  --sev-yellow-fg: #1A1400;
+  --sev-red-bg: #C62828;
+  --sev-black-bg: #1C1C1C;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background-color: var(--cv-bg);
+  color: var(--cv-on-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+nav,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@layer utilities {
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .safe-top-pad {
+    padding-top: calc(env(safe-area-inset-top) + 1rem);
+  }
+
+  .safe-top-pad-lg {
+    padding-top: calc(env(safe-area-inset-top) + 1.5rem);
+  }
+
+  .safe-bottom-tabbar {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 5.75rem);
+  }
+
+  .safe-bottom-pad {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 2rem);
+  }
+
+  .safe-bottom-modal {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
+  }
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

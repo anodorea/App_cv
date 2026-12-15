@@ -30,10 +30,6 @@ object ReportPdfRenderer {
     private val colorBorder = Color.rgb(214, 224, 217)
     private val colorTableHeadBg = Color.rgb(225, 240, 230)
 
-    private val colorRed = Color.rgb(198, 40, 40)
-    private val colorYellow = Color.rgb(249, 168, 37)
-    private val colorGreen = Color.rgb(46, 125, 50)
-
     private val dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale("it", "IT"))
 
     fun renderPdfBytes(data: ReportExportData): ByteArray {
@@ -51,8 +47,13 @@ object ReportPdfRenderer {
                     drawSingleShiftInterventions(p, single)
                 } else {
                     drawOperationalSummary(p, data)
-                    drawTrainingSection(p, data)
-                    drawShiftsTable(p, data)
+                    val showTpp = data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
+                    if (showTpp) {
+                        drawTppSection(p, data)
+                        drawShiftsTable(p, data, sectionNumber = 3)
+                    } else {
+                        drawShiftsTable(p, data, sectionNumber = 2)
+                    }
                 }
 
                 p.finishCurrentPage()
@@ -324,146 +325,47 @@ object ReportPdfRenderer {
         p.y = leftRect.bottom + 14f
     }
 
-    private fun drawTrainingSection(p: PdfPaginator, data: ReportExportData) {
-        p.ensureSpace(78f)
-        drawSectionTitle(p, "2. Formazione, Qualifica & Retraining")
+    private fun drawTppSection(p: PdfPaginator, data: ReportExportData) {
+        p.ensureSpace(72f)
+        drawSectionTitle(p, "2. Tirocinio Pratico Protetto (TPP — 100h)")
 
-        val showTpp = data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
-        if (showTpp) {
-            p.ensureSpace(46f)
-            val c = p.canvas
-            val tpp = data.tppProgress
-            val box = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 38f)
-            drawBox(c, box, 6f, colorLightBg, colorBorder, 0.8f)
+        val c = p.canvas
+        val tpp = data.tppProgress
+        val box = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 42f)
+        drawBox(c, box, 6f, colorLightBg, colorBorder, 0.8f)
 
-            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colorDark
-                textSize = 9f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colorEmerald
-                textSize = 9f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val extraNote = if (tpp.extraHours > 0) " (incl. ${tpp.extraHours}h pregresse)" else ""
-            c.drawText(
-                "Tirocinio Pratico Protetto (TPP — 100h)$extraNote",
-                box.left + 10f,
-                box.top + 14f,
-                labelPaint
-            )
-            val rightStr = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
-            c.drawText(rightStr, box.right - 10f - valPaint.measureText(rightStr), box.top + 14f, valPaint)
-
-            val track = RectF(box.left + 10f, box.top + 22f, box.right - 10f, box.top + 29f)
-            drawBox(c, track, 3.5f, colorBorder, Color.TRANSPARENT, 0f)
-            val fillW = (track.width() * tpp.progressFraction).coerceAtLeast(if (tpp.totalMinutes > 0L) 6f else 0f)
-            if (fillW > 0f) {
-                drawBox(c, RectF(track.left, track.top, track.left + fillW, track.bottom), 3.5f, colorEmerald, Color.TRANSPARENT, 0f)
-            }
-            p.y = box.bottom + 8f
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorDark
+            textSize = 9f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-
-        if (data.certs.isEmpty()) {
-            p.ensureSpace(28f)
-            val c = p.canvas
-            val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colorMuted
-                textSize = 9f
-            }
-            c.drawText(
-                "Nessuna tessera o certificazione registrata in Tessere. Qualifica corrente: ${data.role.label}.",
-                MARGIN_X,
-                p.y + 12f,
-                emptyPaint
-            )
-            p.y += 24f
-            return
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorEmerald
+            textSize = 9f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
+        val extraNote = if (tpp.extraHours > 0) " (incl. ${tpp.extraHours}h pregresse)" else ""
+        c.drawText(
+            "${tpp.countedShifts} guardie conteggiate$extraNote",
+            box.left + 10f,
+            box.top + 15f,
+            labelPaint
+        )
+        val rightStr = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
+        c.drawText(rightStr, box.right - 10f - valPaint.measureText(rightStr), box.top + 15f, valPaint)
 
-        val colWidths = floatArrayOf(148f, 112f, 88f, 55f, 56f, 64f) // sum = 523
-        val headers = listOf("Titolo", "Categoria", "Ente / N°", "Rilascio", "Scadenza", "Stato")
-
-        val drawHeader: () -> Unit = {
-            drawTableHeaderRow(p, headers, colWidths, rowH = 20f)
+        val track = RectF(box.left + 10f, box.top + 24f, box.right - 10f, box.top + 32f)
+        drawBox(c, track, 4f, colorBorder, Color.TRANSPARENT, 0f)
+        val fillW = (track.width() * tpp.progressFraction).coerceAtLeast(if (tpp.totalMinutes > 0L) 6f else 0f)
+        if (fillW > 0f) {
+            drawBox(c, RectF(track.left, track.top, track.left + fillW, track.bottom), 4f, colorEmerald, Color.TRANSPARENT, 0f)
         }
-        p.ensureSpace(42f)
-        drawHeader()
-
-        data.certs.forEachIndexed { idx, cert ->
-            p.ensureSpace(20f, onNewPage = drawHeader)
-            val c = p.canvas
-            val rowRect = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 19f)
-            if (idx % 2 == 1) {
-                drawBox(c, rowRect, 0f, colorStripeBg, Color.TRANSPARENT, 0f)
-            }
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colorDark
-                textSize = 8f
-            }
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colorDark
-                textSize = 8f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val issuerOrNum = listOf(cert.issuer, cert.cardNumber)
-                .filter { it.isNotBlank() }
-                .joinToString(" • ")
-                .ifBlank { "—" }
-
-            val cells = listOf(
-                cert.title,
-                cert.categoryLabel,
-                issuerOrNum,
-                cert.issueDateFormatted,
-                cert.expiryDateFormatted
-            )
-            var x = MARGIN_X
-            cells.forEachIndexed { cIdx, text ->
-                val cw = colWidths[cIdx]
-                val pt = if (cIdx == 0) titlePaint else textPaint
-                c.drawText(
-                    WrappedPngRenderer.ellipsizeText(text, pt, cw - 8f),
-                    x + 4f,
-                    rowRect.top + 13f,
-                    pt
-                )
-                x += cw
-            }
-
-            // Status pill in last column
-            val (bg, fg) = when (cert.status) {
-                TrainingCertStatus.EXPIRED -> colorRed to Color.WHITE
-                TrainingCertStatus.EXPIRING_SOON -> colorYellow to Color.rgb(26, 20, 0)
-                TrainingCertStatus.VALID -> colorGreen to Color.WHITE
-                TrainingCertStatus.NO_EXPIRY -> colorTableHeadBg to colorPrimary
-            }
-            val pillRect = RectF(x + 3f, rowRect.top + 3f, PAGE_WIDTH - MARGIN_X - 3f, rowRect.bottom - 3f)
-            drawBox(c, pillRect, 3f, bg, Color.TRANSPARENT, 0f)
-            val stPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = fg
-                textSize = 7.3f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val stText = WrappedPngRenderer.ellipsizeText(cert.statusLabel, stPaint, pillRect.width() - 6f)
-            val tw = stPaint.measureText(stText)
-            c.drawText(stText, pillRect.centerX() - tw / 2f, pillRect.top + 9.5f, stPaint)
-
-            val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colorBorder
-                strokeWidth = 0.5f
-            }
-            c.drawLine(MARGIN_X, rowRect.bottom, PAGE_WIDTH - MARGIN_X, rowRect.bottom, dividerPaint)
-            p.y = rowRect.bottom
-        }
-
-        p.y += 14f
+        p.y = box.bottom + 14f
     }
 
-    private fun drawShiftsTable(p: PdfPaginator, data: ReportExportData) {
+    private fun drawShiftsTable(p: PdfPaginator, data: ReportExportData, sectionNumber: Int) {
         p.ensureSpace(56f)
-        drawSectionTitle(p, "3. Elenco Turni e Ore (${data.shiftRows.size})")
+        drawSectionTitle(p, "$sectionNumber. Elenco Turni e Ore (${data.shiftRows.size})")
 
         if (data.shiftRows.isEmpty()) {
             val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

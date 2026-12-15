@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
+import it.cvto.diario.data.catalog.CodiciSearchEngine
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ProcedureCode
 import it.cvto.diario.data.catalog.VitalAgeGroup
@@ -80,47 +81,103 @@ fun CodiciReferenceScreen(
     var expandedPathologies by remember { mutableStateOf(setOf<String>()) }
 
     val q = query.trim()
+    val compiledQuery = remember(q) { CodiciSearchEngine.compileQuery(q) }
 
-    val visibleClasses = remember(q) {
-        Codici118Catalog.pathologyClasses.filter { cls ->
-            if (q.isEmpty()) true
-            else {
-                val clsMatch = cls.code.contains(q, true) || cls.label.contains(q, true)
-                val foundMatch = Codici118Catalog.foundPathologiesForClass(cls.code)
-                    .any { it.code.contains(q, true) || it.label.contains(q, true) }
-                clsMatch || foundMatch
+    val visibleClasses = remember(compiledQuery) {
+        if (compiledQuery.isEmpty) {
+            Codici118Catalog.pathologyClasses
+        } else {
+            Codici118Catalog.pathologyClasses
+                .mapNotNull { cls ->
+                    val clsScore = compiledQuery.score(
+                        code = cls.code,
+                        primaryText = cls.label,
+                        extraKeywords = CodiciSearchEngine.keywordsForClass(cls.code)
+                    )
+                    val bestFoundScore = Codici118Catalog.foundPathologiesForClass(cls.code)
+                        .maxOfOrNull { fp ->
+                            compiledQuery.score(
+                                code = fp.code,
+                                primaryText = fp.label,
+                                extraKeywords = CodiciSearchEngine.keywordsForFound(fp.code)
+                            )
+                        } ?: 0
+                    val best = maxOf(clsScore, bestFoundScore)
+                    if (best > 0) cls to best else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
+        }
+    }
+    val filteredProcs = remember(compiledQuery) {
+        val base = Codici118Catalog.proceduresFor(includeAdvanced = false)
+        if (compiledQuery.isEmpty) {
+            base
+        } else {
+            base
+                .mapNotNull { p ->
+                    val score = compiledQuery.score(
+                        code = p.code,
+                        primaryText = p.label,
+                        extraKeywords = CodiciSearchEngine.keywordsForProcedure(p.code)
+                    )
+                    if (score > 0) p to score else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
+        }
+    }
+    val filteredLocs = remember(compiledQuery) {
+        if (compiledQuery.isEmpty) {
+            LocationCode.entries
+        } else {
+            LocationCode.entries
+                .mapNotNull { loc ->
+                    val score = compiledQuery.score(
+                        code = loc.code,
+                        primaryText = "${loc.label} ${loc.phonetic}",
+                        extraKeywords = CodiciSearchEngine.keywordsForLocation(loc.code)
+                    )
+                    if (score > 0) loc to score else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
+        }
+    }
+    val filteredDyns = remember(compiledQuery) {
+        if (compiledQuery.isEmpty) {
+            Codici118Catalog.dynamics
+        } else {
+            Codici118Catalog.dynamics
+                .mapNotNull { dyn ->
+                    val score = compiledQuery.score(
+                        code = dyn.code,
+                        primaryText = dyn.label,
+                        extraKeywords = CodiciSearchEngine.keywordsForDynamic(dyn.code)
+                    )
+                    if (score > 0) dyn to score else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
+        }
+    }
+    val filteredVitals = remember(compiledQuery, selectedAgeGroup) {
+        if (compiledQuery.isEmpty) {
+            VitalSignsCatalog.items.filter { item ->
+                !(item.onlyPediatric && selectedAgeGroup == VitalAgeGroup.ADULT)
             }
-        }
-    }
-    val filteredProcs = remember(q) {
-        Codici118Catalog.proceduresFor(includeAdvanced = false).filter { p ->
-            q.isEmpty() || p.code.contains(q, true) || p.label.contains(q, true)
-        }
-    }
-    val filteredLocs = remember(q) {
-        LocationCode.entries.filter {
-            q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
-        }
-    }
-    val filteredDyns = remember(q) {
-        Codici118Catalog.dynamics.filter {
-            q.isEmpty() || it.code.contains(q, true) || it.label.contains(q, true)
-        }
-    }
-    val filteredVitals = remember(q, selectedAgeGroup) {
-        VitalSignsCatalog.items.filter { item ->
-            if (item.onlyPediatric && selectedAgeGroup == VitalAgeGroup.ADULT && q.isEmpty()) {
-                return@filter false
-            }
-            q.isEmpty() ||
-                item.name.contains(q, true) ||
-                item.shortCode.contains(q, true) ||
-                item.unit.contains(q, true) ||
-                item.adultRange.contains(q, true) ||
-                item.adultNotes.contains(q, true) ||
-                item.pediatricNotes.contains(q, true) ||
-                item.adultBands.any { it.label.contains(q, true) || it.range.contains(q, true) } ||
-                item.pediatricBands.any { it.label.contains(q, true) || it.range.contains(q, true) }
+        } else {
+            VitalSignsCatalog.items
+                .mapNotNull { item ->
+                    val score = compiledQuery.score(
+                        code = item.shortCode,
+                        primaryText = item.name,
+                        extraKeywords = CodiciSearchEngine.keywordsForVital(item)
+                    )
+                    if (score > 0) item to score else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
         }
     }
     val (vitalItems, scaleItems) = remember(filteredVitals) {
@@ -193,14 +250,22 @@ fun CodiciReferenceScreen(
                                 }
                                 val isExpanded = q.isNotEmpty() || cls.code in expandedClasses
 
-                                val displayedFound = remember(q, allFound) {
-                                    if (q.isEmpty()) {
+                                val displayedFound = remember(compiledQuery, allFound) {
+                                    if (compiledQuery.isEmpty) {
                                         allFound
                                     } else {
-                                        val filtered = allFound.filter {
-                                            it.code.contains(q, true) || it.label.contains(q, true)
-                                        }
-                                        filtered.ifEmpty { allFound }
+                                        allFound
+                                            .mapNotNull { fp ->
+                                                val score = compiledQuery.score(
+                                                    code = fp.code,
+                                                    primaryText = fp.label,
+                                                    extraKeywords = CodiciSearchEngine.keywordsForFound(fp.code)
+                                                )
+                                                if (score > 0) fp to score else null
+                                            }
+                                            .sortedByDescending { it.second }
+                                            .map { it.first }
+                                            .ifEmpty { allFound }
                                     }
                                 }
 

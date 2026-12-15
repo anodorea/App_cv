@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
+import it.cvto.diario.data.catalog.CodiciSearchEngine
 import it.cvto.diario.data.catalog.CvTorinoCatalog
 import it.cvto.diario.data.catalog.EquipmentCategory
 import it.cvto.diario.data.catalog.LocationCode
@@ -675,7 +676,8 @@ fun InterventionFormScreen(
             items = pathologyClassItems,
             selectedCode = presumedClassCode,
             onSelect = { presumedClassCode = it },
-            onDismiss = { showClassDialog = false }
+            onDismiss = { showClassDialog = false },
+            extraKeywordsProvider = CodiciSearchEngine::keywordsForClass
         )
     }
 
@@ -705,7 +707,8 @@ fun InterventionFormScreen(
             selectedCodes = selectedDynamics,
             maxSelections = 2,
             onConfirm = { selectedDynamics = it },
-            onDismiss = { showDynamicsDialog = false }
+            onDismiss = { showDynamicsDialog = false },
+            extraKeywordsProvider = CodiciSearchEngine::keywordsForDynamic
         )
     }
 
@@ -720,7 +723,8 @@ fun InterventionFormScreen(
             selectedCodes = selectedProcedures,
             maxSelections = null,
             onConfirm = { selectedProcedures = it },
-            onDismiss = { showProceduresDialog = false }
+            onDismiss = { showProceduresDialog = false },
+            extraKeywordsProvider = CodiciSearchEngine::keywordsForProcedure
         )
     }
 }

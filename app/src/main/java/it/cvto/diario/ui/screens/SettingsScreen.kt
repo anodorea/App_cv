@@ -480,7 +480,6 @@ fun SettingsScreen(
                                                     scope = ReportScope.Training(Year.now().value),
                                                     allShifts = state.allShifts,
                                                     customEquipment = state.customEquipment,
-                                                    walletCards = state.walletCards,
                                                     settings = state.settings,
                                                     tppProgress = state.tppProgress
                                                 )

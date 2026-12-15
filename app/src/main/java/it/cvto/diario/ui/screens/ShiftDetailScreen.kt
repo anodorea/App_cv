@@ -73,7 +73,6 @@ import it.cvto.diario.data.db.InterventionEntity
 import it.cvto.diario.data.db.ShiftStationEntity
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
-import it.cvto.diario.data.db.WalletCardEntity
 import it.cvto.diario.data.export.ReportExportBuilder
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportScope
@@ -112,7 +111,6 @@ fun ShiftDetailScreen(
     onEditIntervention: (Long) -> Unit,
     onDeleteIntervention: (InterventionEntity) -> Unit,
     settings: AppSettings = AppSettings(),
-    walletCards: List<WalletCardEntity> = emptyList(),
     tppProgress: TppProgressUi = TppProgressUi(),
     customEquipment: List<CustomEquipmentEntity> = emptyList(),
     isDarkTheme: Boolean = false
@@ -187,7 +185,6 @@ fun ShiftDetailScreen(
                                 scope = ReportScope.SingleShift(bundle),
                                 allShifts = listOf(bundle),
                                 customEquipment = customEquipment,
-                                walletCards = walletCards,
                                 settings = settings,
                                 tppProgress = tppProgress
                             )

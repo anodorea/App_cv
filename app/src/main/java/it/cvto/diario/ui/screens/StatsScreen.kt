@@ -60,7 +60,6 @@ import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.ServiceBucket
 import it.cvto.diario.data.db.ShiftWithDetails
-import it.cvto.diario.data.db.WalletCardEntity
 import it.cvto.diario.data.export.ReportExportBuilder
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportScope
@@ -102,7 +101,6 @@ fun StatsScreen(
     allShifts: List<ShiftWithDetails>,
     customEquipment: List<CustomEquipmentEntity>,
     settings: AppSettings = AppSettings(),
-    walletCards: List<WalletCardEntity> = emptyList(),
     tppProgress: TppProgressUi = TppProgressUi(),
     isDarkTheme: Boolean = false,
     modifier: Modifier = Modifier
@@ -151,7 +149,6 @@ fun StatsScreen(
                                 scope = scope,
                                 allShifts = allShifts,
                                 customEquipment = customEquipment,
-                                walletCards = walletCards,
                                 settings = settings,
                                 tppProgress = tppProgress
                             )

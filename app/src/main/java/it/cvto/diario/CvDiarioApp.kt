@@ -313,7 +313,6 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                         allShifts = uiState.allShifts,
                                         customEquipment = uiState.customEquipment,
                                         settings = uiState.settings,
-                                        walletCards = uiState.walletCards,
                                         tppProgress = uiState.tppProgress,
                                         isDarkTheme = isDarkTheme
                                     )
@@ -328,12 +327,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 cards = uiState.walletCards,
                                 onBack = { navController.popBackStack() },
                                 onSaveCard = viewModel::saveWalletCard,
-                                onDeleteCard = viewModel::deleteWalletCard,
-                                allShifts = uiState.allShifts,
-                                customEquipment = uiState.customEquipment,
-                                settings = uiState.settings,
-                                tppProgress = uiState.tppProgress,
-                                isDarkTheme = isDarkTheme
+                                onDeleteCard = viewModel::deleteWalletCard
                             )
                         }
                     }
@@ -430,7 +424,6 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 },
                                 onDeleteIntervention = viewModel::deleteIntervention,
                                 settings = uiState.settings,
-                                walletCards = uiState.walletCards,
                                 tppProgress = uiState.tppProgress,
                                 customEquipment = uiState.customEquipment,
                                 isDarkTheme = isDarkTheme

@@ -153,9 +153,9 @@ object WrappedPngRenderer {
                 drawUnifiedInterventionsCard(canvas, data, cursorY, ivH, palette)
                 cursorY += ivH + CARD_GAP
 
-                if (shouldShowTrainingCard(data)) {
-                    val trH = trainingCardHeight(data)
-                    drawTrainingCard(canvas, data, cursorY, trH, palette)
+                if (shouldShowTppCard(data)) {
+                    val tppH = tppCardHeight()
+                    drawTppCard(canvas, data, cursorY, tppH, palette)
                 }
             }
 
@@ -179,18 +179,15 @@ object WrappedPngRenderer {
         } else {
             h += serviceBreakdownCardHeight(data) + CARD_GAP
             h += interventionsCardHeight(data)
-            if (shouldShowTrainingCard(data)) {
-                h += CARD_GAP + trainingCardHeight(data)
+            if (shouldShowTppCard(data)) {
+                h += CARD_GAP + tppCardHeight()
             }
         }
         return (h + BOTTOM_PADDING).toInt()
     }
 
-    private fun shouldShowTrainingCard(data: ReportExportData): Boolean =
-        data.scope is ReportScope.Training ||
-            data.role == VolontarioRole.TPP ||
-            data.tppProgress.extraHours > 0 ||
-            data.certs.isNotEmpty()
+    private fun shouldShowTppCard(data: ReportExportData): Boolean =
+        data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
 
     private fun singleShiftExtrasHeight(single: SingleShiftReportDetails): Float {
         val hasMultiStations = single.stations.size > 1
@@ -231,20 +228,7 @@ object WrappedPngRenderer {
         return h
     }
 
-    private fun trainingCardHeight(data: ReportExportData): Float {
-        val showTpp = data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
-        var h = 76f
-        if (showTpp) h += 68f
-        val maxCertRows = if (showTpp) 3 else 4
-        h += if (data.certs.isEmpty()) {
-            92f
-        } else {
-            val visible = data.certs.size.coerceAtMost(maxCertRows)
-            visible * 56f + (visible - 1).coerceAtLeast(0) * 10f +
-                if (data.certs.size > maxCertRows) 34f else 12f
-        }
-        return h + 16f
-    }
+    private fun tppCardHeight(): Float = 154f
 
     private fun drawBackground(canvas: Canvas, totalHeight: Int, palette: WrappedPalette) {
         val h = totalHeight.toFloat()
@@ -689,7 +673,7 @@ object WrappedPngRenderer {
         }
     }
 
-    private fun drawTrainingCard(
+    private fun drawTppCard(
         canvas: Canvas,
         data: ReportExportData,
         topY: Float,
@@ -700,13 +684,12 @@ object WrappedPngRenderer {
         drawRoundedCard(canvas, cardRect, 26f, palette.cardBg, palette.cardStroke, 2f)
 
         val pad = 28f
-        val innerW = cardRect.width() - pad * 2f
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.textPrimary
             textSize = 25f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("FORMAZIONE & RETRAINING", cardRect.left + pad, cardRect.top + 44f, titlePaint)
+        canvas.drawText("TIROCINIO PRATICO PROTETTO (100h)", cardRect.left + pad, cardRect.top + 44f, titlePaint)
 
         val rolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.accentGreen
@@ -716,129 +699,33 @@ object WrappedPngRenderer {
         val roleText = data.role.shortLabel
         canvas.drawText(roleText, cardRect.right - pad - rolePaint.measureText(roleText), cardRect.top + 44f, rolePaint)
 
-        var cursorY = cardRect.top + 74f
-        val showTpp = data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
-        if (showTpp) {
-            val tpp = data.tppProgress
-            val tppLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = palette.textPrimary
-                textSize = 21f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val tppRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = palette.accentGreen
-                textSize = 21f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            canvas.drawText("Tirocinio Pratico Protetto (100h)", cardRect.left + pad, cursorY + 18f, tppLabelPaint)
-            val rightStr = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h"
-            canvas.drawText(rightStr, cardRect.right - pad - tppRightPaint.measureText(rightStr), cursorY + 18f, tppRightPaint)
-
-            val trackRect = RectF(cardRect.left + pad, cursorY + 30f, cardRect.right - pad, cursorY + 46f)
-            drawRoundedCard(canvas, trackRect, 8f, palette.trackBg, Color.TRANSPARENT, 0f)
-            val fillW = (trackRect.width() * tpp.progressFraction).coerceAtLeast(if (tpp.totalMinutes > 0L) 16f else 0f)
-            if (fillW > 0f) {
-                val fillRect = RectF(trackRect.left, trackRect.top, trackRect.left + fillW, trackRect.bottom)
-                drawRoundedCard(canvas, fillRect, 8f, palette.heroStart, Color.TRANSPARENT, 0f)
-            }
-            cursorY += 68f
+        val cursorY = cardRect.top + 74f
+        val tpp = data.tppProgress
+        val tppLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.textSecondary
+            textSize = 21f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
-
-        val maxCertRows = if (showTpp) 3 else 4
-        if (data.certs.isEmpty()) {
-            val emptyBox = RectF(cardRect.left + pad, cursorY, cardRect.right - pad, cursorY + 86f)
-            drawRoundedCard(canvas, emptyBox, 16f, palette.subCardBg, Color.TRANSPARENT, 0f)
-            val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = palette.textPrimary
-                textSize = 21f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = palette.textSecondary
-                textSize = 19f
-            }
-            canvas.drawText(
-                ellipsizeText("Nessun brevetto o tessera salvata nella sezione Tessere", p1, innerW - 36f),
-                emptyBox.left + 18f,
-                emptyBox.top + 34f,
-                p1
-            )
-            canvas.drawText(
-                ellipsizeText("Qualifica: ${data.role.label} • ${ShiftScheduleEngine.squadLabel(data.squadNumber)}", p2, innerW - 36f),
-                emptyBox.left + 18f,
-                emptyBox.top + 66f,
-                p2
-            )
+        val tppRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.accentGreen
+            textSize = 22f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val subLine = if (tpp.extraHours > 0) {
+            "${tpp.countedShifts} guardie • incl. ${tpp.extraHours}h pregresse"
         } else {
-            val visibleCerts = data.certs.take(maxCertRows)
-            val rowH = 56f
-            val rowGap = 10f
-            visibleCerts.forEachIndexed { idx, cert ->
-                val top = cursorY + idx * (rowH + rowGap)
-                val rowRect = RectF(cardRect.left + pad, top, cardRect.right - pad, top + rowH)
-                drawRoundedCard(canvas, rowRect, 14f, palette.subCardBg, Color.TRANSPARENT, 0f)
+            "${tpp.countedShifts} guardie conteggiate"
+        }
+        canvas.drawText(subLine, cardRect.left + pad, cursorY + 18f, tppLabelPaint)
+        val rightStr = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
+        canvas.drawText(rightStr, cardRect.right - pad - tppRightPaint.measureText(rightStr), cursorY + 18f, tppRightPaint)
 
-                val (pillBg, pillFg) = when (cert.status) {
-                    TrainingCertStatus.EXPIRED -> sevRed to Color.WHITE
-                    TrainingCertStatus.EXPIRING_SOON -> sevYellow to Color.rgb(26, 20, 0)
-                    TrainingCertStatus.VALID -> sevGreen to Color.WHITE
-                    TrainingCertStatus.NO_EXPIRY -> palette.pillBg to palette.pillText
-                }
-                val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = pillFg
-                    textSize = 19f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                }
-                val statusW = (statusPaint.measureText(cert.statusLabel) + 24f).coerceIn(96f, 210f)
-                val statusRect = RectF(
-                    rowRect.right - 14f - statusW,
-                    rowRect.top + 10f,
-                    rowRect.right - 14f,
-                    rowRect.bottom - 10f
-                )
-                drawRoundedCard(canvas, statusRect, 10f, pillBg, Color.TRANSPARENT, 0f)
-                drawCenteredText(
-                    canvas,
-                    ellipsizeText(cert.statusLabel, statusPaint, statusW - 12f),
-                    statusRect,
-                    statusPaint
-                )
-
-                val expiryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = palette.textSecondary
-                    textSize = 19f
-                }
-                val expiryText = ellipsizeText("Scad. ${cert.expiryDateFormatted}", expiryPaint, 220f)
-                val expiryW = expiryPaint.measureText(expiryText)
-                val expiryX = statusRect.left - 14f - expiryW
-                canvas.drawText(expiryText, expiryX, rowRect.centerY() + 7f, expiryPaint)
-
-                val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = palette.textPrimary
-                    textSize = 22f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                }
-                val titleMaxW = (expiryX - 14f - (rowRect.left + 16f)).coerceAtLeast(120f)
-                canvas.drawText(
-                    ellipsizeText(cert.title, titlePaint, titleMaxW),
-                    rowRect.left + 16f,
-                    rowRect.centerY() + 7f,
-                    titlePaint
-                )
-            }
-            if (data.certs.size > maxCertRows) {
-                val extraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = palette.textSecondary
-                    textSize = 20f
-                }
-                val extraY = cursorY + maxCertRows * (rowH + rowGap) + 18f
-                canvas.drawText(
-                    "+ altre ${data.certs.size - maxCertRows} certificazioni nel report PDF",
-                    cardRect.left + pad,
-                    extraY,
-                    extraPaint
-                )
-            }
+        val trackRect = RectF(cardRect.left + pad, cursorY + 34f, cardRect.right - pad, cursorY + 52f)
+        drawRoundedCard(canvas, trackRect, 9f, palette.trackBg, Color.TRANSPARENT, 0f)
+        val fillW = (trackRect.width() * tpp.progressFraction).coerceAtLeast(if (tpp.totalMinutes > 0L) 18f else 0f)
+        if (fillW > 0f) {
+            val fillRect = RectF(trackRect.left, trackRect.top, trackRect.left + fillW, trackRect.bottom)
+            drawRoundedCard(canvas, fillRect, 9f, palette.heroStart, Color.TRANSPARENT, 0f)
         }
     }
 

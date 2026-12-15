@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportExportIO
 import it.cvto.diario.data.export.ReportPdfRenderer
@@ -332,11 +333,13 @@ fun ExportReportDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = "• Stato formazione, qualifica / TPP 100h e tabella brevetti / retraining (${data.certs.size} tessere)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0) {
+                                    Text(
+                                        text = "• Avanzamento Tirocinio Pratico Protetto (TPP 100h)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = "• Elenco cronologico turni e ore (${data.shiftRows.size} righe)",
                                     style = MaterialTheme.typography.bodySmall,

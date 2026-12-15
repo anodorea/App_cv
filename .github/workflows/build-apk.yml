@@ -3,6 +3,11 @@ name: Build Android APK
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'pwa/**'
+      - '.github/workflows/deploy-pwa.yml'
+      - 'DOCUMENTAZIONE.md'
+      - 'GEMINI.md'
   workflow_dispatch:
 
 jobs:

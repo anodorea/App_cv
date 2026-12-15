@@ -36,7 +36,7 @@ object VitalSignsCatalog {
         VitalReferenceItem(
             id = "pa",
             name = "Pressione arteriosa",
-            shortCode = "PA",
+            shortCode = "PSNI",
             unit = "mmHg",
             adultRange = "110–120 / 70–80 mmHg",
             adultNotes = "Normale: 90–139 / 60–89 • Ipotensione < 90 sist. • Ipertensione ≥ 140/90",

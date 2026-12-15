@@ -11,8 +11,6 @@ import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.ShiftEntity
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
-import it.cvto.diario.data.db.WalletCardEntity
-import it.cvto.diario.data.db.WalletCategory
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
@@ -35,24 +33,6 @@ sealed class ReportScope {
     data class SingleShift(val shift: ShiftWithDetails) : ReportScope()
     data class Training(val year: Int) : ReportScope()
 }
-
-enum class TrainingCertStatus(val sortOrder: Int) {
-    EXPIRED(0),
-    EXPIRING_SOON(1),
-    VALID(2),
-    NO_EXPIRY(3)
-}
-
-data class TrainingCertRow(
-    val title: String,
-    val categoryLabel: String,
-    val issuer: String,
-    val cardNumber: String,
-    val issueDateFormatted: String,
-    val expiryDateFormatted: String,
-    val status: TrainingCertStatus,
-    val statusLabel: String
-)
 
 data class ShiftReportRow(
     val dateIso: String,
@@ -119,7 +99,6 @@ data class ReportExportData(
     val assistenzaMinutes: Long,
     val secondaryTripsCount: Int,
     val tppProgress: TppProgressUi,
-    val certs: List<TrainingCertRow>,
     val shiftRows: List<ShiftReportRow>,
     val singleShift: SingleShiftReportDetails?
 ) {
@@ -158,7 +137,6 @@ object ReportExportBuilder {
         scope: ReportScope,
         allShifts: List<ShiftWithDetails>,
         customEquipment: List<CustomEquipmentEntity>,
-        walletCards: List<WalletCardEntity>,
         settings: AppSettings,
         tppProgress: TppProgressUi,
         today: LocalDate = LocalDate.now()
@@ -222,7 +200,6 @@ object ReportExportBuilder {
             bundle.interventions.count { it.isSecondaryTrip }
         }
 
-        val certs = buildCertRows(walletCards, today)
         val shiftRows = buildShiftRows(scopedShifts)
         val singleShiftDetails = (scope as? ReportScope.SingleShift)?.let {
             buildSingleShiftDetails(it.shift)
@@ -246,7 +223,6 @@ object ReportExportBuilder {
             assistenzaMinutes = assistenzaMinutes,
             secondaryTripsCount = secondaryTripsCount,
             tppProgress = tppProgress,
-            certs = certs,
             shiftRows = shiftRows,
             singleShift = singleShiftDetails
         )
@@ -314,68 +290,6 @@ object ReportExportBuilder {
                 "Diario118_Guardia_${scope.shift.shift.dateIso}"
             )
         }
-    }
-
-    private fun buildCertRows(
-        cards: List<WalletCardEntity>,
-        today: LocalDate
-    ): List<TrainingCertRow> {
-        return cards.map { card ->
-            val category = WalletCategory.fromCode(card.category).label
-            val issueFmt = card.issueDateIso.trim().takeIf { it.isNotBlank() }?.let { raw ->
-                runCatching { LocalDate.parse(raw).format(dateItFmt) }.getOrElse { raw }
-            } ?: "—"
-
-            val expiryRaw = card.expiryDateIso.trim()
-            val expiryDate = expiryRaw.takeIf { it.isNotBlank() }?.let { raw ->
-                runCatching { LocalDate.parse(raw) }.getOrNull()
-            }
-
-            val (status, statusLabel, expiryFmt) = when {
-                expiryDate == null -> Triple(
-                    TrainingCertStatus.NO_EXPIRY,
-                    "Attivo",
-                    if (expiryRaw.isBlank()) "Nessuna" else expiryRaw
-                )
-                expiryDate.isBefore(today) -> {
-                    val daysAgo = ChronoUnit.DAYS.between(expiryDate, today)
-                    Triple(
-                        TrainingCertStatus.EXPIRED,
-                        if (daysAgo == 1L) "Scaduto 1g fa" else "Scaduto (${daysAgo}g fa)",
-                        expiryDate.format(dateItFmt)
-                    )
-                }
-                else -> {
-                    val daysLeft = ChronoUnit.DAYS.between(today, expiryDate)
-                    if (daysLeft <= 60L) {
-                        val msg = when (daysLeft) {
-                            0L -> "Scade oggi"
-                            1L -> "Scade domani"
-                            else -> "Tra ${daysLeft}g"
-                        }
-                        Triple(TrainingCertStatus.EXPIRING_SOON, msg, expiryDate.format(dateItFmt))
-                    } else {
-                        Triple(TrainingCertStatus.VALID, "Valido", expiryDate.format(dateItFmt))
-                    }
-                }
-            }
-
-            val row = TrainingCertRow(
-                title = card.title.ifBlank { category },
-                categoryLabel = category,
-                issuer = card.issuer.trim(),
-                cardNumber = card.cardNumber.trim(),
-                issueDateFormatted = issueFmt,
-                expiryDateFormatted = expiryFmt,
-                status = status,
-                statusLabel = statusLabel
-            )
-            (expiryDate ?: LocalDate.MAX) to row
-        }.sortedWith(
-            compareBy<Pair<LocalDate, TrainingCertRow>> { it.second.status.sortOrder }
-                .thenBy { it.first }
-                .thenBy { it.second.title.lowercase(italianLocale) }
-        ).map { it.second }
     }
 
     private fun buildShiftRows(shifts: List<ShiftWithDetails>): List<ShiftReportRow> {
