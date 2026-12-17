@@ -1,5 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { MAX_BACKUP_JSON_CHARS } from '../../data/backup/backupManager.ts';
+import {
+  VOLONTARIO_ROLES,
+  volontarioRoleFromCode,
+  type VolontarioRoleCode,
+} from '../../data/catalog/cvTorinoCatalog.ts';
 import { formatDateIt, todayIsoDate, type IsoDate } from '../../data/schedule/dateUtils.ts';
 import {
   ALL_SQUADS,
@@ -16,16 +21,22 @@ export function OnboardingScreen({
   onImportedSuccess,
 }: {
   todayIso?: IsoDate;
-  onComplete: (userName: string, squadNumber: number) => Promise<void>;
+  onComplete: (
+    userName: string,
+    squadNumber: number,
+    defaultRole: VolontarioRoleCode
+  ) => Promise<void>;
   onImportBackup: (rawJson: string) => Promise<number>;
   onImportedSuccess: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [userName, setUserName] = useState('');
+  const [selectedRole, setSelectedRole] = useState<VolontarioRoleCode>('MILITE');
   const [selectedSquad, setSelectedSquad] = useState<number>(DEFAULT_SQUAD_NUMBER);
   const [importError, setImportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const activeRole = volontarioRoleFromCode(selectedRole);
   const effectiveToday = todayIso ?? todayIsoDate();
   const previewShifts = useMemo(
     () => upcomingScheduledShifts(effectiveToday, 2, selectedSquad),
@@ -37,7 +48,7 @@ export function OnboardingScreen({
     setImportError(null);
     setBusy(true);
     try {
-      await onComplete(userName, selectedSquad);
+      await onComplete(userName, selectedSquad, selectedRole);
     } catch (err) {
       setImportError(
         err instanceof Error ? err.message : 'Errore nel salvataggio della configurazione.'
@@ -109,6 +120,35 @@ export function OnboardingScreen({
               color: 'var(--cv-on-surface)',
             }}
           />
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold" style={{ color: 'var(--cv-on-surface)' }}>
+            Qualifica / Ruolo
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {VOLONTARIO_ROLES.map((r) => {
+              const active = r.code === selectedRole;
+              return (
+                <button
+                  key={r.code}
+                  type="button"
+                  onClick={() => setSelectedRole(r.code)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--cv-selected)' : 'var(--cv-surface-variant)',
+                    color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface)',
+                    borderColor: active ? 'var(--cv-selected)' : 'var(--cv-border)',
+                  }}
+                >
+                  {r.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
+            {activeRole.label} • {activeRole.subtitle}
+          </p>
         </div>
 
         <div className="space-y-2">

@@ -289,7 +289,6 @@ fun StatsScreen(
                     }
                 }
 
-        // Avanzate vs Basi
         item {
             InteractiveSegmentedBarCard(
                 title = "Avanzate vs Basi",
@@ -304,7 +303,6 @@ fun StatsScreen(
             )
         }
 
-        // Codici di chiamata (%)
         item {
             InteractiveSegmentedBarCard(
                 title = "Codici di chiamata (%)",
@@ -319,7 +317,6 @@ fun StatsScreen(
             )
         }
 
-        // Codici di rientro
         item {
             InteractiveSegmentedBarCard(
                 title = "Codici di rientro",
@@ -335,7 +332,6 @@ fun StatsScreen(
             )
         }
 
-        // Utilizzo Presidi — Base vs Avanzata (numeri puliti, senza 'x')
         item {
             UsageRankingCard(
                 title = "Utilizzo presidi — Base (MSB)",

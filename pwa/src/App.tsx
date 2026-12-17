@@ -161,7 +161,6 @@ export default function App() {
     [todayIso]
   );
 
-  // Lifted tab filter/selection state preserved across shift detail navigation
   const [calendarMonth, setCalendarMonth] = useState<{ year: number; month: number }>(() => ({
     year: todayParts.year,
     month: todayParts.month,
@@ -198,7 +197,6 @@ export default function App() {
 
   const safeFire = (p: Promise<unknown>) => {
     void p.catch(() => {
-      // Errors are prevented from becoming unhandled rejections
     });
   };
 
@@ -414,8 +412,8 @@ export default function App() {
     return (
       <OnboardingScreen
         todayIso={todayIso}
-        onComplete={async (name, squad) => {
-          await completeOnboarding(name, squad);
+        onComplete={async (name, squad, role) => {
+          await completeOnboarding(name, squad, role);
           navigateTo({ name: 'tabs', tab: 'home' });
         }}
         onImportBackup={importFullBackupJson}
@@ -652,7 +650,6 @@ export default function App() {
         }
       })
       .catch(() => {
-        // Backup export errors are handled interactively inside Settings
       })
       .finally(() => {
         backupDownloadingRef.current = false;

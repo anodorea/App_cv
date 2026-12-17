@@ -218,10 +218,6 @@ fun WalletScreen(
     }
 }
 
-/**
- * Stile base generico per tessere aggiunte a mano; se presente accentColorHex (estratto
- * dalla scansione della tessera reale), adatta automaticamente gradiente e contrasto testo.
- */
 @Composable
 private fun RescuerWalletCard(
     card: WalletCardEntity,
@@ -273,7 +269,6 @@ private fun RescuerWalletCard(
             .border(1.2.dp, borderColor, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
     ) {
-        // Barra laterale discreta
         Box(
             modifier = Modifier
                 .width(6.dp)
@@ -849,10 +844,7 @@ private fun rgbDistSq(r1: Int, g1: Int, b1: Int, r2: Int, g2: Int, b2: Int): Int
     return dr * dr + dg * dg + db * db
 }
 
-/**
- * Campiona la tessera scansionata escludendo lo sfondo rilevato ai bordi e privilegiando
- * i cluster cromatici saturi (HSV) al centro della tessera invece di scrivanie/sfondi neutri.
- */
+// sample center saturated pixels ignoring edge background
 private suspend fun extractDominantColorHex(filePath: String): String? =
     withContext(Dispatchers.IO) {
         runCatching {
@@ -866,7 +858,7 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                 val pixels = IntArray(w * h)
                 bmp.getPixels(pixels, 0, w, 0, 0, w, h)
 
-                // 1. Rileva i colori dominanti dello sfondo lungo il margine esterno (8%)
+                // sample border bg colors
                 val borderCounts = HashMap<Int, Int>()
                 val borderR = HashMap<Int, Long>()
                 val borderG = HashMap<Int, Long>()
@@ -902,7 +894,7 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                         )
                     }
 
-                // 2. Campiona la zona centrale (20%-80%) scartando i pixel simili allo sfondo
+                // pick saturated center colors
                 val xStart = (w * 0.2f).toInt()
                 val xEnd = (w * 0.8f).toInt().coerceAtLeast(xStart + 1)
                 val yStart = (h * 0.2f).toInt()

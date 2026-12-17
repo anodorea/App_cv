@@ -168,7 +168,7 @@ object WrappedPngRenderer {
 
     private fun computeTotalHeight(data: ReportExportData): Int {
         var h = 278f
-        h += 152f + CARD_GAP // primary 2-card KPI row
+        h += 152f + CARD_GAP
         val single = data.singleShift
         if (single != null) {
             val stripH = singleShiftExtrasHeight(single)
@@ -215,9 +215,8 @@ object WrappedPngRenderer {
             stats.returnVerde + stats.returnBianco) > 0
         val hasSecondary = data.singleShift != null && data.singleShift.secondaryTripsCount > 0
 
-        var h = 76f // header + top/bottom padding
+        var h = 76f
         h += if (hasInterventions) {
-            // "Chiamata" label + severity chips (54) + proportional bar (16) + spacing
             122f + if (hasReturn) 40f else 0f
         } else {
             42f

@@ -173,7 +173,6 @@ fun CalendarScreen(
                 }
             }
 
-            // Vista mensile a cubetti animata sul cambio mese
             item {
                 AnimatedContent(
                     targetState = currentMonth,
@@ -336,7 +335,6 @@ fun CalendarScreen(
                 }
             }
 
-            // Legenda colori
             item {
                 val empty = MaterialTheme.colorScheme.surfaceVariant
                 FlowRow(
@@ -371,7 +369,6 @@ fun CalendarScreen(
                 }
             }
 
-            // Dettaglio giorno selezionato
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),

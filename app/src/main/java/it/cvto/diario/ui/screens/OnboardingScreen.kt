@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,7 +43,7 @@ import java.time.LocalDate
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
-    onComplete: (userName: String, squadNumber: Int) -> Unit,
+    onComplete: (userName: String, squadNumber: Int, defaultRole: String) -> Unit,
     onImportBackup: suspend (String) -> Result<Int>,
     onImportedSuccess: () -> Unit,
     modifier: Modifier = Modifier
@@ -51,6 +52,7 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
 
     var userName by remember { mutableStateOf("") }
+    var selectedRole by remember { mutableStateOf(VolontarioRole.MILITE) }
     var selectedSquad by remember { mutableIntStateOf(ShiftScheduleEngine.DEFAULT_SQUAD_NUMBER) }
     var importError by remember { mutableStateOf<String?>(null) }
 
@@ -142,6 +144,31 @@ fun OnboardingScreen(
                         )
 
                         Text(
+                            text = "Qualifica / Ruolo",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            VolontarioRole.entries.forEach { role ->
+                                FilterChip(
+                                    selected = selectedRole == role,
+                                    onClick = { selectedRole = role },
+                                    label = { Text(role.shortLabel) }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "${selectedRole.label} • ${selectedRole.subtitle}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Text(
                             text = "Seleziona la tua squadra",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
@@ -184,7 +211,7 @@ fun OnboardingScreen(
                         Spacer(modifier = Modifier.height(2.dp))
 
                         Button(
-                            onClick = { onComplete(userName, selectedSquad) },
+                            onClick = { onComplete(userName, selectedSquad, selectedRole.code) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Inizia")

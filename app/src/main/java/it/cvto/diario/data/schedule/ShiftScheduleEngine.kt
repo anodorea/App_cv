@@ -33,11 +33,7 @@ data class ScheduledShiftCandidate(
 
 object ShiftScheduleEngine {
 
-    /**
-     * Data di riferimento predefinita (notte di guardia della squadra a 9 turni).
-     * Corrisponde a: 04/10/2026, 13/10/2026, 22/10/2026, 31/10/2026, 09/11/2026,
-     * 18/11/2026, 27/11/2026, 06/12/2026, 15/12/2026, 24/12/2026...
-     */
+    // default anchor for 9 squad cycle
     const val DEFAULT_SQUAD_NUMBER: Int = 9
     const val SATURDAY_SQUAD_NUMBER: Int = 10
     val ALL_SQUADS: List<Int> = (1..9).toList() + SATURDAY_SQUAD_NUMBER
@@ -62,25 +58,23 @@ object ShiftScheduleEngine {
     val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     val dateFormatterIt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
+    // fixed italian holidays plus san giovanni
     private val FIXED_HOLIDAYS: Set<Int> = setOf(
-        101,  // Capodanno
-        106,  // Epifania
-        425,  // Liberazione
-        501,  // Festa dei Lavoratori
-        602,  // Festa della Repubblica
-        624,  // San Giovanni (Patrono di Torino)
-        815,  // Ferragosto
-        1101, // Tutti i Santi
-        1208, // Immacolata Concezione
-        1225, // Natale
-        1226  // Santo Stefano
+        101,
+        106,
+        425,
+        501,
+        602,
+        624,
+        815,
+        1101,
+        1208,
+        1225,
+        1226
     )
 
     private val easterCache = ConcurrentHashMap<Int, LocalDate>()
 
-    /**
-     * Verifica se la data è festiva secondo il calendario italiano + San Giovanni (24 giugno, Torino).
-     */
     fun isFestivo(date: LocalDate): Boolean {
         if (date.dayOfWeek == DayOfWeek.SUNDAY) return true
 
@@ -92,20 +86,13 @@ object ShiftScheduleEngine {
         return date == easter || date == easterMonday
     }
 
-    /**
-     * Ritorna true se la notte appartiene al turno della squadra (1 notte ogni 9 giorni, 8 di riposo).
-     */
     private fun isNightShiftDate(date: LocalDate, anchorDate: LocalDate = DEFAULT_ANCHOR_DATE): Boolean {
         val diff = ChronoUnit.DAYS.between(anchorDate, date)
         val mod = ((diff % 9L) + 9L) % 9L
         return mod == 0L
     }
 
-    /**
-     * Calcola l'orario ufficiale di guardia notturna Croce Verde Torino:
-     * - Inizio: 19:00 se oggi è festivo, altrimenti 20:00
-     * - Termine: 08:00 se domani è festivo, 07:00 se domani è sabato (venerdì notte / festivo pre-sabato), altrimenti 06:00
-     */
+    // start 1900 on holidays else 2000 end 0800 before holiday 0700 before sat else 0600
     fun calculateNightShiftHours(date: LocalDate): Pair<LocalTime, LocalTime> {
         val tomorrow = date.plusDays(1)
         val todayFestivo = isFestivo(date)

@@ -801,7 +801,7 @@ function InGuardiaTilesRow({
   const stations = useMemo(() => (saved ? getOrderedStations(saved) : []), [saved]);
 
   const nonZeroSevs = useMemo(() => {
-    const order = [...SEVERITY_CODES].reverse(); // Rosso, Giallo, Verde, Bianco
+    const order = [...SEVERITY_CODES].reverse();
     return order
       .map((sev) => ({
         sev,

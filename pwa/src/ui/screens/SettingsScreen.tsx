@@ -262,7 +262,6 @@ export function SettingsScreen({
       <CvCompactTopBar backLabel="Home" title="Impostazioni" onBack={onBack} />
 
       <div className="px-4 pt-3 space-y-3.5">
-        {/* 1. Profilo & TPP */}
         <section
           className="rounded-2xl p-4 border space-y-3"
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -478,7 +477,6 @@ export function SettingsScreen({
           )}
         </section>
 
-        {/* 2. Tessere */}
         <button
           type="button"
           onClick={onOpenWallet}
@@ -509,7 +507,6 @@ export function SettingsScreen({
           <ChevronRight size={18} style={{ color: 'var(--cv-on-surface-variant)' }} />
         </button>
 
-        {/* 3. Strumenti -> Equipaggiamento & DPI */}
         <button
           type="button"
           onClick={onOpenGearTracker}
@@ -540,7 +537,6 @@ export function SettingsScreen({
           <ChevronRight size={18} style={{ color: 'var(--cv-on-surface-variant)' }} />
         </button>
 
-        {/* 4. Modalità */}
         <button
           type="button"
           onClick={cycleTheme}
@@ -557,7 +553,6 @@ export function SettingsScreen({
           </span>
         </button>
 
-        {/* 5. Periodo riepilogo Home */}
         <section
           className="rounded-2xl p-4 border space-y-2.5"
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -570,7 +565,6 @@ export function SettingsScreen({
           />
         </section>
 
-        {/* 6. Promemoria Calendario (.ics) iPhone */}
         <section
           className="rounded-2xl p-4 border space-y-3"
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -631,7 +625,6 @@ export function SettingsScreen({
           </div>
         </section>
 
-        {/* 7. Caricamento dati (senza icone sui bottoni) */}
         <section
           className="rounded-2xl p-4 border space-y-2.5"
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -685,7 +678,6 @@ export function SettingsScreen({
           )}
         </section>
 
-        {/* 8. Info, Privacy e Note Legali */}
         <button
           type="button"
           onClick={onOpenInfo}

@@ -32,7 +32,7 @@ export interface VitalReferenceItem {
 }
 
 export const VITAL_SIGNS_CATALOG: readonly VitalReferenceItem[] = [
-  // --- PARAMETRI VITALI ---
+  // vitals
   {
     id: 'pa',
     name: 'Pressione arteriosa',
@@ -168,7 +168,7 @@ export const VITAL_SIGNS_CATALOG: readonly VitalReferenceItem[] = [
     onlyPediatric: false,
   },
 
-  // --- SCALE E VALUTAZIONI RAPIDE ---
+  // scales
   {
     id: 'gcs',
     name: 'Coscienza (AVPU / GCS)',

@@ -5,7 +5,7 @@ import { squadLabel } from '../schedule/shiftScheduleEngine.ts';
 import { tppFormattedTotal, tppRemainingMinutes } from '../stats/statsEngine.ts';
 import type { ReportExportData } from './reportExportModels.ts';
 
-const PAGE_W = 210; // mm A4
+const PAGE_W = 210;
 const MARGIN_X = 16;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 const TOP_Y = 18;
@@ -17,10 +17,7 @@ const WIN_ANSI_EXTRAS = new Set<number>([
   0x2022, 0x2026, 0x2030, 0x2039, 0x203a, 0x20ac, 0x2122,
 ]);
 
-/**
- * jsPDF built-in Helvetica uses single-byte WinAnsiEncoding.
- * A single non-WinAnsi character switches the entire PDF string to UCS-2 and corrupts glyphs.
- */
+// jspdf helvetica needs winansi only
 export function sanitizePdfText(text: string): string {
   const mapped = text
     .replaceAll('\u2713', '[OK]')
@@ -104,7 +101,6 @@ export function renderReportPdfBlob(data: ReportExportData): Blob {
     y += 1.2;
   };
 
-  // Header
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
   doc.setTextColor(22, 29, 25);
@@ -269,7 +265,6 @@ export function renderReportPdfBlob(data: ReportExportData): Blob {
     }
   }
 
-  // Page footer numbers
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);

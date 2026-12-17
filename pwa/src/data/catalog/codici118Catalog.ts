@@ -76,7 +76,6 @@ export interface ProcedureCode {
   isAdvanced: boolean;
 }
 
-// A) Classe patologia PRESUNTA
 export const PATHOLOGY_CLASSES: readonly PathologyClass[] = [
   { code: '01', label: 'Traumatica' },
   { code: '02', label: 'Cardiocircolatoria' },
@@ -97,9 +96,7 @@ export const PATHOLOGY_CLASSES: readonly PathologyClass[] = [
   { code: '20', label: 'Patologia non identificata' },
 ];
 
-// B) Patologia RISCONTRATA (84 sottocategorie ufficiali)
 export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
-  // 01 Traumatica
   { code: '001', classCode: '01', label: 'addome' },
   { code: '002', classCode: '01', label: 'amputazione' },
   { code: '003', classCode: '01', label: 'arti' },
@@ -118,7 +115,6 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '016', classCode: '01', label: 'ustione' },
   { code: '017', classCode: '01', label: 'altra traumatica' },
 
-  // 02 Cardiocircolatoria
   { code: '021', classCode: '02', label: 'arresto cardiocircolatorio' },
   { code: '022', classCode: '02', label: 'cardiopalmo/aritmia' },
   { code: '023', classCode: '02', label: 'crisi ipertensiva' },
@@ -133,7 +129,6 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '026.3', classCode: '02', label: 'sindrome coronarica acuta > 24 H' },
   { code: '027', classCode: '02', label: 'altra cardiocircolatoria' },
 
-  // 03 Respiratoria
   { code: '031', classCode: '03', label: 'corpo estraneo' },
   { code: '032', classCode: '03', label: 'crisi asmatica' },
   { code: '033', classCode: '03', label: 'distress respiratorio' },
@@ -141,7 +136,6 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '035', classCode: '03', label: 'insufficienza respiratoria cronica' },
   { code: '036', classCode: '03', label: 'altra respiratoria' },
 
-  // 04 Neurologica
   { code: '041', classCode: '04', label: 'cefalea' },
   { code: '042', classCode: '04', label: 'coma' },
   { code: '043', classCode: '04', label: 'convulsioni' },
@@ -151,15 +145,12 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '047', classCode: '04', label: 'perdita di coscienza' },
   { code: '048', classCode: '04', label: 'altra neurologica' },
 
-  // 05 Psichiatrica
   { code: '051', classCode: '05', label: 'agitazione psicomotoria' },
   { code: '052', classCode: '05', label: 'tentato suicidio' },
   { code: '053', classCode: '05', label: 'altra psichiatrica' },
 
-  // 06 Neoplastica
   { code: '061', classCode: '06', label: 'neoplastica' },
 
-  // 07 Intossicazione (Tossicologica)
   { code: '071', classCode: '07', label: 'alimenti' },
   { code: '072', classCode: '07', label: 'farmaci' },
   { code: '073', classCode: '07', label: 'intossicazione etilica' },
@@ -168,46 +159,37 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '076', classCode: '07', label: 'sostanze chimiche' },
   { code: '077', classCode: '07', label: 'altra intossicazione' },
 
-  // 08 Metabolica
   { code: '081', classCode: '08', label: 'iperglicemia' },
   { code: '082', classCode: '08', label: 'ipoglicemia' },
   { code: '083', classCode: '08', label: 'altro' },
 
-  // 09 Gastroenterologica
   { code: '091', classCode: '09', label: 'dolore addominale' },
   { code: '092', classCode: '09', label: 'emorragia digestiva' },
   { code: '093', classCode: '09', label: 'altro' },
 
-  // 10 Urologica
   { code: '101', classCode: '10', label: 'colica renale' },
   { code: '102', classCode: '10', label: 'ritenzione urinaria' },
   { code: '103', classCode: '10', label: 'altro' },
 
-  // 11 Oculistica
   { code: '111', classCode: '11', label: 'ferita penetrante occhio' },
   { code: '112', classCode: '11', label: 'altro' },
 
-  // 12 Otorinolaringoiatrica
   { code: '121', classCode: '12', label: 'corpo estraneo' },
   { code: '122', classCode: '12', label: 'epistassi' },
   { code: '123', classCode: '12', label: 'altro' },
 
-  // 13 Dermatologica
   { code: '131', classCode: '13', label: 'parassitosi' },
   { code: '132', classCode: '13', label: 'allergia reazione orticaloide' },
   { code: '133', classCode: '13', label: 'altro' },
 
-  // 14 Ostetrico-ginecologica
   { code: '141', classCode: '14', label: 'metrorragia' },
   { code: '142', classCode: '14', label: 'minaccia aborto' },
   { code: '143', classCode: '14', label: 'parto' },
   { code: '144', classCode: '14', label: 'altro' },
 
-  // 15 Infettiva
   { code: '151', classCode: '15', label: 'stato febbrile' },
   { code: '152', classCode: '15', label: 'altro' },
 
-  // 19 Altra Patologia
   {
     code: '191',
     classCode: '19',
@@ -218,11 +200,10 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '194', classCode: '19', label: 'allergia-shock anafilattico' },
   { code: '195', classCode: '19', label: 'altra patologia' },
 
-  // 20 Patologia non identificata
   { code: '201', classCode: '20', label: 'patologia non identificata' },
 ];
 
-// C) Dinamica riscontrata (max 2)
+// max 2
 export const DYNAMICS: readonly DynamicCode[] = [
   { code: '01', label: 'aggressione' },
   { code: '02', label: 'arma bianca' },
@@ -246,9 +227,8 @@ export const DYNAMICS: readonly DynamicCode[] = [
   { code: '20', label: 'non definita' },
 ];
 
-// D) Codici prestazioni per il sistema 118 (27 Base + 35 Avanzata EMUR Piemonte = 62)
 export const PROCEDURES: readonly ProcedureCode[] = [
-  // Base (MSB)
+  // base
   { code: '03', label: 'Aspirazione secreti', isAdvanced: false },
   { code: '04', label: 'Bendaggio arti', isAdvanced: false },
   { code: '07', label: 'Clampaggio e taglio cordone ombelicale dopo il parto', isAdvanced: false },
@@ -281,7 +261,7 @@ export const PROCEDURES: readonly ProcedureCode[] = [
   { code: '66', label: 'Supporto psicologico al paziente', isAdvanced: false },
   { code: '73', label: 'Ventilazione con pallone autoespansibile', isAdvanced: false },
 
-  // Avanzata (MSA1 / MSA2 — Flusso EMUR Regione Piemonte)
+  // advanced
   { code: 'EM93.90', label: 'Respirazione a pressione positiva continua (CPAP)', isAdvanced: true },
   { code: 'EM93.94', label: 'Somministrazione farmaci con aerosol', isAdvanced: true },
   { code: 'EM96.01', label: 'Inserzione tubo nasotracheale / nasofaringeo', isAdvanced: true },

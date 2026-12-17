@@ -158,7 +158,6 @@ fun InterventionFormScreen(
     var showDynamicsDialog by remember { mutableStateOf(false) }
     var showProceduresDialog by remember { mutableStateOf(false) }
 
-    // Determina se la postazione selezionata è MSA (Avanzata) oppure MSB (Base).
     val selectedStationType = remember(stationCode, shiftBundle) {
         val fromShift = shiftBundle?.orderedStations
             ?.firstOrNull { it.stationCode == stationCode }?.vehicleType
@@ -277,7 +276,6 @@ fun InterventionFormScreen(
                     }
                 }
             } else {
-            // Riga 1: Chiamata (B, V, G, R + Codice Tab. A in fondo alla riga)
             item {
                 val presumedObj = Codici118Catalog.findClass(presumedClassCode)
                 Surface(
@@ -353,7 +351,6 @@ fun InterventionFormScreen(
                 }
             }
 
-            // Riga 2 (simmetrica): Rientro (B, V, G, R, N + Codice Tab. B in fondo alla riga)
             item {
                 val foundObj = Codici118Catalog.findFoundPathology(foundPathologyCode)
                 val primaryReturnCodes = listOf(
@@ -463,7 +460,6 @@ fun InterventionFormScreen(
                 }
             }
 
-            // Località (Luogo 118: S, P, Y, K, L, Q, Z)
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -517,7 +513,6 @@ fun InterventionFormScreen(
                 }
             }
 
-            // Dinamica & Prestazioni
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -572,7 +567,6 @@ fun InterventionFormScreen(
                 }
             }
 
-            // Presidi filtrati: su Base solo presidi Base; su MSA entrambi (Avanzata + Base)
             item {
                 Text(
                     text = if (showAdvancedEquipment) {

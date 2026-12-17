@@ -250,7 +250,6 @@ object ReportPdfRenderer {
         }
         p.y += kpiH + 10f
 
-        // Two-column summary box: Left = Chiamata & Rientro + Ripartizione; Right = Top Presidi & Prestazioni
         val stats = data.stats
         val boxTop = p.y
         val colGap = 10f
@@ -274,7 +273,6 @@ object ReportPdfRenderer {
             textSize = 8.2f
         }
 
-        // Left column contents
         var ly = leftRect.top + 15f
         c.drawText("Ripartizione Servizi & Codici", leftRect.left + 9f, ly, headPaint)
         ly += 14f
@@ -294,7 +292,6 @@ object ReportPdfRenderer {
         val retLine = "Nero: ${stats.returnNero}  Rosso: ${stats.returnRosso}  Giallo: ${stats.returnGiallo}  Verde: ${stats.returnVerde}  Bianco: ${stats.returnBianco}"
         c.drawText(WrappedPngRenderer.ellipsizeText(retLine, bodyPaint, colW - 18f), leftRect.left + 9f, ly, bodyPaint)
 
-        // Right column contents
         var ry = rightRect.top + 15f
         c.drawText("Presidi & Prestazioni principali", rightRect.left + 9f, ry, headPaint)
         ry += 14f
@@ -377,7 +374,7 @@ object ReportPdfRenderer {
             return
         }
 
-        val colWidths = floatArrayOf(70f, 118f, 66f, 40f, 92f, 57f, 80f) // sum = 523
+        val colWidths = floatArrayOf(70f, 118f, 66f, 40f, 92f, 57f, 80f) // sum 523
         val headers = listOf("Data", "Tipologia", "Orario", "Ore", "Postazione", "Stato", "Servizi")
         val drawHeader: () -> Unit = {
             drawTableHeaderRow(p, headers, colWidths, rowH = 20f)
@@ -430,7 +427,6 @@ object ReportPdfRenderer {
             p.y = rowRect.bottom
         }
 
-        // Totals footer row
         p.ensureSpace(24f)
         val c = p.canvas
         val totalRect = RectF(MARGIN_X, p.y + 2f, PAGE_WIDTH - MARGIN_X, p.y + 22f)

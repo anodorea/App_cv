@@ -21,9 +21,7 @@ data class ExtractedCardData(
     val expiryDateIso: String = ""
 )
 
-/**
- * Motore OCR 100% offline (ML Kit bundled TextRecognition, senza Google Play Services).
- */
+// offline mlkit ocr
 object WalletCardOcrParser {
 
     private val LABEL_NUMBER_REGEX = Regex(

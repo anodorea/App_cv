@@ -32,7 +32,7 @@ data class VitalReferenceItem(
 object VitalSignsCatalog {
 
     val items: List<VitalReferenceItem> = listOf(
-        // --- PARAMETRI VITALI ---
+        // vitals
         VitalReferenceItem(
             id = "pa",
             name = "Pressione arteriosa",
@@ -140,7 +140,7 @@ object VitalSignsCatalog {
             pediatricNotes = "Conferma posizionamento tubo endotracheale e monitoraggio ventilazione su MSA1/MSA2"
         ),
 
-        // --- SCALE E VALUTAZIONI RAPIDE ---
+        // scales
         VitalReferenceItem(
             id = "gcs",
             name = "Coscienza (AVPU / GCS)",

@@ -68,18 +68,19 @@ export function squadShortLabel(squadNumber: number): string {
   return `Sq. ${clamped}`;
 }
 
+// fixed italian holidays plus san giovanni
 const FIXED_HOLIDAYS = new Set<number>([
-  101, // Capodanno
-  106, // Epifania
-  425, // Liberazione
-  501, // Festa dei Lavoratori
-  602, // Festa della Repubblica
-  624, // San Giovanni (Patrono di Torino)
-  815, // Ferragosto
-  1101, // Tutti i Santi
-  1208, // Immacolata Concezione
-  1225, // Natale
-  1226, // Santo Stefano
+  101,
+  106,
+  425,
+  501,
+  602,
+  624,
+  815,
+  1101,
+  1208,
+  1225,
+  1226,
 ]);
 
 const easterCache = new Map<number, IsoDate>();
@@ -107,13 +108,10 @@ export function easterSunday(year: number): IsoDate {
   return iso;
 }
 
-/**
- * Verifica se la data è festiva secondo il calendario italiano + San Giovanni (24 giugno, Torino).
- */
 export function isFestivo(dateIso: IsoDate): boolean {
   const parts = parseIsoDate(dateIso);
   if (!parts) return false;
-  if (dayOfWeek(dateIso) === 7) return true; // Sunday
+  if (dayOfWeek(dateIso) === 7) return true;
 
   const monthDay = parts.month * 100 + parts.day;
   if (FIXED_HOLIDAYS.has(monthDay)) return true;
@@ -129,11 +127,7 @@ function isNightShiftDate(dateIso: IsoDate, anchorDateIso: IsoDate = DEFAULT_ANC
   return mod === 0;
 }
 
-/**
- * Orari ufficiali guardia notturna Croce Verde Torino (Sede Via Tommaso Dorè, 4):
- * - Inizio: 19:00 se oggi è festivo, altrimenti 20:00
- * - Termine: 08:00 se domani è festivo, 07:00 se domani è sabato, altrimenti 06:00
- */
+// start 1900 on holidays else 2000 end 0800 before holiday 0700 before sat else 0600
 export function calculateNightShiftHours(dateIso: IsoDate): [HmTime, HmTime] {
   const tomorrow = addDays(dateIso, 1);
   const todayFestivo = isFestivo(dateIso);

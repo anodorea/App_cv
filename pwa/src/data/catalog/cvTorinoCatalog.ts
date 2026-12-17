@@ -138,7 +138,7 @@ export const STATIONS_CATALOG: readonly StationPreset[] = [
 ];
 
 export const EQUIPMENT_CATALOG: readonly EquipmentPreset[] = [
-  // Base — Immobilizzazione e trasporto
+  // base
   {
     id: 'telo_portaferiti',
     name: 'Telo portaferiti a 6 maniglie (coltrino)',
@@ -194,7 +194,7 @@ export const EQUIPMENT_CATALOG: readonly EquipmentPreset[] = [
     isAdvanced: false,
   },
 
-  // Base — Vie Aeree, O2 e DAE
+  // base airway and o2
   {
     id: 'ossigeno_o2',
     name: 'Ossigeno (bombole fisse / portatili)',
@@ -220,7 +220,7 @@ export const EQUIPMENT_CATALOG: readonly EquipmentPreset[] = [
     isAdvanced: false,
   },
 
-  // Avanzata (MSA1 / MSA2) — solo azioni di competenza del soccorritore
+  // advanced
   {
     id: 'lp15_base',
     name: 'Monitoraggio base LP15',

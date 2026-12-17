@@ -77,13 +77,13 @@ while (( $# > 0 )); do
     esac
 done
 
-# 1. Java 17
+# java 17
 if [[ -d /usr/lib/jvm/java-17-openjdk ]]; then
     export JAVA_HOME="/usr/lib/jvm/java-17-openjdk"
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-# 2. Android SDK
+# android sdk
 if [[ -z "${ANDROID_HOME:-}" ]]; then
     if [[ -f "$REPO_ROOT/local.properties" ]]; then
         SDK_FROM_PROPS="$(grep -E '^sdk\.dir=' "$REPO_ROOT/local.properties" | head -n 1 | cut -d= -f2- || true)"
@@ -102,7 +102,7 @@ if [[ -n "${ANDROID_HOME:-}" ]]; then
     fi
 fi
 
-# 3. Gradle binary (gradlew -> Gradle 8.9 locale -> gradle di sistema)
+# gradle binary
 GRADLE_BIN=""
 if [[ -x "$REPO_ROOT/gradlew" ]]; then
     GRADLE_BIN="$REPO_ROOT/gradlew"

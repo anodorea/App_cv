@@ -22,7 +22,7 @@ function isEditingSensitiveRoute(): boolean {
 
 if (typeof navigator !== 'undefined') {
   void navigator.storage?.persist?.().catch(() => {
-    // Best-effort iOS persistent storage request
+    // request persistent storage on ios
   });
 }
 
@@ -54,7 +54,7 @@ const updateSW = registerSW({
       if (now - lastSwCheckAt < SW_UPDATE_THROTTLE_MS) return;
       lastSwCheckAt = now;
       void registration.update().catch(() => {
-        // Ignore transient offline errors
+        // ignore offline errors
       });
     };
     document.addEventListener('visibilitychange', checkUpdate);
@@ -62,7 +62,7 @@ const updateSW = registerSW({
     window.addEventListener('cv-modals-empty', applyPendingIfSafe);
   },
   onRegisterError() {
-    // App works without SW in unsupported/private browsing modes
+    // skip sw in private mode
   },
 });
 
@@ -82,7 +82,6 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   }
 
   componentDidCatch(_error: unknown, _info: ErrorInfo) {
-    // Keep all diagnostics strictly local
   }
 
   render() {

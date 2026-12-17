@@ -962,20 +962,27 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun completeOnboarding(userName: String, squadNumber: Int) {
+    fun completeOnboarding(
+        userName: String,
+        squadNumber: Int,
+        defaultRole: String = VolontarioRole.MILITE.code
+    ) {
         val cleaned = userName.trim()
         val normalized = ShiftScheduleEngine.normalizeSquadNumber(squadNumber)
         val newAnchor = ShiftScheduleEngine.anchorDateForSquad(normalized)
+        val normalizedRole = VolontarioRole.fromCode(defaultRole).code
         prefs.edit()
             .putString(KEY_USER_NAME, cleaned)
             .putInt(KEY_SQUAD_NUMBER, normalized)
             .putString(KEY_ANCHOR_DATE, newAnchor.toString())
+            .putString(KEY_DEFAULT_ROLE, normalizedRole)
             .putBoolean(KEY_ONBOARDING_COMPLETED, true)
             .apply()
         _settings.value = _settings.value.copy(
             userName = cleaned,
             squadNumber = normalized,
             anchorDate = newAnchor,
+            defaultRole = normalizedRole,
             onboardingCompleted = true
         )
     }
@@ -1083,7 +1090,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
 
             dao.replaceAllFromBackup(models.shifts, models.customEquipment, models.walletCards)
 
-            // Ripulisce eventuali foto tessere orfane dalla cartella locale
+            // drop orphan wallet photos
             val photosDir = File(getApplication<Application>().filesDir, "wallet_photos")
             if (photosDir.exists()) {
                 photosDir.listFiles()?.forEach { file ->

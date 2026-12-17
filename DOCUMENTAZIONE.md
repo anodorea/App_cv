@@ -122,7 +122,7 @@ Tutte e quattro le tabelle ufficiali del documento [Codici118CVTO.pdf](file:///m
 ## 6. Schermate Principali, Navigazione e Design
 
 - **Configurazione iniziale (Onboarding al primo avvio)**:
-  - Solo al primo avvio su una nuova installazione compare la schermata di benvenuto per impostare **Nome (opzionale)** e **Squadra (1–9)** oppure caricare subito un file di configurazione (`.json`). A ogni apertura successiva l'app entra direttamente in **Home**.
+  - Solo al primo avvio su una nuova installazione compare la schermata di benvenuto per impostare **Nome (opzionale)**, **Qualifica / Ruolo** (*Aggregato*, *TPP*, *Milite*, *Autista*) e **Squadra (`1–9` / `Squadra del sabato`)** oppure caricare subito un file di configurazione (`.json`). A ogni apertura successiva l'app entra direttamente in **Home**.
 - **Navigazione, barra inferiore e transizioni**:
   - I 3 tab principali (**Home**, **Calendario**, **Statistiche**) scorrono in modo continuo tramite `HorizontalPager` con barra inferiore compatta integrata (`CvBottomBar`) sullo stesso sfondo dell'app; le schermate interne usano barra superiore compatta (`CvCompactTopBar`), tab verdi arrotondati (`CvSegmentedTabs` in `#047857`) e transizioni `FastOutSlowInEasing`, oltre al crossfade GPU via snapshot (`GraphicsLayer`) per il passaggio **Chiaro ↔ Scuro** (con contrasto icone barre di sistema sincronizzato via `WindowCompat`) e all'icona app adattiva **Croce Verde Torino**.
 - **Home**:
@@ -187,7 +187,6 @@ App_cv/
 ├── setup-android-cli.sh              # Setup una tantum su Arch Linux (JDK 17, SDK CLI, Gradle 8.9, scrcpy)
 ├── dev-run.sh                        # Loop 1 comando: build locale + adb install + avvio + scrcpy
 ├── Codici118CVTO.pdf                 # Tabella ufficiale codici 118 di riferimento
-├── GEMINI.md                         # Memoria sintetica di contesto tra sessioni
 └── DOCUMENTAZIONE.md                 # Questo documento
 ```
 
@@ -263,7 +262,7 @@ Il progetto è già configurato con **GitHub Actions** (`.github/workflows/build
    - Conferma il nome (**Diario CV**) e tocca **Aggiungi**: comparirà l'icona ufficiale della Croce Verde Torino sulla Home dell'iPhone.
 3. **Primo avvio, dati e verifica offline**:
    - Avvia sempre l'app **dall'icona sulla schermata Home** (si aprirà a schermo intero senza barra di Safari).
-   - Completa l'Onboarding scegliendo Nome, Squadra (`1–9` o `Squadra del sabato`) oppure tocca **Carica file profilo (.json)** per importare subito un backup esportato da Android.
+   - Completa l'Onboarding scegliendo Nome, **Qualifica / Ruolo** (*Aggregato*, *TPP*, *Milite*, *Autista*), Squadra (`1–9` o `Squadra del sabato`) oppure tocca **Carica file profilo (.json)** per importare subito un backup esportato da Android.
    - Concedi/verifica al primo salvataggio: i dati restano in **IndexedDB** sullo storage persistente dell'iPhone. Per verificare che sia tutto già salvato in cache per l'ambulanza, attiva la **Modalità Aereo** e riapri l'icona dalla Home: tutte le schede, statistiche, codici 118, parametri vitali ed export PNG/PDF/ICS continueranno a funzionare al 100% senza rete.
 
 ### Mantenimento, Aggiornamenti e Sicurezza Dati su iPhone
@@ -280,3 +279,4 @@ Il progetto è già configurato con **GitHub Actions** (`.github/workflows/build
 - **Manutenzione lato sviluppo (`pwa/` e GitHub Actions)**:
   - Per verificare localmente prima di un push: esegui `npm run typecheck && npm run build` dentro `pwa/` controllando che `precache` non riporti asset mancanti o duplicati.
   - Il workflow `.github/workflows/build-apk.yml` ignora `pwa/**`, mentre `.github/workflows/deploy-pwa.yml` si attiva automaticamente solo sulle modifiche in `pwa/`. Non aggiungere dipendenze con chiamate di rete esterne (font CDN, tracker, API remote) e mantieni `base: './'` + routing hash in `pwa/vite.config.ts`.
+  - Commenti sorgente (Android e PWA) ripuliti e ridotti alle sole note tecniche essenziali in inglese minuscolo senza punteggiatura.

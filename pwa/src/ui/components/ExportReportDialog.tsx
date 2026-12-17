@@ -40,7 +40,7 @@ export function ExportReportDialog({
     blob: Blob;
   } | null>(null);
 
-  // Preload PDF renderer when switching to PDF tab so navigator.share keeps transient user activation on iOS
+  // preload pdf chunk for ios share
   useEffect(() => {
     if (format !== 'PDF' || pdfRendererRef.current) return;
     let cancelled = false;
@@ -49,14 +49,13 @@ export function ExportReportDialog({
         if (!cancelled) pdfRendererRef.current = mod.renderReportPdfBlob;
       })
       .catch(() => {
-        // Handled cleanly on click if offline chunk is missing
+        // handled on click
       });
     return () => {
       cancelled = true;
     };
   }, [format]);
 
-  // Single-pass async PNG generation shared between preview <img> and Share/Download Blob
   useEffect(() => {
     if (format !== 'PNG') return;
     const cached = pngBlobCacheRef.current;

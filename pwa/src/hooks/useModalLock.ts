@@ -32,10 +32,7 @@ function handleGlobalKeyDown(e: KeyboardEvent): void {
   }
 }
 
-/**
- * Locks background page scrolling on iOS Safari and desktop while a modal is mounted,
- * using a LIFO stack so Escape closes only the topmost nested modal cleanly.
- */
+// lock ios background scroll lifo
 export function useModalLock(onClose?: () => void, active: boolean = true): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

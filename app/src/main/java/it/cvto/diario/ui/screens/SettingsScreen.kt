@@ -213,7 +213,6 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Profilo (Monogramma + Nome + Squadra dropdown + Ruolo + Progresso TPP 100h)
             item {
                 val currentRole = VolontarioRole.fromCode(state.settings.defaultRole)
                 var squadMenuExpanded by remember { mutableStateOf(false) }
@@ -506,7 +505,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Tessere
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -541,7 +539,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Strumenti
             item {
                 val checklistDone = state.gearState.checklist.count { it.checked }
                 val checklistTotal = state.gearState.checklist.size
@@ -611,7 +608,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Modalità (intero tile cliccabile per ciclare Scuro -> Chiaro -> Sistema)
             item {
                 val nextThemeMode = when (state.settings.themeMode) {
                     AppThemeMode.DARK -> AppThemeMode.LIGHT
@@ -667,7 +663,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 4b. Periodo riepilogo Home
             item {
                 val periodOptions = remember { HomeSummaryPeriod.entries.map { it to it.label } }
                 Surface(
@@ -693,7 +688,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Notifiche (pre-guardia + scadenza brevetti/tessere)
             item {
                 val notifyEnabled = state.settings.preShiftNotifyEnabled
                 val expiryEnabled = state.settings.expiryNotifyEnabled
@@ -844,7 +838,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. Caricamento dati
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -899,7 +892,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 7. Info, Privacy e Note Legali
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),

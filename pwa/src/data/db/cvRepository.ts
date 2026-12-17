@@ -93,7 +93,7 @@ export function syncThemeToLocalStorage(mode: AppThemeMode): void {
       }
     }
   } catch {
-    // ignore storage errors in restricted environments
+    // ignore storage errors
   }
 }
 
@@ -705,18 +705,20 @@ export async function updateExpiryNotifications(
 
 export async function completeOnboarding(
   userName: string,
-  squadNumber: number
+  squadNumber: number,
+  defaultRole: VolontarioRoleCode = 'MILITE'
 ): Promise<AppSettings> {
   const normalized = normalizeSquadNumber(squadNumber);
+  const role = volontarioRoleFromCode(defaultRole).code;
   return patchSettings({
     userName: userName.trim(),
     squadNumber: normalized,
     anchorDateIso: anchorDateForSquad(normalized),
+    defaultRole: role,
     onboardingCompleted: true,
   });
 }
 
-// Gear Tracker mutations
 export const gearActions = {
   toggleChecklistItem: (id: string) =>
     updateGearState((s) => toggleGearChecklistItem(s, id)),

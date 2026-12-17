@@ -221,7 +221,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
 
     const pal = isDark ? DARK_PALETTE : LIGHT_PALETTE;
 
-  // Background & soft radial glows
   const bgGrad = ctx.createLinearGradient(0, 0, 0, totalHeight);
   bgGrad.addColorStop(0, pal.bgTop);
   bgGrad.addColorStop(1, pal.bgBottom);
@@ -241,7 +240,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
   ctx.fillStyle = glow2;
   ctx.fillRect(0, 0, BASE_WIDTH, totalHeight);
 
-  // Header
   const centerY = 86;
   const badgeText = data.volunteerName
     ? `${data.volunteerName} • ${squadShortLabel(data.squadNumber)}`
@@ -262,7 +260,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
   ctx.fillStyle = pal.accentGreen;
   ctx.fillText(ellipsize(ctx, data.headerTitle, Math.max(180, badgeLeft - 18 - MARGIN_X)), MARGIN_X, centerY + 1);
 
-  // Hero Title
   ctx.textBaseline = 'alphabetic';
   ctx.font = `700 62px ${FONT_FAMILY}`;
   ctx.fillStyle = pal.textPrimary;
@@ -278,7 +275,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
       : data.role.label;
   ctx.fillText(ellipsize(ctx, subtitle, CONTENT_W), MARGIN_X, 240);
 
-  // Primary KPI row
   let cursorY = 278;
   const kpiH = 152;
   const kpiGap = 20;
@@ -418,7 +414,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
     );
     cursorY += kpiH + CARD_GAP;
 
-    // Breakdown card
     const brkH = serviceBreakdownCardHeight(data);
     drawRoundedCard(ctx, MARGIN_X, cursorY, CONTENT_W, brkH, 26, pal.cardBg, pal.cardStroke);
     const pad = 28;
@@ -461,7 +456,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
     cursorY += brkH + CARD_GAP;
   }
 
-  // Unified Interventions Card
   const ivH = interventionsCardHeight(data);
   drawRoundedCard(ctx, MARGIN_X, cursorY, CONTENT_W, ivH, 26, pal.cardBg, pal.cardStroke);
   {
@@ -560,7 +554,6 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
   }
   cursorY += ivH + CARD_GAP;
 
-  // Optional TPP 100h Card (never on single shift, never with certs/expiries)
   if (single === null && shouldShowTppCard(data)) {
     const tppH = 154;
     drawRoundedCard(ctx, MARGIN_X, cursorY, CONTENT_W, tppH, 26, pal.cardBg, pal.cardStroke);

@@ -1,6 +1,6 @@
-# R8 / ProGuard rules per Diario CV Torino (release minification + resource shrinking)
+# release rules
 
-# kotlinx.serialization (BackupPayload e GearTrackerState)
+# serialization
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
 -keep,includedescriptorclasses class it.cvto.diario.data.backup.**$$serializer { *; }
@@ -15,13 +15,13 @@
     @kotlinx.serialization.Serializable <methods>;
 }
 
-# Room entities / DAOs
+# room
 -keep class it.cvto.diario.data.db.** { *; }
 
-# Android AppWidget & BroadcastReceiver / Notification entry points
+# widgets and receivers
 -keep class it.cvto.diario.widget.NextShiftWidgetProvider { *; }
 -keep class it.cvto.diario.notifications.ShiftReminderReceiver { *; }
 
-# ML Kit bundled Text Recognition
+# mlkit ocr
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.**

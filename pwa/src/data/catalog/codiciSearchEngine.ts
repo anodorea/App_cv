@@ -379,7 +379,6 @@ function damerauLevenshtein(a: string, b: string, maxDist: number): number {
   return dp[m][n];
 }
 
-// Precomputed synonym lookup maps
 const termToGroupWords = new Map<string, Set<string>>();
 for (const group of CONCEPT_GROUPS) {
   const normalizedGroup = Array.from(

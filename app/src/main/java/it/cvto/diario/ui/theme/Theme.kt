@@ -12,7 +12,6 @@ import it.cvto.diario.data.catalog.VehicleType
 import it.cvto.diario.data.db.ServiceBucket
 import it.cvto.diario.data.db.ShiftGridCategory
 
-// Colori istituzionali Croce Verde Torino
 val CvGreenPrimary = Color(0xFF1B6E3A)
 val CvGreenSelected = Color(0xFF047857)
 val CvGreenContainer = Color(0xFFD7F3DF)
@@ -24,7 +23,6 @@ val CvVioletOnContainerDark = Color(0xFFE7DAFF)
 val CvVioletBadgeDark = Color(0xFFB395E8)
 val CvVioletOnBadgeDark = Color(0xFF230F42)
 
-// Palette unificata e morbida (niente rosa, nessuna differenza tra Home, Calendario, Widget e Statistiche)
 val ColorBaseBlue = Color(0xFF5B9BD5)
 val ColorBaseBlueDark = Color(0xFF4A83BA)
 val ColorAvanzataRed = Color(0xFFDC5A56)
@@ -38,7 +36,6 @@ val ColorGrayShiftDark = Color(0xFF4D5960)
 val ColorFutureShift = Color(0xFFD3D8D6)
 val ColorFutureShiftDark = Color(0xFF333936)
 
-// Colori gravità / codici 118
 val SeverityWhiteBg = Color(0xFFF5F5F5)
 val SeverityWhiteText = Color(0xFF263238)
 val SeverityGreenBg = Color(0xFF2E7D32)

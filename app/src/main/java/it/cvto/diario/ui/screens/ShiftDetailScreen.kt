@@ -465,7 +465,6 @@ fun ShiftDetailScreen(
                 }
             }
 
-            // Sezione Postazioni (1 tap dal menu a tendina, senza duplicati)
             item {
                 val existingCodes = remember(bundle.orderedStations) {
                     bundle.orderedStations.map { it.stationCode.trim().uppercase() }.toSet()
@@ -630,7 +629,6 @@ fun ShiftDetailScreen(
                 }
             }
 
-            // Sezione Servizi / Trasporti Secondari
             if (bundle.isOnlySecondari) {
                 item {
                     Row(

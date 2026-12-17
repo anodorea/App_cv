@@ -234,8 +234,8 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                     composable(AppRoute.Onboarding.route) {
                         ScreenContainer(reserveBottomBar = false) {
                             OnboardingScreen(
-                                onComplete = { name, squad ->
-                                    viewModel.completeOnboarding(name, squad)
+                                onComplete = { name, squad, role ->
+                                    viewModel.completeOnboarding(name, squad, role)
                                     navController.navigate(AppRoute.Home.route) {
                                         popUpTo(AppRoute.Onboarding.route) { inclusive = true }
                                     }

@@ -172,7 +172,7 @@ export interface WalletCardEntity {
   expiryDateIso: string;
   notes: string;
   accentColorHex: string;
-  /** Solo archivio locale PWA (IndexedDB): non esportato nel backup JSON condiviso con Android */
+  // local only not in json backup
   photoDataUrl?: string;
 }
 

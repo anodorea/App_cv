@@ -1,15 +1,15 @@
-export type IsoDate = string; // YYYY-MM-DD
-export type HmTime = string; // HH:mm
+export type IsoDate = string;
+export type HmTime = string;
 
 export interface DateParts {
   year: number;
-  month: number; // 1..12
-  day: number; // 1..31
+  month: number;
+  day: number;
 }
 
 export interface TimeParts {
-  hours: number; // 0..23
-  minutes: number; // 0..59
+  hours: number;
+  minutes: number;
 }
 
 export interface LocalDateTimeParts {
@@ -104,9 +104,7 @@ export function diffDays(fromIso: IsoDate, toIso: IsoDate): number {
   return Math.round(ms / 86_400_000);
 }
 
-/**
- * 1 = Monday .. 7 = Sunday (matching java.time.DayOfWeek)
- */
+// 1 mon to 7 sun
 export function dayOfWeek(dateIso: IsoDate): number {
   const parts = parseIsoDate(dateIso);
   if (!parts) return 1;

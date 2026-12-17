@@ -336,7 +336,6 @@ export function InterventionFormScreen({
           </>
         ) : (
           <>
-            {/* Chiamata */}
             <section
               className="rounded-2xl p-3.5 border space-y-2.5"
               style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -387,7 +386,6 @@ export function InterventionFormScreen({
               )}
             </section>
 
-            {/* Rientro */}
             <section
               className="rounded-2xl p-3.5 border space-y-2.5"
               style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -461,7 +459,6 @@ export function InterventionFormScreen({
               )}
             </section>
 
-            {/* Località */}
             <section
               className="rounded-2xl p-3.5 border space-y-2"
               style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -499,7 +496,6 @@ export function InterventionFormScreen({
               </p>
             </section>
 
-            {/* Dinamica & Prestazioni */}
             <section
               className="rounded-2xl p-3.5 border space-y-2"
               style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -540,7 +536,6 @@ export function InterventionFormScreen({
               </button>
             </section>
 
-            {/* Presidi */}
             <section className="space-y-2.5">
               <p className="text-sm font-semibold">
                 {showAdvancedEquipment
@@ -627,7 +622,6 @@ export function InterventionFormScreen({
               )}
             </section>
 
-            {/* Note */}
             <section className="space-y-1">
               <label className="text-xs font-medium block" style={{ color: 'var(--cv-on-surface-variant)' }}>
                 Note personali anonime (NON inserire nomi o dati paziente)
@@ -734,7 +728,7 @@ export function InterventionFormScreen({
             if (showAdvancedEquipment) {
               setSelectedProcedures(next);
             } else {
-              // Preserve hidden advanced selections until save in case user toggles back to MSA
+              // keep hidden msa items until save
               setSelectedProcedures((prev) => {
                 const hiddenAdv = prev.filter((c) => findProcedure(c)?.isAdvanced);
                 return [...new Set([...next, ...hiddenAdv])];

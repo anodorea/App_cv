@@ -51,12 +51,8 @@ data class DynamicCode(val code: String, val label: String)
 
 data class ProcedureCode(val code: String, val label: String, val isAdvanced: Boolean = false)
 
-/**
- * Codifiche ufficiali della Scheda Intervento 118 (da Codici118CVTO.pdf).
- */
 object Codici118Catalog {
 
-    // A) Classe patologia PRESUNTA
     val pathologyClasses: List<PathologyClass> = listOf(
         PathologyClass("01", "Traumatica"),
         PathologyClass("02", "Cardiocircolatoria"),
@@ -77,9 +73,7 @@ object Codici118Catalog {
         PathologyClass("20", "Patologia non identificata")
     )
 
-    // B) Patologia RISCONTRATA
     val foundPathologies: List<FoundPathology> = listOf(
-        // 01 Traumatica
         FoundPathology("001", "01", "addome"),
         FoundPathology("002", "01", "amputazione"),
         FoundPathology("003", "01", "arti"),
@@ -98,7 +92,6 @@ object Codici118Catalog {
         FoundPathology("016", "01", "ustione"),
         FoundPathology("017", "01", "altra traumatica"),
 
-        // 02 Cardiocircolatoria
         FoundPathology("021", "02", "arresto cardiocircolatorio"),
         FoundPathology("022", "02", "cardiopalmo/aritmia"),
         FoundPathology("023", "02", "crisi ipertensiva"),
@@ -113,7 +106,6 @@ object Codici118Catalog {
         FoundPathology("026.3", "02", "sindrome coronarica acuta > 24 H"),
         FoundPathology("027", "02", "altra cardiocircolatoria"),
 
-        // 03 Respiratoria
         FoundPathology("031", "03", "corpo estraneo"),
         FoundPathology("032", "03", "crisi asmatica"),
         FoundPathology("033", "03", "distress respiratorio"),
@@ -121,7 +113,6 @@ object Codici118Catalog {
         FoundPathology("035", "03", "insufficienza respiratoria cronica"),
         FoundPathology("036", "03", "altra respiratoria"),
 
-        // 04 Neurologica
         FoundPathology("041", "04", "cefalea"),
         FoundPathology("042", "04", "coma"),
         FoundPathology("043", "04", "convulsioni"),
@@ -131,15 +122,12 @@ object Codici118Catalog {
         FoundPathology("047", "04", "perdita di coscienza"),
         FoundPathology("048", "04", "altra neurologica"),
 
-        // 05 Psichiatrica
         FoundPathology("051", "05", "agitazione psicomotoria"),
         FoundPathology("052", "05", "tentato suicidio"),
         FoundPathology("053", "05", "altra psichiatrica"),
 
-        // 06 Neoplastica
         FoundPathology("061", "06", "neoplastica"),
 
-        // 07 Intossicazione (Tossicologica)
         FoundPathology("071", "07", "alimenti"),
         FoundPathology("072", "07", "farmaci"),
         FoundPathology("073", "07", "intossicazione etilica"),
@@ -148,57 +136,47 @@ object Codici118Catalog {
         FoundPathology("076", "07", "sostanze chimiche"),
         FoundPathology("077", "07", "altra intossicazione"),
 
-        // 08 Metabolica
         FoundPathology("081", "08", "iperglicemia"),
         FoundPathology("082", "08", "ipoglicemia"),
         FoundPathology("083", "08", "altro"),
 
-        // 09 Gastroenterologica
         FoundPathology("091", "09", "dolore addominale"),
         FoundPathology("092", "09", "emorragia digestiva"),
         FoundPathology("093", "09", "altro"),
 
-        // 10 Urologica
         FoundPathology("101", "10", "colica renale"),
         FoundPathology("102", "10", "ritenzione urinaria"),
         FoundPathology("103", "10", "altro"),
 
-        // 11 Oculistica
         FoundPathology("111", "11", "ferita penetrante occhio"),
         FoundPathology("112", "11", "altro"),
 
-        // 12 Otorinolaringoiatrica
         FoundPathology("121", "12", "corpo estraneo"),
         FoundPathology("122", "12", "epistassi"),
         FoundPathology("123", "12", "altro"),
 
-        // 13 Dermatologica
         FoundPathology("131", "13", "parassitosi"),
         FoundPathology("132", "13", "allergia reazione orticaloide"),
         FoundPathology("133", "13", "altro"),
 
-        // 14 Ostetrico-ginecologica
         FoundPathology("141", "14", "metrorragia"),
         FoundPathology("142", "14", "minaccia aborto"),
         FoundPathology("143", "14", "parto"),
         FoundPathology("144", "14", "altro"),
 
-        // 15 Infettiva
         FoundPathology("151", "15", "stato febbrile"),
         FoundPathology("152", "15", "altro"),
 
-        // 19 Altra Patologia
         FoundPathology("191", "19", "NBCR (catastrofe o emergenza nucleare, batteriologica, chimica o radioattiva)"),
         FoundPathology("192", "19", "stato febbrile"),
         FoundPathology("193", "19", "allergia-laringospasmo"),
         FoundPathology("194", "19", "allergia-shock anafilattico"),
         FoundPathology("195", "19", "altra patologia"),
 
-        // 20 Patologia non identificata
         FoundPathology("201", "20", "patologia non identificata")
     )
 
-    // C) Dinamica riscontrata (max 2)
+    // max 2
     val dynamics: List<DynamicCode> = listOf(
         DynamicCode("01", "aggressione"),
         DynamicCode("02", "arma bianca"),
@@ -222,9 +200,8 @@ object Codici118Catalog {
         DynamicCode("20", "non definita")
     )
 
-    // D) Codici prestazioni per il sistema 118 (27 Base da scheda + 35 Avanzata EMUR Piemonte)
     val procedures: List<ProcedureCode> = listOf(
-        // Base (MSB)
+        // base
         ProcedureCode("03", "Aspirazione secreti", false),
         ProcedureCode("04", "Bendaggio arti", false),
         ProcedureCode("07", "Clampaggio e taglio cordone ombelicale dopo il parto", false),
@@ -253,7 +230,7 @@ object Codici118Catalog {
         ProcedureCode("66", "Supporto psicologico al paziente", false),
         ProcedureCode("73", "Ventilazione con pallone autoespansibile", false),
 
-        // Avanzata (MSA1 / MSA2 — Flusso EMUR Regione Piemonte)
+        // advanced
         ProcedureCode("EM93.90", "Respirazione a pressione positiva continua (CPAP)", true),
         ProcedureCode("EM93.94", "Somministrazione farmaci con aerosol", true),
         ProcedureCode("EM96.01", "Inserzione tubo nasotracheale / nasofaringeo", true),

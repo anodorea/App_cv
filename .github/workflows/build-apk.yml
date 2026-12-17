@@ -7,7 +7,6 @@ on:
       - 'pwa/**'
       - '.github/workflows/deploy-pwa.yml'
       - 'DOCUMENTAZIONE.md'
-      - 'GEMINI.md'
   workflow_dispatch:
 
 jobs:

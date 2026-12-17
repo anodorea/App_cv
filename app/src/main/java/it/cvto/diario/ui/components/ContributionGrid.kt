@@ -198,7 +198,6 @@ fun ContributionGridCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                // Griglia fino a 4 righe x 15 quadrati (ultime 60 voci) con eventuale taglio diagonale bicolore
                 val grayColor = if (isDarkTheme) ColorGrayShiftDark else ColorGrayShift
                 val rows = remember(shiftSquares) { shiftSquares.chunked(15) }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

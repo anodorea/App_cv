@@ -53,9 +53,7 @@ function utf8ByteLength(ch: string): number {
   return 4;
 }
 
-/**
- * RFC 5545 §3.1: fold lines longer than 75 UTF-8 octets on code point boundaries.
- */
+// rfc 5545 fold at 75 utf8 bytes
 export function foldIcsLine(line: string): string {
   if (!line) return '';
   const chunks: string[] = [];
@@ -227,7 +225,7 @@ export function downloadIcsFile(filename: string, icsContent: string): void {
     mimeType: 'text/calendar',
     title: safeName.replace(/\.ics$/, ''),
   }).catch(() => {
-    // Ignore transient share/download cancellation errors
+    // ignore cancel errors
   });
 }
 

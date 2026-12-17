@@ -59,13 +59,13 @@ enum class WalletCategory(val code: String, val label: String) {
 @Entity(tableName = "shifts")
 data class ShiftEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
-    val dateIso: String,       // YYYY-MM-DD
-    val kind: String,          // ShiftKind.code
-    val startTime: String,     // HH:mm
-    val endTime: String,       // HH:mm
+    val dateIso: String,
+    val kind: String,
+    val startTime: String,
+    val endTime: String,
     val role: String,
-    val status: String,        // ShiftStatus.code
-    val supportSquad: String = "", // es. "Squadra 4" se in supporto ad altra squadra
+    val status: String,
+    val supportSquad: String = "",
     val notes: String = ""
 )
 
@@ -84,8 +84,8 @@ data class ShiftEntity(
 data class ShiftStationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val shiftId: Long,
-    val stationCode: String,   // es. "410", "011", oppure nome personalizzato
-    val vehicleType: String,   // MSB / MSA1 / MSA2
+    val stationCode: String,
+    val vehicleType: String,
     val location: String,
     val startTime: String = "",
     val endTime: String = "",
@@ -109,14 +109,14 @@ data class InterventionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val shiftId: Long,
     val stationCode: String = "",
-    val severity: String,                   // Codice chiamata: Bianco / Verde / Giallo / Rosso
-    val presumedClassCode: String = "",     // Tabella A
-    val foundPathologyCode: String = "",    // Tabella B
-    val dynamicsCsv: String = "",           // Tabella C (max 2 codici separati da virgola)
-    val proceduresCsv: String = "",         // Tabella D (codici separati da virgola)
-    val equipmentCsv: String = "",          // ID o nomi presidi separati da virgola
-    val returnOutcome: String = "",         // Codice rientro (Bianco/Verde/Giallo/Rosso/Nero)
-    val locationCode: String = "",          // Localita (S/P/Y/K/L/Q/Z)
+    val severity: String,
+    val presumedClassCode: String = "",
+    val foundPathologyCode: String = "",
+    val dynamicsCsv: String = "",
+    val proceduresCsv: String = "",
+    val equipmentCsv: String = "",
+    val returnOutcome: String = "",
+    val locationCode: String = "",
     val notes: String = ""
 ) {
     val isSecondaryTrip: Boolean
@@ -134,15 +134,15 @@ data class CustomEquipmentEntity(
 data class WalletCardEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val title: String,
-    val category: String,          // WalletCategory.code
+    val category: String,
     val holderName: String = "",
     val cardNumber: String = "",
     val issuer: String = "",
-    val issueDateIso: String = "", // YYYY-MM-DD opzionale
-    val expiryDateIso: String = "", // YYYY-MM-DD opzionale
+    val issueDateIso: String = "",
+    val expiryDateIso: String = "",
     val notes: String = "",
-    val photoPath: String = "",     // Percorso locale dentro filesDir/wallet_photos
-    val accentColorHex: String = "" // Colore estratto dalla tessera scansionata (es. "#B71C1C")
+    val photoPath: String = "", // local filesdir path
+    val accentColorHex: String = ""
 )
 
 data class ShiftWithDetails(

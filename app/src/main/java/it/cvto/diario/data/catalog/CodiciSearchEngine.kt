@@ -5,19 +5,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 
-/**
- * Motore di ricerca 100% offline per i codici e i parametri 118.
- *
- * Supporta:
- * - normalizzazione (accenti, pedici, punteggiatura, maiuscole/minuscole)
- * - ricerca per codice esatto/prefisso (es. `024.1`, `EM93.59.2`, `K`, `SpO2`)
- * - sinonimi clinici/comuni italiani del soccorso 118 (es. `febbre` -> `stato febbrile`,
- *   `svenimento` -> `perdita di coscienza`, `infarto` -> `sindrome coronarica acuta`)
- * - frasi multi-parola senza stopwords (`mal di testa`, `sangue dal naso`, `pressione alta`)
- * - stemming italiano leggero (`fratture` -> `frattura`, `ustioni` -> `ustione`)
- * - tolleranza errori di battitura (Damerau-Levenshtein limitata per parole >= 4 caratteri)
- * - ordinamento per rilevanza
- */
 object CodiciSearchEngine {
 
     private val COMBINING_MARKS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
@@ -35,7 +22,7 @@ object CodiciSearchEngine {
         "e", "ed", "o", "od", "ad", "d", "l"
     )
 
-    // Gruppi di sinonimi/concetti bidirezionali (tutte le voci vanno scritte in forma gia' normalizzabile)
+    // synonym groups
     private val CONCEPT_GROUPS: List<List<String>> = listOf(
         listOf("febbre", "febbrile", "ipertermia", "iperpiressia", "piressia", "temperatura", "febbricola", "brividi", "infettiva"),
         listOf("svenimento", "sincope", "lipotimia", "mancamento", "collasso", "coscienza", "svenuto", "sviene"),
@@ -101,7 +88,7 @@ object CodiciSearchEngine {
         listOf("vertigini", "capogiro", "confusione", "decadimento", "demenza", "alzheimer")
     )
 
-    // Frasi composte comuni -> parole target (valutate prima dello split per token)
+    // multi word phrases
     private val PHRASE_ALIASES: List<Pair<String, List<String>>> = listOf(
         "perdita di coscienza" to listOf("coscienza", "sincope", "lipotimia", "svenimento"),
         "dolore al petto" to listOf("toracico", "coronarica", "infarto", "angina"),
@@ -150,7 +137,7 @@ object CodiciSearchEngine {
         "a terra" to listOf("strada", "caduta", "coscienza")
     ).sortedByDescending { it.first.length }
 
-    // Parole chiave aggiuntive separate per tabella (evita collisioni su codici identici es. 01, 03, 04)
+    // extra keywords per table to avoid code collisions
     private val EXTRA_CLASS_KEYWORDS: Map<String, String> = mapOf(
         "01" to "trauma incidente caduta botte ferita taglio frattura ustione emorragia schiena",
         "02" to "cuore cardiaco infarto ima sca aritmia battito pressione arresto acc petto torace",
@@ -331,7 +318,6 @@ object CodiciSearchEngine {
         "ped_weight" to "peso stimato pediatrico bambino neonato lattante formula kg"
     )
 
-    // Mappe precalcolate in init
     private val termToGroupWords: Map<String, Set<String>>
     private val dictionaryTerms: List<String>
 
@@ -367,10 +353,6 @@ object CodiciSearchEngine {
     ) {
         val isEmpty: Boolean get() = normQuery.isEmpty()
 
-        /**
-         * Restituisce > 0 se il candidato corrisponde alla query (piu' alto = piu' rilevante),
-         * 0 se non corrisponde.
-         */
         fun score(
             code: String,
             primaryText: String,
@@ -381,7 +363,6 @@ object CodiciSearchEngine {
             val normCode = code.trim().lowercase(Locale.ITALIAN)
             val compactCode = normCode.filter { it.isLetterOrDigit() }
 
-            // 1. Match diretto su codice
             var codeBonus = 0
             if (normCode == normQuery || (compactQuery.isNotEmpty() && compactCode == compactQuery)) {
                 codeBonus = 1200
@@ -411,12 +392,10 @@ object CodiciSearchEngine {
                     matchedUnits++
                     totalScore += unitScore
                 } else if (codeBonus == 0) {
-                    // Tutte le unita' della query devono trovare riscontro (AND logico)
                     return 0
                 }
             }
 
-            // Bonus se la query normalizzata compare letteralmente per esteso nel testo principale
             if (normQuery.length >= 3 && normPrimary.contains(normQuery)) {
                 totalScore += 320
             }
@@ -443,7 +422,6 @@ object CodiciSearchEngine {
 
             var best = 0
 
-            // Match diretto sulle parole del testo principale
             for (w in primaryWords) {
                 when {
                     w == tok -> best = maxOf(best, 300)
@@ -454,7 +432,6 @@ object CodiciSearchEngine {
                 if (best >= 300) return best
             }
 
-            // Match su parole chiave extra / sinonimi dell'item
             for (w in extraWords) {
                 when {
                     w == tok -> best = maxOf(best, 200)
@@ -464,7 +441,6 @@ object CodiciSearchEngine {
                 }
             }
 
-            // Match via espansione sinonimi
             if (unit.synonymTerms.isNotEmpty()) {
                 for (w in primaryWords) {
                     val wStem = italianStem(w)
@@ -491,7 +467,7 @@ object CodiciSearchEngine {
 
             if (best > 0) return best
 
-            // Ultima spiaggia: fuzzy match (typo tolerance) sulle parole reali dell'item
+            // typo fallback
             if (unit.maxFuzzyDist > 0) {
                 var minDist = Int.MAX_VALUE
                 var isPrimaryHit = false
@@ -510,7 +486,6 @@ object CodiciSearchEngine {
                 }
             }
 
-            // Fallback su substring nella stringa intera
             if (tok.length >= 3 && normPrimary.contains(tok)) return 140
 
             return 0
@@ -527,7 +502,6 @@ object CodiciSearchEngine {
         val units = ArrayList<QueryUnit>(4)
         var remaining = " $normQuery "
 
-        // Estrae eventuali frasi idiomatiche multi-parola prima di dividere in singoli token
         for ((phrase, targets) in PHRASE_ALIASES) {
             val paddedPhrase = " $phrase "
             if (remaining.contains(paddedPhrase)) {
@@ -568,7 +542,6 @@ object CodiciSearchEngine {
             termToGroupWords[tok]?.let { synTerms.addAll(it) }
             termToGroupWords[stem]?.let { synTerms.addAll(it) }
 
-            // Se nessuna chiave esatta nel dizionario sinonimi, prova recupero fuzzy sulle chiavi dizionario
             if (synTerms.isEmpty() && maxDist > 0) {
                 var bestDictDist = Int.MAX_VALUE
                 val fuzzyMatches = ArrayList<String>()
@@ -666,10 +639,7 @@ object CodiciSearchEngine {
         }
     }
 
-    /**
-     * Distanza Damerau-Levenshtein (OSA) troncata a [maxDist] per gestire errori di battitura
-     * e trasposizioni adiacenti (es. "febre" -> "febbre", "conuvlsioni" -> "convulsioni").
-     */
+    // bounded damerau levenshtein distance
     private fun damerauLevenshtein(a: String, b: String, maxDist: Int): Int {
         val m = a.length
         val n = b.length
