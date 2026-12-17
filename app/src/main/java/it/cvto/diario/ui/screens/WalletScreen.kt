@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,8 +92,11 @@ fun WalletScreen(
     onDeleteCard: (WalletCardEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var editingCard by remember { mutableStateOf<WalletCardEntity?>(null) }
-    var showEditDialog by remember { mutableStateOf(false) }
+    var editingCardId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
+    val editingCard = remember(editingCardId, cards) {
+        editingCardId?.let { id -> cards.firstOrNull { it.id == id } }
+    }
     var viewingCard by remember { mutableStateOf<WalletCardEntity?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -107,7 +111,7 @@ fun WalletScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            editingCard = null
+                            editingCardId = null
                             showEditDialog = true
                         }
                 ) {
@@ -175,7 +179,7 @@ fun WalletScreen(
                         card = card,
                         onClick = { viewingCard = card },
                         onEdit = {
-                            editingCard = card
+                            editingCardId = card.id
                             showEditDialog = true
                         },
                         onDelete = { onDeleteCard(card) }
@@ -192,7 +196,7 @@ fun WalletScreen(
             onDismiss = { viewingCard = null },
             onEdit = {
                 viewingCard = null
-                editingCard = card
+                editingCardId = card.id
                 showEditDialog = true
             },
             onDelete = {
@@ -509,10 +513,10 @@ private fun WalletCardEditorDialog(
     var issueDate by remember { mutableStateOf(existing?.issueDateIso.orEmpty()) }
     var expiryDate by remember { mutableStateOf(existing?.expiryDateIso.orEmpty()) }
     var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
-    var photoPath by remember { mutableStateOf(existing?.photoPath.orEmpty()) }
+    var photoPath by rememberSaveable(existing?.id) { mutableStateOf(existing?.photoPath.orEmpty()) }
     var accentColorHex by remember { mutableStateOf(existing?.accentColorHex.orEmpty()) }
-    var pendingCameraPath by remember { mutableStateOf<String?>(null) }
-    var tempCreatedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingCameraPath by rememberSaveable(existing?.id) { mutableStateOf<String?>(null) }
+    var tempCreatedPaths by rememberSaveable(existing?.id) { mutableStateOf<List<String>>(emptyList()) }
     var isScanningOcr by remember { mutableStateOf(false) }
     var ocrStatusMsg by remember { mutableStateOf<String?>(null) }
 
@@ -624,12 +628,21 @@ private fun WalletCardEditorDialog(
                         onClick = {
                             val dest = createWalletPhotoFile(context)
                             pendingCameraPath = dest.absolutePath
-                            val uri = FileProvider.getUriForFile(
-                                context,
-                                "${context.packageName}.fileprovider",
-                                dest
-                            )
-                            cameraLauncher.launch(uri)
+                            val launchResult = runCatching {
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    dest
+                                )
+                                cameraLauncher.launch(uri)
+                            }
+                            if (launchResult.isFailure) {
+                                pendingCameraPath = null
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching { dest.delete() }
+                                }
+                                ocrStatusMsg = "Fotocamera non disponibile su questo dispositivo"
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     ) {

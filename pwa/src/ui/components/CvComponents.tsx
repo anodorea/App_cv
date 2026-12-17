@@ -137,39 +137,53 @@ export function CvBottomBar({
     { key: 'calendar', label: 'Calendario', Icon: Calendar },
     { key: 'stats', label: 'Statistiche', Icon: BarChart3 },
   ];
+  const activeIdx = Math.max(
+    0,
+    items.findIndex((item) => item.key === activeTab),
+  );
 
   return (
-    <nav
-      className="fixed bottom-0 inset-x-0 z-30 border-t safe-bottom backdrop-blur-md"
-      style={{
-        backgroundColor: 'color-mix(in srgb, var(--cv-bg) 92%, transparent)',
-        borderColor: 'var(--cv-border)',
-      }}
-      aria-label="Navigazione principale"
-    >
-      <div className="max-w-lg mx-auto h-[58px] px-3 flex items-center justify-around">
-        {items.map(({ key, label, Icon }) => {
-          const active = activeTab === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => onSelectTab(key)}
-              className="flex flex-col items-center justify-center gap-0.5 px-5 py-1.5 rounded-xl transition-all active:scale-95"
-              style={{
-                color: active ? 'var(--cv-primary)' : 'var(--cv-on-surface-variant)',
-                backgroundColor: active
-                  ? 'color-mix(in srgb, var(--cv-primary) 12%, transparent)'
-                  : 'transparent',
-              }}
-            >
-              <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
-              <span className={`text-[11px] ${active ? 'font-bold' : 'font-medium'}`}>{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <div className="fixed inset-x-0 safe-bottom-dock z-30 px-4 pointer-events-none flex justify-center">
+      <nav
+        className="pointer-events-auto w-full max-w-[360px] rounded-full p-[5px] cv-floating-dock"
+        aria-label="Navigazione principale"
+      >
+        <div className="relative grid grid-cols-3 items-center">
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 w-1/3 rounded-full transition-transform duration-300 ease-out pointer-events-none"
+            style={{
+              transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
+              backgroundColor: 'var(--cv-dock-pill)',
+            }}
+          />
+          {items.map(({ key, label, Icon }) => {
+            const active = activeTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onSelectTab(key)}
+                aria-current={active ? 'page' : undefined}
+                className="relative z-10 h-12 flex flex-col items-center justify-center gap-0.5 rounded-full select-none transition-transform duration-150 active:scale-95"
+                style={{
+                  color: active ? 'var(--cv-dock-active-text)' : 'var(--cv-dock-inactive-text)',
+                }}
+              >
+                <Icon
+                  size={20}
+                  strokeWidth={active ? 2.35 : 1.9}
+                  className={`transition-transform duration-200 ${active ? 'scale-105' : 'scale-100'}`}
+                />
+                <span className={`text-[11px] leading-none ${active ? 'font-bold' : 'font-medium'}`}>
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }
 

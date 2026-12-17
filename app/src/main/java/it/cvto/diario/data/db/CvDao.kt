@@ -6,7 +6,10 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import it.cvto.diario.data.schedule.NextShiftResolver
+import it.cvto.diario.data.schedule.ShiftKind
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 @Dao
 interface CvDao {
@@ -103,6 +106,139 @@ interface CvDao {
 
     @Query("DELETE FROM wallet_cards")
     suspend fun deleteAllWalletCards()
+
+    @Transaction
+    suspend fun openOrCreateScheduledShiftTx(
+        dateIso: String,
+        kind: String,
+        startTime: String,
+        endTime: String,
+        role: String,
+        initialStatus: String
+    ): Long {
+        val existing = findShiftByDateAndKind(dateIso, kind)
+        if (existing != null) return existing.id
+        return insertShift(
+            ShiftEntity(
+                dateIso = dateIso,
+                kind = kind,
+                startTime = startTime,
+                endTime = endTime,
+                role = role,
+                status = initialStatus
+            )
+        )
+    }
+
+    @Transaction
+    suspend fun markScheduledNightSkippedTx(
+        dateIso: String,
+        kind: String,
+        startTime: String,
+        endTime: String,
+        role: String
+    ): Long {
+        val existing = findShiftByDateAndKind(dateIso, kind)
+        if (existing != null) {
+            updateShift(existing.copy(status = ShiftStatus.SALTATA.code))
+            return existing.id
+        }
+        return insertShift(
+            ShiftEntity(
+                dateIso = dateIso,
+                kind = kind,
+                startTime = startTime,
+                endTime = endTime,
+                role = role,
+                status = ShiftStatus.SALTATA.code
+            )
+        )
+    }
+
+    @Transaction
+    suspend fun addCustomStationTx(
+        shiftId: Long,
+        stationCode: String,
+        vehicleType: String,
+        location: String,
+        startTime: String,
+        endTime: String,
+        checklistDone: Boolean
+    ): Boolean {
+        if (countStationByCode(shiftId, stationCode) > 0) return false
+        val order = nextStationOrder(shiftId)
+        insertStation(
+            ShiftStationEntity(
+                shiftId = shiftId,
+                stationCode = stationCode,
+                vehicleType = vehicleType,
+                location = location,
+                startTime = startTime,
+                endTime = endTime,
+                checklistDone = checklistDone,
+                sortOrder = order
+            )
+        )
+        val shift = getShiftById(shiftId)
+        val shiftDate = shift?.dateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val kind = ShiftKind.fromCode(shift?.kind)
+        if (shift != null &&
+            kind != ShiftKind.ASSISTENZA &&
+            shiftDate != null &&
+            NextShiftResolver.isShiftEnded(shiftDate, shift.startTime, shift.endTime, kind) &&
+            shift.status != ShiftStatus.COMPLETATA.code
+        ) {
+            updateShift(shift.copy(status = ShiftStatus.COMPLETATA.code))
+        }
+        return true
+    }
+
+    @Transaction
+    suspend fun deleteStationTx(station: ShiftStationEntity) {
+        deleteStation(station)
+        val shift = getShiftById(station.shiftId)
+        val shiftDate = shift?.dateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val kind = ShiftKind.fromCode(shift?.kind)
+        if (shift != null &&
+            kind != ShiftKind.ASSISTENZA &&
+            shiftDate != null &&
+            NextShiftResolver.isShiftEnded(shiftDate, shift.startTime, shift.endTime, kind) &&
+            countStationsForShift(station.shiftId) == 0 &&
+            shift.status != ShiftStatus.SALTATA.code
+        ) {
+            updateShift(shift.copy(status = ShiftStatus.SALTATA.code))
+        }
+    }
+
+    @Transaction
+    suspend fun updateAssistenzaStationTx(
+        shift: ShiftEntity,
+        existingStation: ShiftStationEntity?,
+        stationCode: String,
+        vehicleType: String,
+        location: String
+    ) {
+        updateShift(shift)
+        if (existingStation != null) {
+            updateStation(
+                existingStation.copy(
+                    stationCode = stationCode,
+                    vehicleType = vehicleType,
+                    location = location
+                )
+            )
+        } else {
+            insertStation(
+                ShiftStationEntity(
+                    shiftId = shift.id,
+                    stationCode = stationCode,
+                    vehicleType = vehicleType,
+                    location = location,
+                    sortOrder = 0
+                )
+            )
+        }
+    }
 
     @Transaction
     suspend fun replaceAllFromBackup(

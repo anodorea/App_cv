@@ -215,10 +215,11 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
   const canvas = document.createElement('canvas');
   canvas.width = BASE_WIDTH;
   canvas.height = totalHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D non disponibile.');
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D non disponibile.');
 
-  const pal = isDark ? DARK_PALETTE : LIGHT_PALETTE;
+    const pal = isDark ? DARK_PALETTE : LIGHT_PALETTE;
 
   // Background & soft radial glows
   const bgGrad = ctx.createLinearGradient(0, 0, 0, totalHeight);
@@ -603,7 +604,12 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
     ctx.fillText(ellipsize(ctx, sub, innerW), MARGIN_X + pad, cursorY + 124);
   }
 
-  return canvas;
+    return canvas;
+  } catch (err) {
+    canvas.width = 0;
+    canvas.height = 0;
+    throw err;
+  }
 }
 
 export function renderWrappedPngDataUrl(data: ReportExportData, isDark: boolean): string {
@@ -617,13 +623,24 @@ export function renderWrappedPngDataUrl(data: ReportExportData, isDark: boolean)
 }
 
 export function renderWrappedPngBlob(data: ReportExportData, isDark: boolean): Promise<Blob> {
-  const canvas = renderWrappedCanvas(data, isDark);
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      canvas.width = 0;
-      canvas.height = 0;
-      if (blob) resolve(blob);
-      else reject(new Error('Impossibile generare PNG.'));
-    }, 'image/png');
+    let canvas: HTMLCanvasElement | null = null;
+    try {
+      canvas = renderWrappedCanvas(data, isDark);
+      canvas.toBlob((blob) => {
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+        if (blob) resolve(blob);
+        else reject(new Error('Impossibile generare PNG.'));
+      }, 'image/png');
+    } catch (err) {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      reject(err instanceof Error ? err : new Error('Impossibile generare PNG.'));
+    }
   });
 }

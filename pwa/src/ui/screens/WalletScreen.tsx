@@ -1,6 +1,6 @@
 import { CalendarPlus, Camera, Edit2, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { buildWalletExpiryIcs, downloadIcsFile } from '../../data/export/icsExport.ts';
+import { tryExportWalletExpiryIcs } from '../../data/export/icsExport.ts';
 import {
   WALLET_CATEGORIES,
   walletCategoryFromCode,
@@ -50,7 +50,7 @@ export function WalletScreen({
   expiryLeadDays: number;
   todayIso?: IsoDate;
   onBack: () => void;
-  onSaveCard: (card: WalletCardEntity) => void;
+  onSaveCard: (card: WalletCardEntity) => Promise<void>;
   onDeleteCard: (id: number) => void;
 }) {
   const [editingCard, setEditingCard] = useState<WalletCardEntity | null>(null);
@@ -61,10 +61,14 @@ export function WalletScreen({
   useModalLock(() => setPendingDelete(null), pendingDelete !== null);
 
   const handleExportCardIcs = (card: WalletCardEntity) => {
-    if (!isValidIsoDate(card.expiryDateIso)) return;
-    const content = buildWalletExpiryIcs(card, expiryLeadDays);
+    const expiry = card.expiryDateIso.trim();
+    if (!isValidIsoDate(expiry)) return;
     const slug = (card.title || 'tessera').replace(/[^a-zA-Z0-9_-]+/g, '_');
-    downloadIcsFile(`scadenza_${slug}_${card.expiryDateIso}.ics`, content);
+    tryExportWalletExpiryIcs(
+      { ...card, expiryDateIso: expiry },
+      expiryLeadDays,
+      `scadenza_${slug}_${expiry}.ics`
+    );
   };
 
   return (
@@ -262,8 +266,8 @@ export function WalletScreen({
         <WalletCardEditorModal
           existing={editingCard}
           onClose={() => setShowEditor(false)}
-          onSave={(c) => {
-            onSaveCard(c);
+          onSave={async (c) => {
+            await onSaveCard(c);
             setShowEditor(false);
           }}
         />
@@ -321,7 +325,7 @@ function WalletCardEditorModal({
 }: {
   existing: WalletCardEntity | null;
   onClose: () => void;
-  onSave: (card: WalletCardEntity) => void;
+  onSave: (card: WalletCardEntity) => Promise<void>;
 }) {
   useModalLock(onClose, true);
 
@@ -348,6 +352,8 @@ function WalletCardEditorModal({
   const [accentColorHex, setAccentColorHex] = useState(existing?.accentColorHex ?? '');
   const [photoDataUrl, setPhotoDataUrl] = useState(existing?.photoDataUrl ?? '');
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [colorStatus, setColorStatus] = useState<{ text: string; isError: boolean } | null>(null);
 
   const issueValid = !issueDateIso.trim() || isValidIsoDate(issueDateIso.trim());
@@ -625,40 +631,58 @@ function WalletCardEditorModal({
         </div>
 
         <div
-          className="px-4 py-3 border-t flex justify-end gap-2"
+          className="px-4 py-3 border-t space-y-2"
           style={{ borderColor: 'var(--cv-border)' }}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold border"
-            style={{ borderColor: 'var(--cv-border)' }}
-          >
-            Annulla
-          </button>
-          <button
-            type="button"
-            disabled={!issueValid || !expiryValid || isProcessingPhoto}
-            onClick={() =>
-              onSave({
-                id: existing?.id,
-                title: title.trim() || walletCategoryLabel(category),
-                category,
-                holderName: holderName.trim(),
-                cardNumber: cardNumber.trim(),
-                issuer: issuer.trim(),
-                issueDateIso: issueDateIso.trim(),
-                expiryDateIso: expiryDateIso.trim(),
-                notes: notes.trim(),
-                accentColorHex,
-                photoDataUrl: photoDataUrl || undefined,
-              })
-            }
-            className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
-            style={{ backgroundColor: 'var(--cv-selected)', color: 'var(--cv-on-selected)' }}
-          >
-            {isProcessingPhoto ? 'Attendi...' : 'Salva'}
-          </button>
+          {saveError && (
+            <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+              {saveError}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold border disabled:opacity-50"
+              style={{ borderColor: 'var(--cv-border)' }}
+            >
+              Annulla
+            </button>
+            <button
+              type="button"
+              disabled={!issueValid || !expiryValid || isProcessingPhoto || saving}
+              onClick={() => {
+                if (saving) return;
+                setSaving(true);
+                setSaveError(null);
+                void onSave({
+                  id: existing?.id,
+                  title: title.trim() || walletCategoryLabel(category),
+                  category,
+                  holderName: holderName.trim(),
+                  cardNumber: cardNumber.trim(),
+                  issuer: issuer.trim(),
+                  issueDateIso: issueDateIso.trim(),
+                  expiryDateIso: expiryDateIso.trim(),
+                  notes: notes.trim(),
+                  accentColorHex,
+                  photoDataUrl: photoDataUrl || undefined,
+                }).catch((err) => {
+                  const msg =
+                    err instanceof Error && err.name === 'QuotaExceededError'
+                      ? 'Spazio di archiviazione insufficiente: prova a rimuovere la foto.'
+                      : 'Impossibile salvare la tessera su archivio locale.';
+                  setSaveError(msg);
+                  setSaving(false);
+                });
+              }}
+              className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
+              style={{ backgroundColor: 'var(--cv-selected)', color: 'var(--cv-on-selected)' }}
+            >
+              {isProcessingPhoto ? 'Attendi...' : saving ? 'Salvataggio...' : 'Salva'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

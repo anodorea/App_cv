@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -346,20 +347,20 @@ private fun ChecklistTabContent(
                             text = if (allReady) "Tutto pronto per la guardia" else "Pronti: $checkedCount / $totalCount",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (allReady) CvGreenSelected else MaterialTheme.colorScheme.onSurface
+                            color = if (allReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "${(progress * 100).toInt()}%",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = CvGreenSelected
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
                     LinearProgressIndicator(
                         progress = { progress },
-                        color = CvGreenSelected,
-                        trackColor = CvGreenSelected.copy(alpha = 0.16f),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -640,9 +641,11 @@ private fun DpiTabContent(
                             nearLimitCount > 0 -> "$nearLimitCount vicini al limite cicli"
                             else -> "Tutto pulito ed entro i cicli consigliati"
                         }
+                        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                        val warningTextColor = if (isDark) SeverityYellowBg else Color(0xFFB45309)
                         val alertColor = when {
                             overLimitCount > 0 -> MaterialTheme.colorScheme.error
-                            pendingCount > 0 || nearLimitCount > 0 -> SeverityYellowBg
+                            pendingCount > 0 || nearLimitCount > 0 -> warningTextColor
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Text(
@@ -763,7 +766,7 @@ private fun DpiTabContent(
                                             color = if (item.needsMaintenance) {
                                                 Color(0xFF1A1400)
                                             } else {
-                                                CvGreenSelected
+                                                MaterialTheme.colorScheme.primary
                                             },
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
@@ -835,6 +838,8 @@ private fun DpiTabContent(
                                     )
                                 }
                                 if (isOver || isNear) {
+                                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                                    val warningTextColor = if (isDark) SeverityYellowBg else Color(0xFFB45309)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -842,7 +847,7 @@ private fun DpiTabContent(
                                         Icon(
                                             imageVector = Icons.Default.Warning,
                                             contentDescription = null,
-                                            tint = if (isOver) MaterialTheme.colorScheme.error else SeverityYellowBg,
+                                            tint = if (isOver) MaterialTheme.colorScheme.error else warningTextColor,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
@@ -853,7 +858,7 @@ private fun DpiTabContent(
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Medium,
-                                            color = if (isOver) MaterialTheme.colorScheme.error else SeverityYellowBg
+                                            color = if (isOver) MaterialTheme.colorScheme.error else warningTextColor
                                         )
                                     }
                                 }

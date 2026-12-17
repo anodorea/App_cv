@@ -256,8 +256,11 @@ export function renderReportPdfBlob(data: ReportExportData): Blob {
         doc.setTextColor(30, 36, 33);
         const lines = doc.splitTextToSize(line, CONTENT_W) as string[];
         const lineH = 8.5 * 0.44;
-        ensureSpace(lines.length * lineH + 1.5);
+        if (lines.length <= 4) {
+          ensureSpace(lines.length * lineH + 1.5);
+        }
         for (const l of lines) {
+          ensureSpace(lineH + 1);
           doc.text(l, MARGIN_X, y);
           y += lineH;
         }

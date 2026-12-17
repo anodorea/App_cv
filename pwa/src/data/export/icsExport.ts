@@ -131,7 +131,8 @@ export function buildShiftIcs(
   }
   const description = descParts.join('\n') || 'Diario CV Torino';
 
-  const safeLead = Math.min(720, Math.max(5, Math.trunc(leadMinutes)));
+  const rawLead = Number.isFinite(leadMinutes) ? Math.trunc(leadMinutes) : 60;
+  const safeLead = Math.min(720, Math.max(5, rawLead));
   const uidSuffix =
     shift.id !== undefined && shift.id > 0
       ? `${shift.id}`
@@ -172,7 +173,8 @@ export function buildWalletExpiryIcs(
   if (!parseIsoDate(expiryIso)) {
     throw new Error('Data di scadenza tessera non valida.');
   }
-  const safeLead = Math.min(180, Math.max(1, Math.trunc(leadDays)));
+  const rawLead = Number.isFinite(leadDays) ? Math.trunc(leadDays) : 30;
+  const safeLead = Math.min(180, Math.max(1, rawLead));
   const summary = `Scadenza: ${card.title || walletCategoryLabel(card.category)}`;
 
   const descParts: string[] = [`Categoria: ${walletCategoryLabel(card.category)}`];
@@ -224,5 +226,35 @@ export function downloadIcsFile(filename: string, icsContent: string): void {
     filename: safeName,
     mimeType: 'text/calendar',
     title: safeName.replace(/\.ics$/, ''),
+  }).catch(() => {
+    // Ignore transient share/download cancellation errors
   });
+}
+
+export function tryExportShiftIcs(
+  bundle: ShiftWithDetails,
+  leadMinutes: number,
+  filename: string
+): boolean {
+  try {
+    const content = buildShiftIcs(bundle, leadMinutes);
+    downloadIcsFile(filename, content);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function tryExportWalletExpiryIcs(
+  card: WalletCardEntity,
+  leadDays: number,
+  filename: string
+): boolean {
+  try {
+    const content = buildWalletExpiryIcs(card, leadDays);
+    downloadIcsFile(filename, content);
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -47,10 +46,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -110,6 +110,14 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
         val snapshotAlpha = remember { Animatable(0f) }
         var themeAnimJob by remember { mutableStateOf<Job?>(null) }
 
+        var isOpeningShift by remember { mutableStateOf(false) }
+
+        fun safePopBackStack(entry: NavBackStackEntry) {
+            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                navController.popBackStack()
+            }
+        }
+
         fun switchThemeSmoothly(newMode: AppThemeMode) {
             val willBeDark = when (newMode) {
                 AppThemeMode.SYSTEM -> systemDark
@@ -121,25 +129,29 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                 return
             }
             themeAnimJob?.cancel()
+            themeSnapshot = null
             themeAnimJob = coroutineScope.launch {
-                val bmp = try {
-                    captureSnapshot = true
-                    withFrameNanos { }
-                    runCatching { rootGraphicsLayer.toImageBitmap() }.getOrNull()
+                try {
+                    val bmp = try {
+                        captureSnapshot = true
+                        withFrameNanos { }
+                        runCatching { rootGraphicsLayer.toImageBitmap() }.getOrNull()
+                    } finally {
+                        captureSnapshot = false
+                    }
+                    if (bmp != null) {
+                        themeSnapshot = bmp
+                        snapshotAlpha.snapTo(1f)
+                    }
+                    viewModel.updateThemeMode(newMode)
+                    if (bmp != null) {
+                        withFrameNanos { }
+                        snapshotAlpha.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(240, easing = FastOutSlowInEasing)
+                        )
+                    }
                 } finally {
-                    captureSnapshot = false
-                }
-                if (bmp != null) {
-                    themeSnapshot = bmp
-                    snapshotAlpha.snapTo(1f)
-                }
-                viewModel.updateThemeMode(newMode)
-                if (bmp != null) {
-                    withFrameNanos { }
-                    snapshotAlpha.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(240, easing = FastOutSlowInEasing)
-                    )
                     themeSnapshot = null
                 }
             }
@@ -262,8 +274,14 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                         },
                                         onQuickAddSecondaryTrip = viewModel::addSecondaryTrip,
                                         onOpenOrCreateScheduled = { date, kind, start, end ->
-                                            viewModel.openOrCreateScheduledShift(date, kind, start, end) { shiftId ->
-                                                navController.navigate(AppRoute.ShiftDetail.build(shiftId))
+                                            if (!isOpeningShift) {
+                                                isOpeningShift = true
+                                                viewModel.openOrCreateScheduledShift(date, kind, start, end) { shiftId ->
+                                                    isOpeningShift = false
+                                                    navController.navigate(AppRoute.ShiftDetail.build(shiftId)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
                                             }
                                         },
                                         onOpenCodiciReference = {
@@ -289,17 +307,37 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                             navController.navigate(AppRoute.ShiftDetail.build(shiftId))
                                         },
                                         onOpenOrCreateScheduled = { date, kind, start, end ->
-                                            viewModel.openOrCreateScheduledShift(date, kind, start, end) { shiftId ->
-                                                navController.navigate(AppRoute.ShiftDetail.build(shiftId))
+                                            if (!isOpeningShift) {
+                                                isOpeningShift = true
+                                                viewModel.openOrCreateScheduledShift(date, kind, start, end) { shiftId ->
+                                                    isOpeningShift = false
+                                                    navController.navigate(AppRoute.ShiftDetail.build(shiftId)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
                                             }
                                         },
                                         onCreateExtraShift = { date, kind, start, end, supportSquad ->
-                                            viewModel.createShift(date, kind, start, end, supportSquad) { shiftId ->
-                                                navController.navigate(AppRoute.ShiftDetail.build(shiftId))
+                                            if (!isOpeningShift) {
+                                                isOpeningShift = true
+                                                viewModel.createShift(date, kind, start, end, supportSquad) { shiftId ->
+                                                    isOpeningShift = false
+                                                    navController.navigate(AppRoute.ShiftDetail.build(shiftId)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
                                             }
                                         },
                                         onCreateAssistenza = { date, eventName, location, postazione, start, end ->
-                                            viewModel.createAssistenza(date, eventName, location, postazione, start, end)
+                                            if (!isOpeningShift) {
+                                                isOpeningShift = true
+                                                viewModel.createAssistenza(date, eventName, location, postazione, start, end) { shiftId ->
+                                                    isOpeningShift = false
+                                                    navController.navigate(AppRoute.ShiftDetail.build(shiftId)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
+                                            }
                                         },
                                         onMarkNightSkipped = { date, kind, start, end ->
                                             viewModel.markScheduledNightSkipped(date, kind, start, end)
@@ -321,22 +359,22 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         }
                     }
 
-                    composable(route = AppRoute.Wallet.route) {
+                    composable(route = AppRoute.Wallet.route) { entry ->
                         ScreenContainer(reserveBottomBar = false) {
                             WalletScreen(
                                 cards = uiState.walletCards,
-                                onBack = { navController.popBackStack() },
+                                onBack = { safePopBackStack(entry) },
                                 onSaveCard = viewModel::saveWalletCard,
                                 onDeleteCard = viewModel::deleteWalletCard
                             )
                         }
                     }
 
-                    composable(route = AppRoute.Settings.route) {
+                    composable(route = AppRoute.Settings.route) { entry ->
                         ScreenContainer(reserveBottomBar = false) {
                             SettingsScreen(
                                 state = uiState,
-                                onBack = { navController.popBackStack() },
+                                onBack = { safePopBackStack(entry) },
                                 onUpdateThemeMode = ::switchThemeSmoothly,
                                 onUpdateHomeSummaryPeriod = viewModel::updateHomeSummaryPeriod,
                                 onUpdateUserName = viewModel::updateUserName,
@@ -355,11 +393,11 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         }
                     }
 
-                    composable(route = AppRoute.GearTracker.route) {
+                    composable(route = AppRoute.GearTracker.route) { entry ->
                         ScreenContainer(reserveBottomBar = false) {
                             GearTrackerScreen(
                                 state = uiState.gearState,
-                                onBack = { navController.popBackStack() },
+                                onBack = { safePopBackStack(entry) },
                                 onToggleChecklistItem = viewModel::toggleGearChecklistItem,
                                 onResetChecklist = viewModel::resetGearChecklist,
                                 onSaveChecklistItem = viewModel::saveGearChecklistItem,
@@ -373,18 +411,18 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         }
                     }
 
-                    composable(route = AppRoute.Info.route) {
+                    composable(route = AppRoute.Info.route) { entry ->
                         ScreenContainer(reserveBottomBar = false) {
                             InfoScreen(
-                                onBack = { navController.popBackStack() }
+                                onBack = { safePopBackStack(entry) }
                             )
                         }
                     }
 
-                    composable(route = AppRoute.CodiciReference.route) {
+                    composable(route = AppRoute.CodiciReference.route) { entry ->
                         ScreenContainer(reserveBottomBar = false) {
                             CodiciReferenceScreen(
-                                onBack = { navController.popBackStack() }
+                                onBack = { safePopBackStack(entry) }
                             )
                         }
                     }
@@ -400,12 +438,12 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                         ScreenContainer(reserveBottomBar = false) {
                             ShiftDetailScreen(
                                 bundle = shiftBundle,
-                                onBack = { navController.popBackStack() },
+                                onBack = { safePopBackStack(entry) },
                                 onUpdateShift = viewModel::updateShift,
                                 onUpdateAssistenza = viewModel::updateAssistenzaStation,
                                 onDeleteShift = { shift ->
                                     viewModel.deleteShift(shift) {
-                                        navController.popBackStack()
+                                        safePopBackStack(entry)
                                     }
                                 },
                                 onAddPresetStation = { preset, start, end, checklistDone ->
@@ -464,18 +502,24 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
 
                         ScreenContainer(reserveBottomBar = false) {
                             if (!isLoadingIntervention) {
-                                InterventionFormScreen(
-                                    shiftId = shiftId,
-                                    existingIntervention = existingIntervention,
-                                    shiftBundle = shiftBundle,
-                                    customEquipment = uiState.customEquipment,
-                                    onBack = { navController.popBackStack() },
-                                    onSave = { intervention ->
-                                        viewModel.saveIntervention(intervention) {
-                                            navController.popBackStack()
-                                        }
+                                if (interventionId > 0L && existingIntervention == null) {
+                                    LaunchedEffect(interventionId) {
+                                        safePopBackStack(entry)
                                     }
-                                )
+                                } else {
+                                    InterventionFormScreen(
+                                        shiftId = shiftId,
+                                        existingIntervention = existingIntervention,
+                                        shiftBundle = shiftBundle,
+                                        customEquipment = uiState.customEquipment,
+                                        onBack = { safePopBackStack(entry) },
+                                        onSave = { intervention ->
+                                            viewModel.saveIntervention(intervention) {
+                                                safePopBackStack(entry)
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -539,10 +583,11 @@ private fun ScreenContainer(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .then(
-                    if (reserveBottomBar) Modifier.padding(bottom = 64.dp)
-                    else Modifier.imePadding()
+                    if (reserveBottomBar) Modifier
+                    else Modifier
+                        .navigationBarsPadding()
+                        .imePadding()
                 )
         ) {
             content()

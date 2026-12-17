@@ -3,10 +3,12 @@ package it.cvto.diario.data.schedule
 import android.content.Context
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.temporal.ChronoUnit
+import java.time.ZoneId
 
 data class ResolvedNextShift(
     val date: LocalDate,
@@ -81,13 +83,19 @@ object NextShiftResolver {
         leadMinutes: Int,
         squadNumber: Int,
         byDate: Map<LocalDate, List<ShiftWithDetails>>
-    ): Pair<ResolvedNextShift, LocalDateTime>? {
+    ): Pair<ResolvedNextShift, Instant>? {
+        val zone = ZoneId.systemDefault()
+        val nowInstant = now.atZone(zone).toInstant()
         val today = now.toLocalDate()
         for (offset in 0L..45L) {
             val date = today.plusDays(offset)
             val match = candidatesForDate(date, now, squadNumber, byDate)
-                .map { cand -> cand to cand.startDateTime.minusMinutes(leadMinutes.toLong()) }
-                .filter { (_, trigger) -> trigger.isAfter(now) }
+                .map { cand ->
+                    val triggerInstant = cand.startDateTime.atZone(zone).toInstant()
+                        .minusSeconds(leadMinutes.toLong() * 60L)
+                    cand to triggerInstant
+                }
+                .filter { (_, trigger) -> trigger.isAfter(nowInstant) }
                 .minByOrNull { (_, trigger) -> trigger }
             if (match != null) return match
         }
@@ -104,17 +112,14 @@ object NextShiftResolver {
         val candidates = mutableListOf<ResolvedNextShift>()
 
         savedForDay.filter { it.shift.status != ShiftStatus.SALTATA.code && !it.isAssistenza }.forEach { saved ->
-            val start = runCatching { LocalTime.parse(saved.shift.startTime, ShiftScheduleEngine.timeFormatter) }
-                .getOrElse { LocalTime.of(20, 0) }
-            val end = runCatching { LocalTime.parse(saved.shift.endTime, ShiftScheduleEngine.timeFormatter) }
-                .getOrElse { LocalTime.of(6, 0) }
+            val kind = ShiftKind.fromCode(saved.shift.kind)
+            val (start, end) = parseShiftTimes(saved.shift.startTime, saved.shift.endTime, kind)
             val active = isShiftActiveAt(date, start, end, now)
-            val endDt = shiftEndDateTime(date, start, end)
-            val remaining = if (active) ChronoUnit.MINUTES.between(now, endDt).coerceAtLeast(0L) else 0L
+            val remaining = if (active) remainingMinutesUntilEnd(date, start, end, now) else 0L
             candidates.add(
                 ResolvedNextShift(
                     date = date,
-                    kind = ShiftKind.fromCode(saved.shift.kind),
+                    kind = kind,
                     startTime = start,
                     endTime = end,
                     savedShift = saved,
@@ -129,8 +134,11 @@ object NextShiftResolver {
             val alreadyHandled = savedForDay.any { ShiftKind.fromCode(it.shift.kind) == autoShift.kind }
             if (!alreadyHandled) {
                 val active = isShiftActiveAt(date, autoShift.startTime, autoShift.endTime, now)
-                val endDt = shiftEndDateTime(date, autoShift.startTime, autoShift.endTime)
-                val remaining = if (active) ChronoUnit.MINUTES.between(now, endDt).coerceAtLeast(0L) else 0L
+                val remaining = if (active) {
+                    remainingMinutesUntilEnd(date, autoShift.startTime, autoShift.endTime, now)
+                } else {
+                    0L
+                }
                 candidates.add(
                     ResolvedNextShift(
                         date = date,
@@ -145,6 +153,57 @@ object NextShiftResolver {
             }
         }
         return candidates
+    }
+
+    fun remainingMinutesUntilEnd(
+        date: LocalDate,
+        start: LocalTime,
+        end: LocalTime,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Long {
+        val zone = ZoneId.systemDefault()
+        val endZoned = shiftEndDateTime(date, start, end).atZone(zone)
+        return Duration.between(now.atZone(zone), endZoned).toMinutes().coerceAtLeast(0L)
+    }
+
+    fun parseShiftTimes(
+        startTime: String,
+        endTime: String,
+        kind: ShiftKind = ShiftKind.NOTTURNA
+    ): Pair<LocalTime, LocalTime> {
+        val defaultStart = when (kind) {
+            ShiftKind.DIURNA_SABATO -> LocalTime.of(7, 0)
+            ShiftKind.ASSISTENZA, ShiftKind.FESTIVA_DIURNA -> LocalTime.of(8, 0)
+            ShiftKind.NOTTURNA, ShiftKind.SUPPORTO -> LocalTime.of(20, 0)
+        }
+        val defaultEnd = when (kind) {
+            ShiftKind.DIURNA_SABATO -> LocalTime.of(20, 0)
+            ShiftKind.FESTIVA_DIURNA -> LocalTime.of(19, 0)
+            ShiftKind.ASSISTENZA -> LocalTime.of(18, 0)
+            ShiftKind.NOTTURNA, ShiftKind.SUPPORTO -> LocalTime.of(6, 0)
+        }
+        val fmt = ShiftScheduleEngine.timeFormatter
+        val start = runCatching { LocalTime.parse(startTime.trim(), fmt) }.getOrElse { defaultStart }
+        val end = runCatching { LocalTime.parse(endTime.trim(), fmt) }.getOrElse { defaultEnd }
+        return start to end
+    }
+
+    fun isShiftEnded(
+        date: LocalDate,
+        start: LocalTime,
+        end: LocalTime,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Boolean = !shiftEndDateTime(date, start, end).isAfter(now)
+
+    fun isShiftEnded(
+        date: LocalDate,
+        startTime: String,
+        endTime: String,
+        kind: ShiftKind = ShiftKind.NOTTURNA,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Boolean {
+        val (start, end) = parseShiftTimes(startTime, endTime, kind)
+        return isShiftEnded(date, start, end, now)
     }
 
     fun isShiftActiveAt(

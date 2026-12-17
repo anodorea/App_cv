@@ -59,10 +59,15 @@ export function computeTppProgress(
     counted++;
   }
 
+  const safeExtraHours =
+    typeof extraHours === 'number' && Number.isFinite(extraHours)
+      ? Math.min(200, Math.max(0, Math.trunc(extraHours)))
+      : 0;
+
   return {
     completedMinutesFromShifts: totalShiftMinutes,
     countedShifts: counted,
-    extraHours: Math.min(200, Math.max(0, Math.trunc(extraHours))),
+    extraHours: safeExtraHours,
     targetHours: 100,
   };
 }

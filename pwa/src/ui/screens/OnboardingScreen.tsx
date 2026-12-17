@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { MAX_BACKUP_JSON_CHARS } from '../../data/backup/backupManager.ts';
 import { formatDateIt, todayIsoDate, type IsoDate } from '../../data/schedule/dateUtils.ts';
 import {
   ALL_SQUADS,
@@ -47,6 +48,10 @@ export function OnboardingScreen({
 
   const handleFileChange = async (file: File) => {
     setImportError(null);
+    if (file.size > MAX_BACKUP_JSON_CHARS) {
+      setImportError('File non valido: dimensione massima 25 MB.');
+      return;
+    }
     setBusy(true);
     try {
       const raw = await file.text();

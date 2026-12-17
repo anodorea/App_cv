@@ -828,7 +828,10 @@ function DpiItemDialog({
               min={0}
               max={999}
               value={washCount}
-              onChange={(e) => setWashCount(e.target.value)}
+              onChange={(e) => {
+                setWashCount(e.target.value);
+                setValidationError(null);
+              }}
               className="w-full px-3 py-2 rounded-xl border text-[16px]"
               style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
             />
@@ -840,7 +843,10 @@ function DpiItemDialog({
               min={1}
               max={500}
               value={maxWashes}
-              onChange={(e) => setMaxWashes(e.target.value)}
+              onChange={(e) => {
+                setMaxWashes(e.target.value);
+                setValidationError(null);
+              }}
               className="w-full px-3 py-2 rounded-xl border text-[16px]"
               style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
             />

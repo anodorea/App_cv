@@ -19,7 +19,6 @@ import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 object ShiftReminderManager {
 
@@ -96,7 +95,7 @@ object ShiftReminderManager {
             byDate = byDate
         ) ?: return
 
-        val (shift, triggerTime) = resolved
+        val (shift, triggerInstant) = resolved
         val timeFmt = ShiftScheduleEngine.timeFormatter
         val stationsSummary = shift.savedShift?.orderedStations
             ?.joinToString(", ") { "${it.stationCode} (${it.vehicleType})" }
@@ -120,7 +119,7 @@ object ShiftReminderManager {
             fireIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val triggerMillis = triggerTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val triggerMillis = triggerInstant.toEpochMilli()
         runCatching {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, firePending)
         }

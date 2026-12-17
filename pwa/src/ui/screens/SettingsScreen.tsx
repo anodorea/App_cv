@@ -1,12 +1,18 @@
 import { ChevronRight, Moon, Smartphone, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { exportFullBackupJson, importFullBackupJson } from '../../data/backup/backupManager.ts';
+import {
+  decodeBackupPayload,
+  exportFullBackupJson,
+  importFullBackupJson,
+  MAX_BACKUP_JSON_CHARS,
+} from '../../data/backup/backupManager.ts';
 import {
   VOLONTARIO_ROLES,
   volontarioRoleFromCode,
   type VolontarioRoleCode,
 } from '../../data/catalog/cvTorinoCatalog.ts';
 import {
+  markBackupCompletedNow,
   updateExpiryNotifications,
   updateHomeSummaryPeriod,
   updatePreShiftNotifications,
@@ -16,7 +22,8 @@ import {
   updateUserName,
   updateUserRole,
 } from '../../data/db/cvRepository.ts';
-import { triggerBlobDownload } from '../../data/export/reportShareIO.ts';
+import { shareOrDownloadBlob } from '../../data/export/reportShareIO.ts';
+import { useModalLock } from '../../hooks/useModalLock.ts';
 import {
   buildReportExportData,
   type ReportExportData,
@@ -85,27 +92,50 @@ export function SettingsScreen({
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [nameDraft, setNameDraft] = useState(settings.userName);
+  const [nameFocused, setNameFocused] = useState(false);
   const [tppExtraDraft, setTppExtraDraft] = useState(String(settings.tppExtraHours));
   const [tppStartDraft, setTppStartDraft] = useState(settings.tppStartDateIso);
-  const [tppEditing, setTppEditing] = useState(false);
+  const [tppStartFocused, setTppStartFocused] = useState(false);
+  const [tppBoxFocused, setTppBoxFocused] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<{ text: string; isError: boolean } | null>(
     null
   );
+  const [pendingImport, setPendingImport] = useState<{
+    raw: string;
+    shiftCount: number;
+    cardCount: number;
+  } | null>(null);
   const [exportData, setExportData] = useState<ReportExportData | null>(null);
+  const nameSaveTimerRef = useRef<number | null>(null);
+
+  useModalLock(() => setPendingImport(null), pendingImport !== null);
 
   useEffect(() => {
-    setNameDraft((prev) => (prev.trim() === settings.userName ? prev : settings.userName));
-  }, [settings.userName]);
+    return () => {
+      if (nameSaveTimerRef.current !== null) {
+        window.clearTimeout(nameSaveTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
-    if (!tppEditing) {
+    if (!nameFocused) {
+      setNameDraft(settings.userName);
+    }
+  }, [settings.userName, nameFocused]);
+
+  useEffect(() => {
+    if (!tppBoxFocused) {
       setTppExtraDraft(String(settings.tppExtraHours));
     }
-  }, [settings.tppExtraHours, tppEditing]);
+  }, [settings.tppExtraHours, tppBoxFocused]);
 
   useEffect(() => {
-    setTppStartDraft(settings.tppStartDateIso);
-  }, [settings.tppStartDateIso]);
+    if (!tppStartFocused) {
+      setTppStartDraft(settings.tppStartDateIso);
+    }
+  }, [settings.tppStartDateIso, tppStartFocused]);
 
   const currentRole = volontarioRoleFromCode(settings.defaultRole);
   const todayIso = propTodayIso ?? todayIsoDate();
@@ -143,24 +173,74 @@ export function SettingsScreen({
   };
 
   const handleExport = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
     try {
       const raw = await exportFullBackupJson();
       const blob = new Blob([raw], { type: 'application/json' });
-      triggerBlobDownload(blob, `diario_cv_torino_${todayIso}.json`);
-      setBackupFeedback({ text: 'Profilo esportato in .json', isError: false });
+      const status = await shareOrDownloadBlob({
+        blob,
+        filename: `diario_cv_torino_${todayIso}.json`,
+        mimeType: 'application/json',
+        title: 'Backup Diario CV Torino',
+      });
+      if (status === 'cancelled') {
+        setBackupFeedback({ text: 'Esportazione annullata.', isError: false });
+      } else {
+        await markBackupCompletedNow();
+        setBackupFeedback({ text: 'Profilo esportato in .json', isError: false });
+      }
     } catch (err) {
       setBackupFeedback({
         text: err instanceof Error ? err.message : 'Errore esportazione',
         isError: true,
       });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const commitImport = async (raw: string) => {
+    setBackupBusy(true);
+    try {
+      if (nameSaveTimerRef.current !== null) {
+        window.clearTimeout(nameSaveTimerRef.current);
+        nameSaveTimerRef.current = null;
+      }
+      const count = await importFullBackupJson(raw);
+      setPendingImport(null);
+      setNameFocused(false);
+      setTppBoxFocused(false);
+      setTppStartFocused(false);
+      setBackupFeedback({ text: `Caricate ${count} guardie dal backup.`, isError: false });
+    } catch (err) {
+      setBackupFeedback({
+        text: err instanceof Error ? err.message : 'File non valido',
+        isError: true,
+      });
+    } finally {
+      setBackupBusy(false);
     }
   };
 
   const handleImport = async (file: File) => {
+    if (backupBusy) return;
+    if (file.size > MAX_BACKUP_JSON_CHARS) {
+      setBackupFeedback({ text: 'File troppo grande (max 25 MB).', isError: true });
+      return;
+    }
     try {
       const raw = await file.text();
-      const count = await importFullBackupJson(raw);
-      setBackupFeedback({ text: `Caricate ${count} guardie dal backup.`, isError: false });
+      const decoded = decodeBackupPayload(raw);
+      if (allShifts.length > 0 || walletCards.length > 0) {
+        setPendingImport({
+          raw,
+          shiftCount: decoded.shifts.length,
+          cardCount: decoded.walletCards.length,
+        });
+        return;
+      }
+      await commitImport(raw);
     } catch (err) {
       setBackupFeedback({
         text: err instanceof Error ? err.message : 'File non valido',
@@ -169,7 +249,7 @@ export function SettingsScreen({
     }
   };
 
-  const showTppBox = currentRole.code === 'TPP' || settings.tppExtraHours > 0 || tppEditing;
+  const showTppBox = currentRole.code === 'TPP' || settings.tppExtraHours > 0 || tppBoxFocused;
   const tppStartValid = !tppStartDraft.trim() || isValidIsoDate(tppStartDraft.trim());
   const tppFrac = tppProgressFraction(tppProgress);
   const tppRem = tppRemainingMinutes(tppProgress);
@@ -212,9 +292,27 @@ export function SettingsScreen({
             <input
               type="text"
               value={nameDraft}
+              onFocus={() => setNameFocused(true)}
+              onBlur={() => {
+                setNameFocused(false);
+                if (nameSaveTimerRef.current !== null) {
+                  window.clearTimeout(nameSaveTimerRef.current);
+                  nameSaveTimerRef.current = null;
+                }
+                const trimmed = nameDraft.trim();
+                setNameDraft(trimmed);
+                void updateUserName(trimmed);
+              }}
               onChange={(e) => {
-                setNameDraft(e.target.value);
-                void updateUserName(e.target.value);
+                const nextVal = e.target.value;
+                setNameDraft(nextVal);
+                if (nameSaveTimerRef.current !== null) {
+                  window.clearTimeout(nameSaveTimerRef.current);
+                }
+                nameSaveTimerRef.current = window.setTimeout(() => {
+                  nameSaveTimerRef.current = null;
+                  void updateUserName(nextVal);
+                }, 300);
               }}
               placeholder="Lascia vuoto per mostrare solo Ciao"
               className="w-full px-3 py-2 rounded-xl border text-[16px]"
@@ -266,6 +364,12 @@ export function SettingsScreen({
 
           {showTppBox && (
             <div
+              onFocus={() => setTppBoxFocused(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setTppBoxFocused(false);
+                }
+              }}
               className="rounded-xl p-3 border space-y-2.5"
               style={{
                 backgroundColor: 'var(--cv-surface-variant)',
@@ -303,9 +407,7 @@ export function SettingsScreen({
                     min={0}
                     max={200}
                     value={tppExtraDraft}
-                    onFocus={() => setTppEditing(true)}
                     onBlur={() => {
-                      setTppEditing(false);
                       if (tppExtraDraft.trim() === '') {
                         setTppExtraDraft(String(settings.tppExtraHours));
                       }
@@ -330,11 +432,17 @@ export function SettingsScreen({
                   <input
                     type="text"
                     value={tppStartDraft}
+                    onFocus={() => setTppStartFocused(true)}
+                    onBlur={() => setTppStartFocused(false)}
                     onChange={(e) => {
                       const val = e.target.value;
                       setTppStartDraft(val);
                       if (!val.trim() || isValidIsoDate(val.trim())) {
-                        void updateTppConfig(Number(tppExtraDraft) || 0, val.trim());
+                        const safeExtra =
+                          tppExtraDraft.trim() !== '' && Number.isFinite(Number(tppExtraDraft))
+                            ? Number(tppExtraDraft)
+                            : settings.tppExtraHours;
+                        void updateTppConfig(safeExtra, val.trim());
                       }
                     }}
                     placeholder="Opzionale"
@@ -382,9 +490,20 @@ export function SettingsScreen({
             <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
               {walletCards.length === 0
                 ? 'Nessuna tessera salvata'
-                : expiringCardsCount > 0
-                  ? `${walletCards.length} tessere (${expiringCardsCount} scadute)`
-                  : `${walletCards.length} tessere salvate`}
+                : (() => {
+                    const countLabel =
+                      walletCards.length === 1 ? '1 tessera' : `${walletCards.length} tessere`;
+                    if (expiringCardsCount > 0) {
+                      const expLabel =
+                        expiringCardsCount === 1
+                          ? '1 scaduta'
+                          : `${expiringCardsCount} scadute`;
+                      return `${countLabel} (${expLabel})`;
+                    }
+                    return walletCards.length === 1
+                      ? '1 tessera salvata'
+                      : `${walletCards.length} tessere salvate`;
+                  })()}
             </p>
           </div>
           <ChevronRight size={18} style={{ color: 'var(--cv-on-surface-variant)' }} />
@@ -472,7 +591,7 @@ export function SettingsScreen({
                   <button
                     key={mins}
                     type="button"
-                    onClick={() => void updatePreShiftNotifications(true, mins)}
+                    onClick={() => void updatePreShiftNotifications(settings.preShiftNotifyEnabled, mins)}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
                     style={{
                       backgroundColor: active ? CV_GREEN_SELECTED : 'var(--cv-surface-variant)',
@@ -496,7 +615,7 @@ export function SettingsScreen({
                   <button
                     key={days}
                     type="button"
-                    onClick={() => void updateExpiryNotifications(true, days)}
+                    onClick={() => void updateExpiryNotifications(settings.expiryNotifyEnabled, days)}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
                     style={{
                       backgroundColor: active ? CV_GREEN_SELECTED : 'var(--cv-surface-variant)',
@@ -528,16 +647,18 @@ export function SettingsScreen({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              disabled={backupBusy}
               onClick={() => void handleExport()}
-              className="py-2.5 rounded-xl text-xs font-semibold"
+              className="py-2.5 rounded-xl text-xs font-semibold disabled:opacity-50"
               style={{ backgroundColor: 'var(--cv-selected)', color: 'var(--cv-on-selected)' }}
             >
               Scarica profilo
             </button>
             <button
               type="button"
+              disabled={backupBusy}
               onClick={() => fileRef.current?.click()}
-              className="py-2.5 rounded-xl text-xs font-semibold border"
+              className="py-2.5 rounded-xl text-xs font-semibold border disabled:opacity-50"
               style={{ borderColor: 'var(--cv-border)' }}
             >
               Carica profilo
@@ -587,6 +708,57 @@ export function SettingsScreen({
           initialDarkTheme={isDarkTheme}
           onClose={() => setExportData(null)}
         />
+      )}
+
+      {pendingImport && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0,0,0,0.62)' }}
+          onClick={() => !backupBusy && setPendingImport(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl p-5 border space-y-3"
+            style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <h3 className="text-base font-bold">Ripristinare il backup?</h3>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
+              Il file contiene{' '}
+              <strong>
+                {pendingImport.shiftCount}{' '}
+                {pendingImport.shiftCount === 1 ? 'guardia' : 'guardie'}
+              </strong>{' '}
+              e{' '}
+              <strong>
+                {pendingImport.cardCount}{' '}
+                {pendingImport.cardCount === 1 ? 'tessera' : 'tessere'}
+              </strong>
+              . L&apos;importazione sostituirà tutti i dati attuali e le foto locali delle tessere.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => setPendingImport(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold border disabled:opacity-50"
+                style={{ borderColor: 'var(--cv-border)' }}
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void commitImport(pendingImport.raw)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50"
+                style={{ backgroundColor: CV_GREEN_SELECTED }}
+              >
+                {backupBusy ? 'Importo...' : 'Sostituisci e carica'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

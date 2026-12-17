@@ -2,9 +2,11 @@ package it.cvto.diario.data.ocr
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -67,20 +69,38 @@ object WalletCardOcrParser {
         BitmapFactory.decodeFile(photoPath, opts)
     }.getOrNull()
 
+    private fun readExifRotationDegrees(photoPath: String): Int = runCatching {
+        val orientation = ExifInterface(photoPath).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL
+        )
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270
+            else -> 0
+        }
+    }.getOrDefault(0)
+
     suspend fun extractCardDataFromFile(photoPath: String): ExtractedCardData =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val bitmap = decodeSampledBitmap(photoPath, maxDimension = 1600)
                     ?: return@withContext ExtractedCardData()
-                val rawText = recognizeText(bitmap)
+                val rotationDegrees = readExifRotationDegrees(photoPath)
+                val rawText = recognizeText(bitmap, rotationDegrees)
                 parseOcrText(rawText)
-            }.getOrDefault(ExtractedCardData())
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                ExtractedCardData()
+            }
         }
 
-    private suspend fun recognizeText(bitmap: Bitmap): String =
+    private suspend fun recognizeText(bitmap: Bitmap, rotationDegrees: Int): String =
         suspendCancellableCoroutine { cont ->
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            val image = InputImage.fromBitmap(bitmap, 0)
+            val image = InputImage.fromBitmap(bitmap, rotationDegrees)
             cont.invokeOnCancellation {
                 runCatching { recognizer.close() }
             }

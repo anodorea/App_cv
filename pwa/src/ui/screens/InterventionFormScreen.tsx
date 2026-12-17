@@ -58,19 +58,26 @@ export function InterventionFormScreen({
   shiftBundle: ShiftWithDetails | null;
   customEquipment: CustomEquipmentEntity[];
   onBack: () => void;
-  onSave: (intervention: InterventionEntity) => void;
+  onSave: (intervention: InterventionEntity) => Promise<void>;
 }) {
   const isEditing = existingIntervention !== null;
   const orderedStations = useMemo(
     () => (shiftBundle ? getOrderedStations(shiftBundle) : []),
     [shiftBundle]
   );
+  const default118Station = useMemo(
+    () =>
+      orderedStations.find((s) => s.vehicleType !== 'SECONDARI')?.stationCode ??
+      orderedStations[0]?.stationCode ??
+      '',
+    [orderedStations]
+  );
 
   const [severity, setSeverity] = useState<SeverityCode>(() =>
     existingIntervention ? severityFromCode(existingIntervention.severity) : 'Verde'
   );
   const [stationCode, setStationCode] = useState<string>(() =>
-    existingIntervention?.stationCode ?? orderedStations[0]?.stationCode ?? ''
+    existingIntervention?.stationCode ?? default118Station
   );
   const [presumedClassCode, setPresumedClassCode] = useState<string>(() =>
     existingIntervention ? existingIntervention.presumedClassCode : '19'
@@ -81,7 +88,7 @@ export function InterventionFormScreen({
   const [selectedDynamics, setSelectedDynamics] = useState<string[]>(() =>
     existingIntervention
       ? existingIntervention.dynamicsCsv.split(',').map((s) => s.trim()).filter(Boolean)
-      : []
+      : ['16']
   );
   const [selectedProcedures, setSelectedProcedures] = useState<string[]>(() =>
     existingIntervention
@@ -98,7 +105,8 @@ export function InterventionFormScreen({
   );
   const [returnColorCustomized, setReturnColorCustomized] = useState<boolean>(() =>
     existingIntervention !== null &&
-    existingIntervention.returnOutcome !== existingIntervention.severity
+    returnOutcomeFromCode(existingIntervention.returnOutcome) !==
+      returnOutcomeFromCode(existingIntervention.severity)
   );
   const [selectedLocation, setSelectedLocation] = useState<LocationCodeChar | null>(() =>
     existingIntervention
@@ -112,12 +120,13 @@ export function InterventionFormScreen({
   const [showDynamicsDialog, setShowDynamicsDialog] = useState(false);
   const [showProceduresDialog, setShowProceduresDialog] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!existingIntervention && !stationCode && orderedStations.length > 0) {
-      setStationCode(orderedStations[0].stationCode);
+    if (!existingIntervention && !stationCode && default118Station) {
+      setStationCode(default118Station);
     }
-  }, [existingIntervention, stationCode, orderedStations]);
+  }, [existingIntervention, stationCode, default118Station]);
 
   const selectedStationType = useMemo(() => {
     const fromShift = orderedStations.find((s) => s.stationCode === stationCode)?.vehicleType;
@@ -140,18 +149,27 @@ export function InterventionFormScreen({
     [customEquipment]
   );
 
-  // Strip MSA-only equipment & procedures when switching to MSB so hidden advanced items are never saved
-  useEffect(() => {
-    if (showAdvancedEquipment) return;
-    setSelectedEquipment((prev) => {
-      const next = prev.filter((k) => !isAdvancedEquipmentKey(k, customAdvancedNames));
-      return next.length === prev.length ? prev : next;
-    });
-    setSelectedProcedures((prev) => {
-      const next = prev.filter((code) => !findProcedure(code)?.isAdvanced);
-      return next.length === prev.length ? prev : next;
-    });
-  }, [showAdvancedEquipment, customAdvancedNames]);
+  const visibleSelectedProcedures = useMemo(
+    () =>
+      showAdvancedEquipment
+        ? selectedProcedures
+        : selectedProcedures.filter((c) => !findProcedure(c)?.isAdvanced),
+    [showAdvancedEquipment, selectedProcedures]
+  );
+
+  const handleSaveAsync = async (payload: InterventionEntity) => {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(payload);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Errore nel salvataggio su archivio locale.'
+      );
+      setSaving(false);
+    }
+  };
 
   const visibleCustomEq = useMemo(
     () =>
@@ -286,13 +304,16 @@ export function InterventionFormScreen({
                 patologia, località o presidi.
               </p>
             </section>
+            {saveError && (
+              <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+                {saveError}
+              </p>
+            )}
             <button
               type="button"
               disabled={saving}
-              onClick={() => {
-                if (saving) return;
-                setSaving(true);
-                onSave({
+              onClick={() =>
+                void handleSaveAsync({
                   id: existingIntervention?.id,
                   shiftId,
                   stationCode: stationCode || 'Secondari',
@@ -305,8 +326,8 @@ export function InterventionFormScreen({
                   returnOutcome: '',
                   locationCode: '',
                   notes: '',
-                });
-              }}
+                })
+              }
               className="w-full py-3.5 rounded-xl text-sm font-bold disabled:opacity-50"
               style={{ backgroundColor: 'var(--cv-primary)', color: 'var(--cv-on-primary)' }}
             >
@@ -506,11 +527,11 @@ export function InterventionFormScreen({
                 className="w-full py-2.5 px-3 rounded-xl border text-xs font-semibold text-left"
                 style={{ borderColor: 'var(--cv-border)' }}
               >
-                {selectedProcedures.length === 0
+                {visibleSelectedProcedures.length === 0
                   ? showAdvancedEquipment
                     ? 'Prestazioni erogate 118 (Base + Avanzata)'
                     : 'Prestazioni erogate 118 (solo Base)'
-                  : selectedProcedures
+                  : visibleSelectedProcedures
                       .map((c) => {
                         const p = findProcedure(c);
                         return p ? `${p.code} ${p.label}` : c;
@@ -620,19 +641,23 @@ export function InterventionFormScreen({
               />
             </section>
 
+            {saveError && (
+              <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+                {saveError}
+              </p>
+            )}
+
             <button
               type="button"
               disabled={saving}
               onClick={() => {
-                if (saving) return;
-                setSaving(true);
                 const cleanProcedures = showAdvancedEquipment
                   ? selectedProcedures
                   : selectedProcedures.filter((c) => !findProcedure(c)?.isAdvanced);
                 const cleanEquipment = showAdvancedEquipment
                   ? selectedEquipment
                   : selectedEquipment.filter((k) => !isAdvancedEquipmentKey(k, customAdvancedNames));
-                onSave({
+                void handleSaveAsync({
                   id: existingIntervention?.id,
                   shiftId,
                   stationCode,
@@ -702,10 +727,20 @@ export function InterventionFormScreen({
               : 'Prestazioni 118 (solo Base)'
           }
           items={proceduresFor(showAdvancedEquipment)}
-          selectedCodes={selectedProcedures}
+          selectedCodes={visibleSelectedProcedures}
           maxSelections={null}
           extraKeywordsProvider={keywordsForProcedure}
-          onConfirm={(next) => setSelectedProcedures(next)}
+          onConfirm={(next) => {
+            if (showAdvancedEquipment) {
+              setSelectedProcedures(next);
+            } else {
+              // Preserve hidden advanced selections until save in case user toggles back to MSA
+              setSelectedProcedures((prev) => {
+                const hiddenAdv = prev.filter((c) => findProcedure(c)?.isAdvanced);
+                return [...new Set([...next, ...hiddenAdv])];
+              });
+            }
+          }}
           onClose={() => setShowProceduresDialog(false)}
         />
       )}

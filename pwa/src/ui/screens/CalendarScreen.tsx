@@ -139,7 +139,7 @@ export function CalendarScreen({
     startTime: HmTime,
     endTime: HmTime,
     supportSquad: string
-  ) => void;
+  ) => Promise<void>;
   onCreateAssistenza: (
     dateIso: IsoDate,
     eventName: string,
@@ -147,7 +147,7 @@ export function CalendarScreen({
     postazione: string,
     startTime: HmTime,
     endTime: HmTime
-  ) => void;
+  ) => Promise<void>;
   onMarkNightSkipped: (
     dateIso: IsoDate,
     kind: ShiftKindCode,
@@ -494,7 +494,7 @@ export function CalendarScreen({
         })}
 
         {autoForSelected &&
-          savedForSelected.every((s) => s.shift.kind !== autoForSelected.kind) && (
+          savedForSelected.every((s) => shiftKindFromCode(s.shift.kind) !== autoForSelected.kind) && (
             <div
               className="rounded-xl p-3 border space-y-2"
               style={{
@@ -602,9 +602,9 @@ export function CalendarScreen({
           dateIso={selectedDate}
           initialKind={addDialogKind}
           onClose={() => setAddDialogKind(null)}
-          onConfirm={(kind, start, end, supportSquad) => {
+          onConfirm={async (kind, start, end, supportSquad) => {
+            await onCreateExtraShift(selectedDate, kind, start, end, supportSquad);
             setAddDialogKind(null);
-            onCreateExtraShift(selectedDate, kind, start, end, supportSquad);
           }}
         />
       )}
@@ -613,9 +613,9 @@ export function CalendarScreen({
         <AddAssistenzaModal
           dateIso={selectedDate}
           onClose={() => setShowAssistenzaDialog(false)}
-          onConfirm={(eventName, location, postazione, start, end) => {
+          onConfirm={async (eventName, location, postazione, start, end) => {
+            await onCreateAssistenza(selectedDate, eventName, location, postazione, start, end);
             setShowAssistenzaDialog(false);
-            onCreateAssistenza(selectedDate, eventName, location, postazione, start, end);
           }}
         />
       )}
@@ -641,7 +641,7 @@ function AddFestiveOrSupportModal({
   dateIso: IsoDate;
   initialKind: ShiftKindCode;
   onClose: () => void;
-  onConfirm: (kind: ShiftKindCode, start: HmTime, end: HmTime, supportSquad: string) => void;
+  onConfirm: (kind: ShiftKindCode, start: HmTime, end: HmTime, supportSquad: string) => Promise<void>;
 }) {
   const defaultNight = useMemo(() => calculateNightShiftHours(dateIso), [dateIso]);
   const [selectedKind, setSelectedKind] = useState<ShiftKindCode>(initialKind);
@@ -687,13 +687,17 @@ function AddFestiveOrSupportModal({
       return;
     }
     setSubmitting(true);
+    setErrorMsg(null);
     const label = selectedKind === 'SUPPORTO' ? squadLabel(selectedSquadNumber) : '';
-    onConfirm(
+    void onConfirm(
       selectedKind,
       formatHmTime(s.hours, s.minutes),
       formatHmTime(e.hours, e.minutes),
       label
-    );
+    ).catch((err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Errore nella creazione guardia.');
+      setSubmitting(false);
+    });
   };
 
   return (
@@ -828,7 +832,7 @@ function AddAssistenzaModal({
     postazione: string,
     start: HmTime,
     end: HmTime
-  ) => void;
+  ) => Promise<void>;
 }) {
   const [eventName, setEventName] = useState('');
   const [location, setLocation] = useState('');
@@ -851,13 +855,17 @@ function AddAssistenzaModal({
       return;
     }
     setSubmitting(true);
-    onConfirm(
+    setErrorMsg(null);
+    void onConfirm(
       eventName.trim(),
       location.trim(),
       selectedStation,
       formatHmTime(s.hours, s.minutes),
       formatHmTime(e.hours, e.minutes)
-    );
+    ).catch((err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Errore nel salvataggio assistenza.');
+      setSubmitting(false);
+    });
   };
 
   return (

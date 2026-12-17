@@ -22,10 +22,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -236,9 +239,10 @@ fun StatsScreen(
                     yearMonth = month
                 )
             }
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 20.dp),
+                contentPadding = PaddingValues(bottom = 94.dp + navBarBottom),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 item {
@@ -362,7 +366,7 @@ fun StatsScreen(
         item {
             UsageRankingCard(
                 title = "Classi di patologia (Tab. A)",
-                accentColor = ColorGrayShift,
+                accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 emptyMessage = "Nessuna classe patologia registrata nel periodo selezionato.",
                 items = stats.pathologyClassUsage.take(10)
             )

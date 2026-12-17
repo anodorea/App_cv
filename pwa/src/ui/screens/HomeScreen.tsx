@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SEVERITY_CODES, severityFromCode } from '../../data/catalog/codici118Catalog.ts';
-import { buildShiftIcs, downloadIcsFile } from '../../data/export/icsExport.ts';
+import { tryExportShiftIcs } from '../../data/export/icsExport.ts';
 import {
   getEmergencyInterventions,
   getOrderedStations,
@@ -154,8 +154,7 @@ export function HomeScreen({
       stations: [],
       interventions: [],
     };
-    const ics = buildShiftIcs(bundle, settings.preShiftNotifyMinutes);
-    downloadIcsFile(`guardia_${nextShift.dateIso}.ics`, ics);
+    tryExportShiftIcs(bundle, settings.preShiftNotifyMinutes, `guardia_${nextShift.dateIso}.ics`);
   };
 
   const exportNextAssistenzaIcs = () => {
@@ -192,8 +191,11 @@ export function HomeScreen({
         : [],
       interventions: [],
     };
-    const ics = buildShiftIcs(bundle, settings.preShiftNotifyMinutes);
-    downloadIcsFile(`assistenza_${nextAssistenza.dateIso}.ics`, ics);
+    tryExportShiftIcs(
+      bundle,
+      settings.preShiftNotifyMinutes,
+      `assistenza_${nextAssistenza.dateIso}.ics`
+    );
   };
 
   const handleOpenNextShift = () => {
@@ -213,8 +215,10 @@ export function HomeScreen({
   const scrollToSlide = (idx: number) => {
     const el = carouselRef.current;
     if (!el) return;
-    const child = el.children[idx] as HTMLElement | undefined;
-    const targetLeft = child ? child.offsetLeft : idx * el.clientWidth;
+    const children = Array.from(el.children) as HTMLElement[];
+    const origin = children[0]?.offsetLeft ?? 0;
+    const child = children[idx];
+    const targetLeft = child ? child.offsetLeft - origin : idx * el.clientWidth;
     el.scrollTo({ left: targetLeft, behavior: 'smooth' });
     setActiveSlide(idx);
   };
@@ -349,10 +353,11 @@ export function HomeScreen({
               if (!el) return;
               const children = Array.from(el.children) as HTMLElement[];
               if (children.length < 2) return;
+              const origin = children[0].offsetLeft;
               let closest = 0;
-              let minDist = Math.abs(el.scrollLeft - children[0].offsetLeft);
+              let minDist = Math.abs(el.scrollLeft - (children[0].offsetLeft - origin));
               for (let i = 1; i < children.length; i++) {
-                const dist = Math.abs(el.scrollLeft - children[i].offsetLeft);
+                const dist = Math.abs(el.scrollLeft - (children[i].offsetLeft - origin));
                 if (dist < minDist) {
                   minDist = dist;
                   closest = i;
@@ -360,7 +365,7 @@ export function HomeScreen({
               }
               if (closest !== activeSlide) setActiveSlide(closest);
             }}
-            className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none overscroll-x-contain items-stretch"
+            className="relative flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none overscroll-x-contain items-stretch"
           >
             <div className="w-full shrink-0 snap-center flex">
               <NextShiftCard
@@ -505,6 +510,7 @@ function NextShiftCard({
       tabIndex={0}
       onClick={onClickOpen}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onClickOpen();
@@ -573,7 +579,8 @@ function NextShiftCard({
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-white"
                     style={{ backgroundColor: vehicleColorFromCode(String(st.vehicleType)) }}
                   >
-                    {st.stationCode} • {st.vehicleType} ({st.location})
+                    {st.stationCode} • {st.vehicleType}
+                    {st.location ? ` (${st.location})` : ''}
                     {st.checklistDone && <CheckCircle2 size={13} />}
                   </span>
                 ))}
@@ -704,6 +711,7 @@ function NextAssistenzaCard({
       tabIndex={0}
       onClick={onClickOpen}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onClickOpen();

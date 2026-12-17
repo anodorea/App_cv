@@ -14,7 +14,6 @@ import it.cvto.diario.ui.components.cvSpring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,15 +22,21 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -115,9 +120,15 @@ fun CalendarScreen(
     val monthTitleFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy", italianLocale) }
     val selectedDayFmt = remember { DateTimeFormatter.ofPattern("EEEE dd MMMM yyyy", italianLocale) }
 
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 18.dp,
+            end = 16.dp,
+            bottom = 94.dp + navBarBottom
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
             item {
@@ -279,6 +290,7 @@ fun CalendarScreen(
                                             primaryColor = cell.primaryColor,
                                             secondaryColor = cell.secondaryColor,
                                             cornerRadius = 8.dp,
+                                            onClick = { selectedDate = cell.date },
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .aspectRatio(1f)
@@ -292,8 +304,7 @@ fun CalendarScreen(
                                                     } else {
                                                         Modifier
                                                     }
-                                                )
-                                                .clickable { selectedDate = cell.date },
+                                                ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
@@ -718,7 +729,12 @@ private fun AddFestiveOrSupportDialog(
         onDismissRequest = onDismiss,
         title = { Text("Aggiungi guardia (${date.format(ShiftScheduleEngine.dateFormatterIt)})") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = selectedKind == ShiftKind.FESTIVA_DIURNA,
@@ -838,7 +854,12 @@ private fun AddAssistenzaDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nuova assistenza (${date.format(ShiftScheduleEngine.dateFormatterIt)})") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = eventName,
                     onValueChange = { eventName = it; errorMsg = null },

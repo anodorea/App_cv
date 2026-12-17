@@ -8,7 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { buildShiftIcs, downloadIcsFile } from '../../data/export/icsExport.ts';
+import { tryExportShiftIcs } from '../../data/export/icsExport.ts';
 import {
   buildReportExportData,
   type ReportExportData,
@@ -102,7 +102,7 @@ export function ShiftDetailScreen({
     postazione: string,
     eventName: string,
     location: string
-  ) => void;
+  ) => Promise<void>;
   onDeleteShift: (shiftId: number) => void;
   onAddPresetStation: (preset: StationPreset) => void;
   onToggleStationChecklist: (station: ShiftStationEntity) => void;
@@ -113,6 +113,7 @@ export function ShiftDetailScreen({
   onDeleteIntervention: (interventionId: number) => void;
 }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [showStationPicker, setShowStationPicker] = useState(false);
   const [exportData, setExportData] = useState<ReportExportData | null>(null);
 
@@ -132,10 +133,12 @@ export function ShiftDetailScreen({
     firstAssStation?.stationCode || ASSISTENZA_STATIONS[0]
   );
   const [assSavedHint, setAssSavedHint] = useState(false);
+  const [assSaving, setAssSaving] = useState(false);
   const [assErrorMsg, setAssErrorMsg] = useState<string | null>(null);
   const hintTimerRef = useRef<number | null>(null);
 
   useModalLock(() => setShowDeleteConfirm(false), showDeleteConfirm);
+  useModalLock(() => setShowStationPicker(false), showStationPicker);
 
   useEffect(() => {
     return () => {
@@ -143,7 +146,7 @@ export function ShiftDetailScreen({
     };
   }, []);
 
-  const firstAssLocation = firstAssStation?.location ?? '';
+  const sanitizedAssLocation = bundle ? getEventLocation(bundle) : '';
 
   useEffect(() => {
     if (!shift) return;
@@ -151,10 +154,8 @@ export function ShiftDetailScreen({
     setEndTime(shift.endTime);
     setNotes(shift.notes);
     setEventName(shift.supportSquad);
-    setEventLocation(firstAssLocation);
-    if (firstAssStation?.stationCode) {
-      setAssStationCode(firstAssStation.stationCode);
-    }
+    setEventLocation(sanitizedAssLocation);
+    setAssStationCode(firstAssStation?.stationCode || ASSISTENZA_STATIONS[0]);
     setAssErrorMsg(null);
   }, [
     shift?.id,
@@ -163,18 +164,19 @@ export function ShiftDetailScreen({
     shift?.notes,
     shift?.supportSquad,
     firstAssStation?.stationCode,
-    firstAssLocation,
+    sanitizedAssLocation,
   ]);
 
   if (!bundle || !shift) {
+    const showSpinner = isLoading || deleting;
     return (
       <div className="min-h-dvh max-w-lg mx-auto">
         <CvCompactTopBar backLabel="Indietro" title="Dettaglio guardia" onBack={onBack} />
         <div className="p-4 space-y-3">
           <p className="text-sm" style={{ color: 'var(--cv-on-surface-variant)' }}>
-            {isLoading ? 'Caricamento guardia...' : 'Guardia non trovata.'}
+            {deleting ? 'Eliminazione in corso...' : showSpinner ? 'Caricamento guardia...' : 'Guardia non trovata.'}
           </p>
-          {!isLoading && (
+          {!showSpinner && (
             <button
               type="button"
               onClick={onBack}
@@ -221,8 +223,11 @@ export function ShiftDetailScreen({
             <button
               type="button"
               onClick={() => {
-                const ics = buildShiftIcs(bundle, settings.preShiftNotifyMinutes);
-                downloadIcsFile(`guardia_${shift.dateIso}.ics`, ics);
+                tryExportShiftIcs(
+                  bundle,
+                  settings.preShiftNotifyMinutes,
+                  `${bundle.shift.kind === 'ASSISTENZA' ? 'assistenza' : 'guardia'}_${shift.dateIso}.ics`
+                );
               }}
               className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg active:opacity-60"
               style={{ color: 'var(--cv-primary)' }}
@@ -367,7 +372,9 @@ export function ShiftDetailScreen({
 
             <button
               type="button"
+              disabled={assSaving}
               onClick={() => {
+                if (assSaving) return;
                 const cleanEv = eventName.trim();
                 if (!cleanEv) {
                   setAssErrorMsg("Inserisci il nome dell'evento.");
@@ -380,7 +387,8 @@ export function ShiftDetailScreen({
                   return;
                 }
                 setAssErrorMsg(null);
-                onUpdateAssistenza(
+                setAssSaving(true);
+                void onUpdateAssistenza(
                   {
                     ...shift,
                     startTime: formatHmTime(sParsed.hours, sParsed.minutes),
@@ -392,15 +400,25 @@ export function ShiftDetailScreen({
                   assStationCode,
                   cleanEv,
                   eventLocation.trim()
-                );
-                setAssSavedHint(true);
-                if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
-                hintTimerRef.current = window.setTimeout(() => setAssSavedHint(false), 2000);
+                )
+                  .then(() => {
+                    setAssSavedHint(true);
+                    if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+                    hintTimerRef.current = window.setTimeout(() => setAssSavedHint(false), 2000);
+                  })
+                  .catch((err) => {
+                    setAssErrorMsg(
+                      err instanceof Error ? err.message : 'Errore nel salvataggio assistenza.'
+                    );
+                  })
+                  .finally(() => {
+                    setAssSaving(false);
+                  });
               }}
-              className="w-full py-2.5 rounded-xl text-sm font-bold"
+              className="w-full py-2.5 rounded-xl text-sm font-bold disabled:opacity-50"
               style={{ backgroundColor: 'var(--cv-primary)', color: 'var(--cv-on-primary)' }}
             >
-              {assSavedHint ? 'Assistenza salvata ✓' : 'Salva assistenza'}
+              {assSaving ? 'Salvataggio...' : assSavedHint ? 'Assistenza salvata ✓' : 'Salva assistenza'}
             </button>
           </section>
         ) : (
@@ -460,49 +478,75 @@ export function ShiftDetailScreen({
                   </button>
 
                   {showStationPicker && (
-                    <>
+                    <div
+                      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+                      style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                      onClick={() => setShowStationPicker(false)}
+                    >
                       <div
-                        className="fixed inset-0 z-10"
-                        onClick={() => setShowStationPicker(false)}
-                        aria-hidden="true"
-                      />
-                      <div
-                        className="absolute right-0 mt-1.5 w-64 max-h-72 overflow-y-auto overscroll-contain rounded-xl border shadow-lg z-20"
+                        className="w-full max-w-md max-h-[75dvh] flex flex-col rounded-2xl border overflow-hidden shadow-xl"
                         style={{
                           backgroundColor: 'var(--cv-surface)',
                           borderColor: 'var(--cv-border)',
                         }}
+                        onClick={(e) => e.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Seleziona postazione"
                       >
-                        {availablePresets.length === 0 ? (
-                          <div className="p-3 text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                            Tutte le postazioni già presenti
-                          </div>
-                        ) : (
-                          availablePresets.map((preset) => (
-                            <button
-                              key={preset.code}
-                              type="button"
-                              onClick={() => {
-                                setShowStationPicker(false);
-                                onAddPresetStation(preset);
-                              }}
-                              className="w-full px-3 py-2.5 text-left text-xs flex items-center gap-2 hover:bg-black/10 border-b last:border-b-0"
-                              style={{ borderColor: 'var(--cv-border)' }}
+                        <div
+                          className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0"
+                          style={{ borderColor: 'var(--cv-border)' }}
+                        >
+                          <h3 className="text-sm font-bold">Aggiungi postazione</h3>
+                          <button
+                            type="button"
+                            onClick={() => setShowStationPicker(false)}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                            style={{ color: 'var(--cv-primary)' }}
+                          >
+                            Chiudi
+                          </button>
+                        </div>
+                        <div className="overflow-y-auto overscroll-contain safe-bottom-modal">
+                          {availablePresets.length === 0 ? (
+                            <div
+                              className="p-4 text-xs"
+                              style={{ color: 'var(--cv-on-surface-variant)' }}
                             >
-                              <span
-                                className="px-1.5 py-0.5 rounded text-[10px] font-bold text-white shrink-0"
-                                style={{ backgroundColor: vehicleColorFromCode(preset.vehicleType) }}
+                              Tutte le postazioni già presenti
+                            </div>
+                          ) : (
+                            availablePresets.map((preset) => (
+                              <button
+                                key={preset.code}
+                                type="button"
+                                onClick={() => {
+                                  setShowStationPicker(false);
+                                  onAddPresetStation(preset);
+                                }}
+                                className="w-full px-4 py-3 text-left text-xs flex items-center gap-2.5 hover:bg-black/10 border-b last:border-b-0"
+                                style={{ borderColor: 'var(--cv-border)' }}
                               >
-                                {VEHICLE_TYPES[preset.vehicleType].shortLabel}
-                              </span>
-                              <span className="truncate">
-                                {preset.code} — {preset.location}
-                              </span>
-                            </button>
-                          ))
-                        )}
+                                <span
+                                  className="px-1.5 py-0.5 rounded text-[10px] font-bold text-white shrink-0"
+                                  style={{
+                                    backgroundColor: vehicleColorFromCode(preset.vehicleType),
+                                  }}
+                                >
+                                  {VEHICLE_TYPES[preset.vehicleType].shortLabel}
+                                </span>
+                                <span className="truncate">
+                                  {preset.location
+                                    ? `${preset.code} — ${preset.location}`
+                                    : preset.code}
+                                </span>
+                              </button>
+                            ))
+                          )}
+                        </div>
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
@@ -522,7 +566,7 @@ export function ShiftDetailScreen({
                         {st.vehicleType}
                       </span>
                       <span className="text-sm font-semibold truncate">
-                        {st.stationCode} — {st.location}
+                        {st.location ? `${st.stationCode} — ${st.location}` : st.stationCode}
                       </span>
                     </div>
                     <button
@@ -660,6 +704,7 @@ export function ShiftDetailScreen({
               <button
                 type="button"
                 onClick={() => {
+                  setDeleting(true);
                   setShowDeleteConfirm(false);
                   if (shift.id !== undefined) onDeleteShift(shift.id);
                 }}
@@ -702,7 +747,12 @@ function SecondaryTripCard({ index, onDelete }: { index: number; onDelete: () =>
           Trasporto interospedaliero (ospedale ↔ ospedale)
         </p>
       </div>
-      <button type="button" onClick={onDelete} className="p-1.5" aria-label="Elimina uscita">
+      <button
+        type="button"
+        onClick={onDelete}
+        className="min-w-[40px] min-h-[40px] -m-1.5 flex items-center justify-center rounded-lg active:opacity-60"
+        aria-label="Elimina uscita"
+      >
         <Trash2 size={16} />
       </button>
     </div>

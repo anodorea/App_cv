@@ -431,7 +431,11 @@ fun ExportReportDialog(
                             text = msg,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = if (ok) CvGreenSelected else MaterialTheme.colorScheme.onErrorContainer,
+                            color = if (ok) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 8.dp)

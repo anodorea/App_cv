@@ -48,9 +48,13 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function extractDominantColorFromImage(img: HTMLImageElement): string | null {
-  const srcW = img.naturalWidth || img.width;
-  const srcH = img.naturalHeight || img.height;
+function extractDominantColorFromImage(
+  source: HTMLImageElement | HTMLCanvasElement
+): string | null {
+  const srcW =
+    source instanceof HTMLImageElement ? source.naturalWidth || source.width : source.width;
+  const srcH =
+    source instanceof HTMLImageElement ? source.naturalHeight || source.height : source.height;
   const scale = Math.min(1, 160 / Math.max(srcW, srcH, 1));
   const w = Math.max(1, Math.round(srcW * scale));
   const h = Math.max(1, Math.round(srcH * scale));
@@ -62,7 +66,7 @@ function extractDominantColorFromImage(img: HTMLImageElement): string | null {
   try {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, w, h);
+    ctx.drawImage(source, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h);
 
     const borderCounts = new Map<number, number>();
@@ -208,7 +212,10 @@ export async function processWalletPhotoFile(
     const img = await loadImage(objectUrl);
     const srcW = img.naturalWidth || img.width;
     const srcH = img.naturalHeight || img.height;
-    const scale = Math.min(1, maxDimension / Math.max(srcW, srcH, 1));
+    if (srcW <= 0 || srcH <= 0) {
+      throw new Error('Dimensioni immagine non valide.');
+    }
+    const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
     const w = Math.max(1, Math.round(srcW * scale));
     const h = Math.max(1, Math.round(srcH * scale));
     canvas.width = w;
@@ -220,7 +227,12 @@ export async function processWalletPhotoFile(
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
     const dataUrl = canvas.toDataURL('image/jpeg', quality);
-    const accentColorHex = extractDominantColorFromImage(img);
+    let accentColorHex: string | null = null;
+    try {
+      accentColorHex = extractDominantColorFromImage(canvas);
+    } catch {
+      accentColorHex = null;
+    }
     return { dataUrl, accentColorHex };
   } finally {
     canvas.width = 0;

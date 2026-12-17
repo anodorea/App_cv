@@ -1,10 +1,10 @@
-import { volontarioRoleFromCode } from '../catalog/cvTorinoCatalog.ts';
+import { severityFromCode } from '../catalog/codici118Catalog.ts';
+import { volontarioRoleFromCode, type VehicleType } from '../catalog/cvTorinoCatalog.ts';
 import { db } from '../db/cvDatabase.ts';
 import {
   getGearTrackerState,
   getSettings,
   getShiftsForBackup,
-  markBackupCompletedNow,
   replaceAllFromBackup,
 } from '../db/cvRepository.ts';
 import { normalizeGearState, type GearTrackerState } from '../gear/gearTracker.ts';
@@ -13,6 +13,10 @@ import {
   getOrderedInterventions,
   getOrderedStations,
   homeSummaryPeriodFromCode,
+  SECONDARY_TRIP_SEVERITY,
+  shiftStatusFromCode,
+  walletCategoryFromCode,
+  walletCategoryLabel,
   type AppSettings,
   type CustomEquipmentEntity,
   type ShiftWithDetails,
@@ -23,6 +27,7 @@ import {
   anchorDateForSquad,
   DEFAULT_ANCHOR_DATE,
   SATURDAY_SQUAD_NUMBER,
+  shiftKindFromCode,
   squadNumberForAnchor,
   normalizeSquadNumber,
 } from '../schedule/shiftScheduleEngine.ts';
@@ -203,7 +208,25 @@ function normalizeHmOrDefault(v: unknown, fallback: string): string {
   return parsed ? formatHmTime(parsed.hours, parsed.minutes) : fallback;
 }
 
-const MAX_BACKUP_JSON_CHARS = 25 * 1024 * 1024; // 25 MB safety guard
+function normalizeVehicleType(raw: string): VehicleType {
+  const upper = raw.trim().toUpperCase();
+  if (upper === 'MSA1' || upper === 'MSA2' || upper === 'SECONDARI' || upper === 'ASSISTENZA') {
+    return upper;
+  }
+  return 'MSB';
+}
+
+function normalizeOptionalIsoDate(raw: unknown): string {
+  const s = asString(raw).trim();
+  return s && isValidIsoDate(s) ? s : '';
+}
+
+function normalizeOptionalHexColor(raw: unknown): string {
+  const s = asString(raw).trim();
+  return /^#[0-9A-Fa-f]{6}$/.test(s) ? s.toUpperCase() : '';
+}
+
+export const MAX_BACKUP_JSON_CHARS = 25 * 1024 * 1024; // 25 MB safety guard
 
 export function decodeBackupPayload(rawJson: string): BackupPayload {
   if (typeof rawJson !== 'string' || rawJson.length === 0 || rawJson.length > MAX_BACKUP_JSON_CHARS) {
@@ -222,9 +245,10 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
   }
 
   const obj = parsed;
+  const hasExplicitVersion = typeof obj.version === 'number' && Number.isFinite(obj.version);
+  const hasExplicitSquad = typeof obj.squadNumber === 'number' && Number.isFinite(obj.squadNumber);
   const hasBackupMarker =
     Array.isArray(obj.shifts) ||
-    (typeof obj.version === 'number' && Number.isFinite(obj.version) && obj.version >= 1) ||
     (typeof obj.anchorDateIso === 'string' && isValidIsoDate(obj.anchorDateIso));
 
   if (!hasBackupMarker) {
@@ -255,46 +279,51 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
     const rawInterventions = Array.isArray(s.interventions) ? s.interventions : [];
     return {
       dateIso,
-      kind: asString(s.kind, 'NOTTURNA'),
+      kind: shiftKindFromCode(asString(s.kind, 'NOTTURNA')),
       startTime: normalizeHmOrDefault(s.startTime, '20:00'),
       endTime: normalizeHmOrDefault(s.endTime, '06:00'),
-      role: asString(s.role, 'MILITE'),
-      status: asString(s.status, 'PROGRAMMATA'),
+      role: volontarioRoleFromCode(asString(s.role, 'MILITE')).code,
+      status: shiftStatusFromCode(asString(s.status, 'PROGRAMMATA')),
       supportSquad: asString(s.supportSquad),
       notes: asString(s.notes),
-      stations: rawStations.map((st, idx) => {
-        if (!isPlainObject(st)) {
-          throw new Error('Postazione guardia non valida nel file di backup.');
-        }
-        const stationCode = asString(st.stationCode).trim();
-        const vehicleType = asString(st.vehicleType).trim();
-        if (!stationCode || !vehicleType) {
-          throw new Error('Dati postazione incompleti nel file di backup.');
-        }
-        return {
-          stationCode,
-          vehicleType,
-          location: asString(st.location),
-          startTime: asString(st.startTime),
-          endTime: asString(st.endTime),
-          checklistDone: asBoolean(st.checklistDone, false),
-          sortOrder: asNumber(st.sortOrder, idx),
-        };
-      }),
+      stations: rawStations
+        .map((st, idx) => {
+          if (!isPlainObject(st)) {
+            throw new Error('Postazione guardia non valida nel file di backup.');
+          }
+          const stationCode = asString(st.stationCode).trim();
+          const rawVehicle = asString(st.vehicleType).trim();
+          if (!stationCode) return null;
+          return {
+            stationCode,
+            vehicleType: normalizeVehicleType(rawVehicle),
+            location: asString(st.location),
+            startTime: asString(st.startTime),
+            endTime: asString(st.endTime),
+            checklistDone: asBoolean(st.checklistDone, false),
+            sortOrder: asNumber(st.sortOrder, idx),
+          };
+        })
+        .filter((st): st is NonNullable<typeof st> => st !== null),
       interventions: rawInterventions.map((iv) => {
         if (!isPlainObject(iv)) {
           throw new Error('Intervento non valido nel file di backup.');
         }
+        const rawSev = asString(iv.severity, 'Verde').trim();
+        const normSev =
+          rawSev.toUpperCase() === SECONDARY_TRIP_SEVERITY
+            ? SECONDARY_TRIP_SEVERITY
+            : severityFromCode(rawSev);
         return {
-          stationCode: asString(iv.stationCode),
-          severity: asString(iv.severity, 'Verde'),
-          presumedClassCode: asString(iv.presumedClassCode),
-          foundPathologyCode: asString(iv.foundPathologyCode),
+          stationCode: asString(iv.stationCode).trim(),
+          severity: normSev,
+          presumedClassCode: asString(iv.presumedClassCode).trim(),
+          foundPathologyCode: asString(iv.foundPathologyCode).trim(),
           dynamicsCsv: asString(iv.dynamicsCsv),
           proceduresCsv: asString(iv.proceduresCsv),
           equipmentCsv: asString(iv.equipmentCsv),
-          returnOutcome: asString(iv.returnOutcome),
-          locationCode: asString(iv.locationCode),
+          returnOutcome: asString(iv.returnOutcome).trim(),
+          locationCode: asString(iv.locationCode).trim(),
           notes: asString(iv.notes),
         };
       }),
@@ -302,39 +331,37 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
   });
 
   const rawEquipment = Array.isArray(obj.customEquipment) ? obj.customEquipment : [];
-  const customEquipment: CustomEquipmentBackup[] = rawEquipment.map((eq) => {
-    if (!isPlainObject(eq)) {
-      throw new Error('Presidio personalizzato non valido nel file di backup.');
-    }
-    const name = asString(eq.name).trim();
-    if (!name) {
-      throw new Error('Nome presidio mancante nel file di backup.');
-    }
-    return {
-      name,
-      isAdvanced: asBoolean(eq.isAdvanced, false),
-    };
-  });
+  const customEquipment: CustomEquipmentBackup[] = rawEquipment
+    .map((eq) => {
+      if (!isPlainObject(eq)) {
+        throw new Error('Presidio personalizzato non valido nel file di backup.');
+      }
+      const name = asString(eq.name).trim();
+      if (!name) return null;
+      return {
+        name,
+        isAdvanced: asBoolean(eq.isAdvanced, false),
+      };
+    })
+    .filter((eq): eq is NonNullable<typeof eq> => eq !== null);
 
   const rawCards = Array.isArray(obj.walletCards) ? obj.walletCards : [];
   const walletCards: WalletCardBackup[] = rawCards.map((c) => {
     if (!isPlainObject(c)) {
       throw new Error('Tessera non valida nel file di backup.');
     }
-    const title = asString(c.title).trim();
-    if (!title) {
-      throw new Error('Titolo tessera mancante nel file di backup.');
-    }
+    const normCategory = walletCategoryFromCode(asString(c.category, 'ALTRO').trim());
+    const rawTitle = asString(c.title).trim();
     return {
-      title,
-      category: asString(c.category, 'ALTRO'),
-      holderName: asString(c.holderName),
-      cardNumber: asString(c.cardNumber),
-      issuer: asString(c.issuer),
-      issueDateIso: asString(c.issueDateIso),
-      expiryDateIso: asString(c.expiryDateIso),
+      title: rawTitle || walletCategoryLabel(normCategory),
+      category: normCategory,
+      holderName: asString(c.holderName).trim(),
+      cardNumber: asString(c.cardNumber).trim(),
+      issuer: asString(c.issuer).trim(),
+      issueDateIso: normalizeOptionalIsoDate(c.issueDateIso),
+      expiryDateIso: normalizeOptionalIsoDate(c.expiryDateIso),
       notes: asString(c.notes),
-      accentColorHex: asString(c.accentColorHex),
+      accentColorHex: normalizeOptionalHexColor(c.accentColorHex),
     };
   });
 
@@ -343,13 +370,13 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
     : null;
 
   return {
-    version: asNumber(obj.version, 3),
+    version: hasExplicitVersion ? Math.trunc(obj.version as number) : 2,
     exportedAt: asString(obj.exportedAt),
     anchorDateIso: asString(obj.anchorDateIso),
     showEarlyArrival: asBoolean(obj.showEarlyArrival, true),
-    defaultRole: asString(obj.defaultRole, 'MILITE'),
+    defaultRole: volontarioRoleFromCode(asString(obj.defaultRole, 'MILITE')).code,
     userName: asString(obj.userName),
-    squadNumber: asNumber(obj.squadNumber, 9),
+    squadNumber: hasExplicitSquad ? Math.trunc(obj.squadNumber as number) : 0,
     themeMode: asString(obj.themeMode, 'DARK'),
     preShiftNotifyEnabled: asBoolean(obj.preShiftNotifyEnabled, false),
     preShiftNotifyMinutes: asNumber(obj.preShiftNotifyMinutes, 60),
@@ -507,7 +534,6 @@ export async function exportFullBackupJson(): Promise<string> {
     walletCards,
     gearTracker,
   });
-  await markBackupCompletedNow();
   return serializeBackupPayload(payload);
 }
 

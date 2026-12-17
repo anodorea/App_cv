@@ -1,11 +1,8 @@
 import { Download, Moon, Share2, Sun, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReportExportData } from '../../data/export/reportExportModels.ts';
 import { shareOrDownloadBlob, triggerBlobDownload } from '../../data/export/reportShareIO.ts';
-import {
-  renderWrappedPngBlob,
-  renderWrappedPngDataUrl,
-} from '../../data/export/wrappedPngRenderer.ts';
+import { renderWrappedPngBlob } from '../../data/export/wrappedPngRenderer.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import { CvSegmentedTabs } from './CvComponents.tsx';
 
@@ -31,12 +28,17 @@ export function ExportReportDialog({
   const [pngDarkTheme, setPngDarkTheme] = useState<boolean>(initialDarkTheme);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
-  const pdfRendererRef = useRef<
-    ((d: ReportExportData) => Blob) | null
-  >(null);
-  const pngBlobCacheRef = useRef<{ key: string; blob: Blob } | null>(null);
+  const [previewState, setPreviewState] = useState<{ url: string | null; failed: boolean }>({
+    url: null,
+    failed: false,
+  });
 
-  const pngCacheKey = `${data.fileSlug}:${pngDarkTheme ? 'd' : 'l'}:${data.generatedDateIso}:${data.stats.totalInterventions}:${data.stats.totalActiveShifts}`;
+  const pdfRendererRef = useRef<((d: ReportExportData) => Blob) | null>(null);
+  const pngBlobCacheRef = useRef<{
+    data: ReportExportData;
+    isDark: boolean;
+    blob: Blob;
+  } | null>(null);
 
   // Preload PDF renderer when switching to PDF tab so navigator.share keeps transient user activation on iOS
   useEffect(() => {
@@ -54,32 +56,37 @@ export function ExportReportDialog({
     };
   }, [format]);
 
-  // Precompute PNG blob off the click path so iOS Web Share API stays within user-gesture window
+  // Single-pass async PNG generation shared between preview <img> and Share/Download Blob
   useEffect(() => {
     if (format !== 'PNG') return;
-    if (pngBlobCacheRef.current?.key === pngCacheKey) return;
+    const cached = pngBlobCacheRef.current;
+    if (cached && cached.data === data && cached.isDark === pngDarkTheme) {
+      const objUrl = URL.createObjectURL(cached.blob);
+      setPreviewState({ url: objUrl, failed: false });
+      return () => {
+        URL.revokeObjectURL(objUrl);
+      };
+    }
+
     let cancelled = false;
+    let createdUrl: string | null = null;
     void renderWrappedPngBlob(data, pngDarkTheme)
       .then((blob) => {
-        if (!cancelled) {
-          pngBlobCacheRef.current = { key: pngCacheKey, blob };
-        }
+        if (cancelled) return;
+        pngBlobCacheRef.current = { data, isDark: pngDarkTheme, blob };
+        createdUrl = URL.createObjectURL(blob);
+        setPreviewState({ url: createdUrl, failed: false });
       })
       .catch(() => {
-        // Will retry synchronously on button click
+        if (!cancelled) setPreviewState({ url: null, failed: true });
       });
+
     return () => {
       cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
     };
-  }, [data, format, pngDarkTheme, pngCacheKey]);
-
-  const pngPreviewResult = useMemo<{ url: string | null; failed: boolean }>(() => {
-    if (format !== 'PNG') return { url: null, failed: false };
-    try {
-      return { url: renderWrappedPngDataUrl(data, pngDarkTheme), failed: false };
-    } catch {
-      return { url: null, failed: true };
-    }
   }, [data, format, pngDarkTheme]);
 
   const handleAction = async (mode: 'share' | 'download') => {
@@ -90,11 +97,12 @@ export function ExportReportDialog({
       const mimeType = format === 'PNG' ? 'image/png' : 'application/pdf';
       let blob: Blob;
       if (format === 'PNG') {
-        if (pngBlobCacheRef.current?.key === pngCacheKey) {
-          blob = pngBlobCacheRef.current.blob;
+        const cached = pngBlobCacheRef.current;
+        if (cached && cached.data === data && cached.isDark === pngDarkTheme) {
+          blob = cached.blob;
         } else {
           blob = await renderWrappedPngBlob(data, pngDarkTheme);
-          pngBlobCacheRef.current = { key: pngCacheKey, blob };
+          pngBlobCacheRef.current = { data, isDark: pngDarkTheme, blob };
         }
       } else {
         if (!pdfRendererRef.current) {
@@ -163,7 +171,14 @@ export function ExportReportDialog({
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto overscroll-contain flex-1">
-          <CvSegmentedTabs options={FORMAT_OPTIONS} selected={format} onSelect={setFormat} />
+          <CvSegmentedTabs
+            options={FORMAT_OPTIONS}
+            selected={format}
+            onSelect={(next) => {
+              setFormat(next);
+              setFeedback(null);
+            }}
+          />
 
           {format === 'PNG' ? (
             <div className="space-y-2.5">
@@ -173,7 +188,10 @@ export function ExportReportDialog({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setPngDarkTheme((v) => !v)}
+                  onClick={() => {
+                    setPngDarkTheme((v) => !v);
+                    setFeedback(null);
+                  }}
                   className="px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5"
                   style={{
                     backgroundColor: 'var(--cv-surface)',
@@ -184,19 +202,19 @@ export function ExportReportDialog({
                   {pngDarkTheme ? 'Tema Scuro' : 'Tema Chiaro'}
                 </button>
               </div>
-              {pngPreviewResult.url ? (
+              {previewState.url ? (
                 <div
                   className="rounded-2xl overflow-hidden border"
                   style={{ borderColor: 'var(--cv-border)' }}
                 >
                   <img
-                    src={pngPreviewResult.url}
+                    src={previewState.url}
                     alt="Anteprima PNG"
                     className="w-full h-auto block"
                   />
                 </div>
               ) : (
-                pngPreviewResult.failed && (
+                previewState.failed && (
                   <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
                     Impossibile generare l&apos;anteprima grafica.
                   </p>

@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.Codici118Catalog
 import it.cvto.diario.data.catalog.CvTorinoCatalog
@@ -76,7 +77,9 @@ import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.export.ReportExportBuilder
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportScope
+import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
+import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.ExportReportDialog
@@ -92,6 +95,7 @@ import it.cvto.diario.ui.theme.vehicleColorFromCode
 import it.cvto.diario.ui.viewmodel.AppSettings
 import it.cvto.diario.ui.viewmodel.TppProgressUi
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -145,6 +149,8 @@ fun ShiftDetailScreen(
     var assStationCode by remember(shift.id) {
         mutableStateOf(currentAssistenzaStation?.stationCode ?: CvTorinoCatalog.assistenzaStations.first())
     }
+    var assistValidationError by remember(shift.id) { mutableStateOf<String?>(null) }
+    var assistSavedNotice by remember(shift.id) { mutableStateOf(false) }
 
     LaunchedEffect(shift.startTime, shift.endTime, shift.status, shift.notes, shift.supportSquad, currentAssistenzaStation?.stationCode, currentAssistenzaStation?.location) {
         startTime = shift.startTime
@@ -158,8 +164,14 @@ fun ShiftDetailScreen(
         }
     }
 
-    val isPastShift = remember(shift.dateIso) {
-        runCatching { LocalDate.parse(shift.dateIso).isBefore(LocalDate.now()) }.getOrDefault(false)
+    val isPastShift = remember(shift.dateIso, shift.startTime, shift.endTime, shift.kind) {
+        val d = runCatching { LocalDate.parse(shift.dateIso) }.getOrNull()
+        d != null && NextShiftResolver.isShiftEnded(
+            date = d,
+            startTime = shift.startTime,
+            endTime = shift.endTime,
+            kind = ShiftKind.fromCode(shift.kind)
+        )
     }
 
     val italianLocale = remember { Locale("it", "IT") }
@@ -248,7 +260,11 @@ fun ShiftDetailScreen(
 
                             OutlinedTextField(
                                 value = eventName,
-                                onValueChange = { eventName = it },
+                                onValueChange = {
+                                    eventName = it
+                                    assistValidationError = null
+                                    assistSavedNotice = false
+                                },
                                 label = { Text("Evento") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -256,7 +272,10 @@ fun ShiftDetailScreen(
 
                             OutlinedTextField(
                                 value = eventLocation,
-                                onValueChange = { eventLocation = it },
+                                onValueChange = {
+                                    eventLocation = it
+                                    assistSavedNotice = false
+                                },
                                 label = { Text("Luogo (opzionale)") },
                                 placeholder = { Text("es. Stadio Olimpico, Piazza Castello") },
                                 singleLine = true,
@@ -268,7 +287,10 @@ fun ShiftDetailScreen(
                                 CvTorinoCatalog.assistenzaStations.forEach { stCode ->
                                     FilterChip(
                                         selected = assStationCode == stCode,
-                                        onClick = { assStationCode = stCode },
+                                        onClick = {
+                                            assStationCode = stCode
+                                            assistSavedNotice = false
+                                        },
                                         label = { Text(stCode) }
                                     )
                                 }
@@ -277,14 +299,22 @@ fun ShiftDetailScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(
                                     value = startTime,
-                                    onValueChange = { startTime = it },
+                                    onValueChange = {
+                                        startTime = it
+                                        assistValidationError = null
+                                        assistSavedNotice = false
+                                    },
                                     label = { Text("Inizio") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
                                 OutlinedTextField(
                                     value = endTime,
-                                    onValueChange = { endTime = it },
+                                    onValueChange = {
+                                        endTime = it
+                                        assistValidationError = null
+                                        assistSavedNotice = false
+                                    },
                                     label = { Text("Fine") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -293,27 +323,68 @@ fun ShiftDetailScreen(
 
                             OutlinedTextField(
                                 value = notes,
-                                onValueChange = { notes = it },
+                                onValueChange = {
+                                    notes = it
+                                    assistSavedNotice = false
+                                },
                                 label = { Text("Note assistenza") },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 2
                             )
 
+                            assistValidationError?.let { err ->
+                                Text(
+                                    text = err,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            if (assistSavedNotice && assistValidationError == null) {
+                                Text(
+                                    text = "Assistenza aggiornata",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
                             Button(
                                 onClick = {
-                                    val updatedShift = shift.copy(
-                                        startTime = startTime.trim(),
-                                        endTime = endTime.trim(),
-                                        notes = notes.trim(),
-                                        supportSquad = eventName.trim()
-                                    )
-                                    onUpdateAssistenza(
-                                        updatedShift,
-                                        currentAssistenzaStation,
-                                        assStationCode,
-                                        eventName.trim(),
-                                        eventLocation.trim()
-                                    )
+                                    val cleanEvent = eventName.trim()
+                                    val fmt = ShiftScheduleEngine.timeFormatter
+                                    val parsedStart = runCatching {
+                                        LocalTime.parse(startTime.trim(), fmt)
+                                    }.getOrNull()
+                                    val parsedEnd = runCatching {
+                                        LocalTime.parse(endTime.trim(), fmt)
+                                    }.getOrNull()
+                                    when {
+                                        cleanEvent.isEmpty() -> {
+                                            assistValidationError = "Inserisci il nome dell'evento"
+                                            assistSavedNotice = false
+                                        }
+                                        parsedStart == null || parsedEnd == null -> {
+                                            assistValidationError = "Inserisci gli orari nel formato HH:mm (es. 08:00)"
+                                            assistSavedNotice = false
+                                        }
+                                        else -> {
+                                            assistValidationError = null
+                                            val updatedShift = shift.copy(
+                                                startTime = parsedStart.format(fmt),
+                                                endTime = parsedEnd.format(fmt),
+                                                notes = notes.trim(),
+                                                supportSquad = cleanEvent
+                                            )
+                                            onUpdateAssistenza(
+                                                updatedShift,
+                                                currentAssistenzaStation,
+                                                assStationCode,
+                                                cleanEvent,
+                                                eventLocation.trim()
+                                            )
+                                            assistSavedNotice = true
+                                        }
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -613,7 +684,11 @@ fun ShiftDetailScreen(
                             text = "Servizi (${bundle.emergencyInterventions.size + bundle.secondaryTrips.size})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(

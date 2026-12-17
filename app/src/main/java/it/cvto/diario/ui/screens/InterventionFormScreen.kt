@@ -67,57 +67,89 @@ fun InterventionFormScreen(
     onSave: (InterventionEntity) -> Unit
 ) {
     val isEditing = existingIntervention != null
+    val initialStationCode = remember(existingIntervention?.id, shiftBundle) {
+        existingIntervention?.stationCode ?: (
+            shiftBundle?.orderedStations
+                ?.firstOrNull { it.vehicleType != VehicleType.SECONDARI.name }
+                ?.stationCode
+                ?: shiftBundle?.orderedStations?.firstOrNull()?.stationCode.orEmpty()
+        )
+    }
 
-    var severity by remember { mutableStateOf(SeverityCode.VERDE) }
-    var stationCode by remember {
-        mutableStateOf(shiftBundle?.orderedStations?.firstOrNull()?.stationCode.orEmpty())
-    }
-    var presumedClassCode by remember {
-        mutableStateOf(if (existingIntervention == null) "19" else "")
-    }
-    var foundPathologyCode by remember { mutableStateOf("") }
-    var selectedDynamics by remember { mutableStateOf<List<String>>(emptyList()) }
-    var selectedProcedures by remember {
-        mutableStateOf(if (existingIntervention == null) listOf("66") else emptyList())
-    }
-    var selectedEquipment by remember { mutableStateOf<List<String>>(emptyList()) }
-    var returnOutcome by remember {
+    var severity by remember(existingIntervention?.id) {
         mutableStateOf(
-            if (existingIntervention == null) ReturnOutcomeCode.VERDE else ReturnOutcomeCode.NONE
+            existingIntervention?.let { SeverityCode.fromCode(it.severity) } ?: SeverityCode.VERDE
+        )
+    }
+    var stationCode by remember(existingIntervention?.id) {
+        mutableStateOf(initialStationCode)
+    }
+    var presumedClassCode by remember(existingIntervention?.id) {
+        mutableStateOf(existingIntervention?.presumedClassCode ?: "19")
+    }
+    var foundPathologyCode by remember(existingIntervention?.id) {
+        mutableStateOf(existingIntervention?.foundPathologyCode.orEmpty())
+    }
+    var selectedDynamics by remember(existingIntervention?.id) {
+        mutableStateOf(
+            existingIntervention?.dynamicsCsv
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?: listOf("16")
+        )
+    }
+    var selectedProcedures by remember(existingIntervention?.id) {
+        mutableStateOf(
+            existingIntervention?.proceduresCsv
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?: listOf("66")
+        )
+    }
+    var selectedEquipment by remember(existingIntervention?.id) {
+        mutableStateOf(
+            existingIntervention?.equipmentCsv
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                .orEmpty()
+        )
+    }
+    var returnOutcome by remember(existingIntervention?.id) {
+        mutableStateOf(
+            existingIntervention?.let { ReturnOutcomeCode.fromCode(it.returnOutcome) }
+                ?: ReturnOutcomeCode.VERDE
         )
     }
     var returnColorCustomized by remember(existingIntervention?.id) {
         mutableStateOf(
             existingIntervention != null &&
-                existingIntervention.returnOutcome != existingIntervention.severity
+                ReturnOutcomeCode.fromCode(existingIntervention.returnOutcome) !=
+                ReturnOutcomeCode.fromCode(existingIntervention.severity)
         )
     }
-    var selectedLocation by remember {
-        mutableStateOf<LocationCode?>(if (existingIntervention == null) LocationCode.K else null)
+    var selectedLocation by remember(existingIntervention?.id) {
+        mutableStateOf(
+            if (existingIntervention != null) {
+                LocationCode.fromCode(existingIntervention.locationCode)
+            } else {
+                LocationCode.K
+            }
+        )
     }
-    var notes by remember { mutableStateOf("") }
+    var notes by remember(existingIntervention?.id) {
+        mutableStateOf(existingIntervention?.notes.orEmpty())
+    }
+    var isSaving by remember(existingIntervention?.id) { mutableStateOf(false) }
 
     LaunchedEffect(shiftBundle, existingIntervention) {
         if (existingIntervention == null && stationCode.isBlank()) {
-            shiftBundle?.orderedStations?.firstOrNull()?.stationCode?.let {
-                stationCode = it
-            }
-        }
-    }
-
-    LaunchedEffect(existingIntervention) {
-        existingIntervention?.let { iv ->
-            severity = SeverityCode.fromCode(iv.severity)
-            stationCode = iv.stationCode
-            presumedClassCode = iv.presumedClassCode
-            foundPathologyCode = iv.foundPathologyCode
-            selectedDynamics = iv.dynamicsCsv.split(",").filter { it.isNotBlank() }
-            selectedProcedures = iv.proceduresCsv.split(",").filter { it.isNotBlank() }
-            selectedEquipment = iv.equipmentCsv.split(",").filter { it.isNotBlank() }
-            returnOutcome = ReturnOutcomeCode.fromCode(iv.returnOutcome)
-            returnColorCustomized = iv.returnOutcome != iv.severity
-            selectedLocation = LocationCode.fromCode(iv.locationCode)
-            notes = iv.notes
+            val preferred = shiftBundle?.orderedStations
+                ?.firstOrNull { it.vehicleType != VehicleType.SECONDARI.name }
+                ?: shiftBundle?.orderedStations?.firstOrNull()
+            preferred?.stationCode?.let { stationCode = it }
         }
     }
 
@@ -224,7 +256,10 @@ fun InterventionFormScreen(
                 }
                 item {
                     Button(
+                        enabled = !isSaving,
                         onClick = {
+                            if (isSaving) return@Button
+                            isSaving = true
                             onSave(
                                 InterventionEntity(
                                     id = existingIntervention?.id ?: 0L,
@@ -637,7 +672,29 @@ fun InterventionFormScreen(
 
             item {
                 Button(
+                    enabled = !isSaving,
                     onClick = {
+                        if (isSaving) return@Button
+                        isSaving = true
+                        val savedProcedures = if (showAdvancedEquipment) {
+                            selectedProcedures
+                        } else {
+                            selectedProcedures.filterNot {
+                                Codici118Catalog.findProcedure(it)?.isAdvanced == true
+                            }
+                        }
+                        val savedEquipment = if (showAdvancedEquipment) {
+                            selectedEquipment
+                        } else {
+                            selectedEquipment.filterNot { eqKey ->
+                                val catEq = CvTorinoCatalog.equipment.firstOrNull {
+                                    it.id == eqKey || it.name == eqKey
+                                }
+                                val custEq = customEquipment.firstOrNull { it.name == eqKey }
+                                (catEq?.category == EquipmentCategory.AVANZATA) ||
+                                    (custEq?.isAdvanced == true)
+                            }
+                        }
                         onSave(
                             InterventionEntity(
                                 id = existingIntervention?.id ?: 0L,
@@ -647,8 +704,8 @@ fun InterventionFormScreen(
                                 presumedClassCode = presumedClassCode,
                                 foundPathologyCode = foundPathologyCode,
                                 dynamicsCsv = selectedDynamics.joinToString(","),
-                                proceduresCsv = selectedProcedures.joinToString(","),
-                                equipmentCsv = selectedEquipment.joinToString(","),
+                                proceduresCsv = savedProcedures.joinToString(","),
+                                equipmentCsv = savedEquipment.joinToString(","),
                                 returnOutcome = returnOutcome.code,
                                 locationCode = selectedLocation?.code.orEmpty(),
                                 notes = notes.trim()

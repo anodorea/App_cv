@@ -70,6 +70,7 @@ export function parseIsoDate(iso: string | null | undefined): DateParts | null {
   const year = Number(m[1]);
   const month = Number(m[2]);
   const day = Number(m[3]);
+  if (year < 1900 || year > 2200) return null;
   if (month < 1 || month > 12) return null;
   const maxDay = daysInMonth(year, month);
   if (day < 1 || day > maxDay) return null;
@@ -81,7 +82,7 @@ export function isValidIsoDate(iso: string | null | undefined): boolean {
 }
 
 export function formatIsoDate(year: number, month: number, day: number): IsoDate {
-  return `${year}-${pad2(month)}-${pad2(day)}`;
+  return `${String(year).padStart(4, '0')}-${pad2(month)}-${pad2(day)}`;
 }
 
 export function datePartsToUtcMs(parts: DateParts): number {

@@ -21,6 +21,7 @@ import {
   getBackupReminderMeta,
   getGearTrackerState,
   getSettings,
+  markBackupCompletedNow,
   markScheduledNightSkipped,
   openOrCreateScheduledShift,
   saveIntervention,
@@ -31,7 +32,8 @@ import {
   updateShift,
   updateThemeMode,
 } from './data/db/cvRepository.ts';
-import { triggerBlobDownload } from './data/export/reportShareIO.ts';
+import { shareOrDownloadBlob } from './data/export/reportShareIO.ts';
+import { getEffectiveScrollY } from './hooks/useModalLock.ts';
 import { defaultGearState } from './data/gear/gearTracker.ts';
 import {
   type InterventionEntity,
@@ -178,8 +180,27 @@ export default function App() {
     return initial.name === 'tabs' ? initial.tab : 'home';
   });
   const routeStackRef = useRef<string[]>([routeToHash(parseHashToRoute(window.location.hash))]);
-  const skipHashSyncRef = useRef(false);
+  const pendingSkipHashRef = useRef(0);
+  const pendingNavDirectionRef = useRef<'forward' | 'back' | null>(null);
+  const navigatingBackRef = useRef(false);
+  const backUnlockTimerRef = useRef<number | null>(null);
+  const scrollPositionsRef = useRef<Map<string, number>>(new Map());
+  const prevTodayIsoRef = useRef(todayIso);
   const inFlightActionRef = useRef(false);
+  const secondaryTripInFlightRef = useRef(false);
+  const backupDownloadingRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !window.location.hash) {
+      window.history.replaceState(null, '', '#home');
+    }
+  }, []);
+
+  const safeFire = (p: Promise<unknown>) => {
+    void p.catch(() => {
+      // Errors are prevented from becoming unhandled rejections
+    });
+  };
 
   const [backupBannerDismissed, setBackupBannerDismissed] = useState(false);
   const [iosBannerDismissed, setIosBannerDismissed] = useState(
@@ -205,14 +226,44 @@ export default function App() {
   }, [isSettingsLoaded, settings.themeMode, systemDark]);
 
   useEffect(() => {
+    const prevToday = prevTodayIsoRef.current;
+    if (todayIso === prevToday) return;
+    prevTodayIsoRef.current = todayIso;
+
+    setCalendarSelectedDate((cur) => (cur === prevToday ? todayIso : cur));
+
+    const prevParts = parseIsoDate(prevToday);
+    const nextParts = parseIsoDate(todayIso);
+    if (prevParts && nextParts) {
+      setCalendarMonth((cur) =>
+        cur.year === prevParts.year && cur.month === prevParts.month
+          ? { year: nextParts.year, month: nextParts.month }
+          : cur
+      );
+      setStatsYear((cur) => (cur === prevParts.year ? nextParts.year : cur));
+      setStatsMonth((cur) =>
+        cur.year === prevParts.year && cur.month === prevParts.month
+          ? { year: nextParts.year, month: nextParts.month }
+          : cur
+      );
+    }
+  }, [todayIso]);
+
+  useEffect(() => {
     const onHashChange = () => {
+      if (backUnlockTimerRef.current !== null) {
+        window.clearTimeout(backUnlockTimerRef.current);
+        backUnlockTimerRef.current = null;
+      }
+      navigatingBackRef.current = false;
+
       const next = parseHashToRoute(window.location.hash);
       const nextHash = routeToHash(next);
       if (next.name === 'tabs') {
         setReturnTab(next.tab);
       }
-      if (skipHashSyncRef.current) {
-        skipHashSyncRef.current = false;
+      if (pendingSkipHashRef.current > 0) {
+        pendingSkipHashRef.current -= 1;
       } else {
         const stack = routeStackRef.current;
         if (stack.length >= 2 && stack[stack.length - 2] === nextHash) {
@@ -222,22 +273,54 @@ export default function App() {
         }
       }
       setRoute(next);
+      const navDirection = pendingNavDirectionRef.current;
+      pendingNavDirectionRef.current = null;
+      const targetScrollY = navDirection === 'forward' ? 0 : (scrollPositionsRef.current.get(nextHash) ?? 0);
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: targetScrollY });
+      });
     };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      if (backUnlockTimerRef.current !== null) {
+        window.clearTimeout(backUnlockTimerRef.current);
+      }
+    };
   }, []);
 
   const navigateTo = (next: AppRoute) => {
+    const currentHash = routeToHash(route);
+    scrollPositionsRef.current.set(currentHash, getEffectiveScrollY());
     if (next.name === 'tabs') {
       setReturnTab(next.tab);
     }
     const targetHash = routeToHash(next);
+    const isTabSwitch = route.name === 'tabs' && next.name === 'tabs';
+    if (isTabSwitch) {
+      scrollPositionsRef.current.delete(targetHash);
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', targetHash);
+      }
+      const stack = routeStackRef.current;
+      if (stack.length > 0) {
+        stack[stack.length - 1] = targetHash;
+      } else {
+        stack.push(targetHash);
+      }
+      setRoute(next);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+
+    scrollPositionsRef.current.delete(targetHash);
     if (window.location.hash !== targetHash) {
       const stack = routeStackRef.current;
       if (stack[stack.length - 1] !== targetHash) {
         stack.push(targetHash);
       }
-      skipHashSyncRef.current = true;
+      pendingNavDirectionRef.current = 'forward';
+      pendingSkipHashRef.current += 1;
       window.location.hash = targetHash;
     }
     setRoute(next);
@@ -245,9 +328,19 @@ export default function App() {
   };
 
   const goBack = (fallback: AppRoute) => {
+    if (navigatingBackRef.current) return;
     if (routeStackRef.current.length > 1) {
+      navigatingBackRef.current = true;
+      pendingNavDirectionRef.current = 'back';
       routeStackRef.current.pop();
-      skipHashSyncRef.current = true;
+      pendingSkipHashRef.current += 1;
+      if (backUnlockTimerRef.current !== null) {
+        window.clearTimeout(backUnlockTimerRef.current);
+      }
+      backUnlockTimerRef.current = window.setTimeout(() => {
+        navigatingBackRef.current = false;
+        backUnlockTimerRef.current = null;
+      }, 300);
       window.history.back();
       return;
     }
@@ -343,6 +436,7 @@ export default function App() {
       .then((id) => {
         navigateTo({ name: 'shift', shiftId: id });
       })
+      .catch(() => {})
       .finally(() => {
         inFlightActionRef.current = false;
       });
@@ -381,8 +475,10 @@ export default function App() {
         expiryLeadDays={settings.expiryNotifyDays}
         todayIso={todayIso}
         onBack={() => goBack({ name: 'settings' })}
-        onSaveCard={(card) => void saveWalletCard(card)}
-        onDeleteCard={(id) => void deleteWalletCard(id)}
+        onSaveCard={async (card) => {
+          await saveWalletCard(card);
+        }}
+        onDeleteCard={(id) => safeFire(deleteWalletCard(id))}
       />
     );
   }
@@ -392,17 +488,17 @@ export default function App() {
       <GearTrackerScreen
         state={gearState}
         onBack={() => goBack({ name: 'settings' })}
-        onToggleChecklistItem={(id) => void gearActions.toggleChecklistItem(id)}
-        onResetChecklist={(mark) => void gearActions.resetChecklist(mark)}
+        onToggleChecklistItem={(id) => safeFire(gearActions.toggleChecklistItem(id))}
+        onResetChecklist={(mark) => safeFire(gearActions.resetChecklist(mark))}
         onSaveChecklistItem={(id, label, linked) =>
-          void gearActions.saveChecklistItem(id, label, linked)
+          safeFire(gearActions.saveChecklistItem(id, label, linked))
         }
-        onDeleteChecklistItem={(id) => void gearActions.deleteChecklistItem(id)}
-        onIncrementDpiWash={(id) => void gearActions.incrementDpiWash(id)}
-        onDecrementDpiWash={(id) => void gearActions.decrementDpiWash(id)}
-        onToggleDpiNeedsMaintenance={(id) => void gearActions.toggleDpiNeedsMaintenance(id)}
-        onSaveDpiItem={(p) => void gearActions.saveDpiItem(p)}
-        onDeleteDpiItem={(id) => void gearActions.deleteDpiItem(id)}
+        onDeleteChecklistItem={(id) => safeFire(gearActions.deleteChecklistItem(id))}
+        onIncrementDpiWash={(id) => safeFire(gearActions.incrementDpiWash(id))}
+        onDecrementDpiWash={(id) => safeFire(gearActions.decrementDpiWash(id))}
+        onToggleDpiNeedsMaintenance={(id) => safeFire(gearActions.toggleDpiNeedsMaintenance(id))}
+        onSaveDpiItem={(p) => safeFire(gearActions.saveDpiItem(p))}
+        onDeleteDpiItem={(id) => safeFire(gearActions.deleteDpiItem(id))}
       />
     );
   }
@@ -414,6 +510,7 @@ export default function App() {
   if (route.name === 'shift') {
     return (
       <ShiftDetailScreen
+        key={route.shiftId}
         bundle={activeShiftBundle}
         settings={settings}
         tppProgress={tppProgress}
@@ -422,40 +519,52 @@ export default function App() {
         isDarkTheme={isDarkTheme}
         isLoading={!isShiftsLoaded}
         onBack={() => goBack({ name: 'tabs', tab: returnTab })}
-        onUpdateShift={(s) => void updateShift(s)}
-        onUpdateAssistenza={(shift, existingStation, postazione, eventName, location) =>
-          void updateAssistenzaStation({
+        onUpdateShift={(s) => safeFire(updateShift(s))}
+        onUpdateAssistenza={async (shift, existingStation, postazione, eventName, location) => {
+          await updateAssistenzaStation({
             shift,
             existingStation,
             postazione,
             eventName,
             location,
-          })
-        }
-        onDeleteShift={(shiftId) => {
-          void deleteShift(shiftId).then(() => {
-            goBack({ name: 'tabs', tab: returnTab });
           });
         }}
+        onDeleteShift={(shiftId) => {
+          void deleteShift(shiftId)
+            .then(() => {
+              goBack({ name: 'tabs', tab: returnTab });
+            })
+            .catch(() => {});
+        }}
         onAddPresetStation={(preset) =>
-          void addPresetStation({
-            shiftId: route.shiftId,
-            preset,
-            startTime: '',
-            endTime: '',
-            checklistDone: false,
-          })
+          safeFire(
+            addPresetStation({
+              shiftId: route.shiftId,
+              preset,
+              startTime: '',
+              endTime: '',
+              checklistDone: false,
+            })
+          )
         }
-        onToggleStationChecklist={(st) => void toggleStationChecklist(st)}
-        onDeleteStation={(st) => void deleteStation(st)}
+        onToggleStationChecklist={(st) => safeFire(toggleStationChecklist(st))}
+        onDeleteStation={(st) => safeFire(deleteStation(st))}
         onNewIntervention={() =>
           navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: null })
         }
-        onAddSecondaryTrip={() => void addSecondaryTrip(route.shiftId)}
+        onAddSecondaryTrip={() => {
+          if (secondaryTripInFlightRef.current) return;
+          secondaryTripInFlightRef.current = true;
+          void addSecondaryTrip(route.shiftId)
+            .catch(() => {})
+            .finally(() => {
+              secondaryTripInFlightRef.current = false;
+            });
+        }}
         onEditIntervention={(ivId) =>
           navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: ivId })
         }
-        onDeleteIntervention={(ivId) => void deleteIntervention(ivId)}
+        onDeleteIntervention={(ivId) => safeFire(deleteIntervention(ivId))}
       />
     );
   }
@@ -513,10 +622,9 @@ export default function App() {
         shiftBundle={activeShiftBundle}
         customEquipment={customEq}
         onBack={() => goBack({ name: 'shift', shiftId: route.shiftId })}
-        onSave={(iv) => {
-          void saveIntervention(iv).then(() => {
-            goBack({ name: 'shift', shiftId: route.shiftId });
-          });
+        onSave={async (iv) => {
+          await saveIntervention(iv);
+          goBack({ name: 'shift', shiftId: route.shiftId });
         }}
       />
     );
@@ -528,13 +636,26 @@ export default function App() {
   const showIosInstall = !iosBannerDismissed;
 
   const handleQuickBackupDownload = () => {
+    if (backupDownloadingRef.current) return;
+    backupDownloadingRef.current = true;
     void exportFullBackupJson()
-      .then((raw) => {
+      .then(async (raw) => {
         const blob = new Blob([raw], { type: 'application/json' });
-        triggerBlobDownload(blob, `diario_cv_torino_${todayIso}.json`);
+        const status = await shareOrDownloadBlob({
+          blob,
+          filename: `diario_cv_torino_${todayIso}.json`,
+          mimeType: 'application/json',
+          title: 'Backup Diario CV Torino',
+        });
+        if (status === 'shared' || status === 'downloaded') {
+          await markBackupCompletedNow();
+        }
       })
       .catch(() => {
         // Backup export errors are handled interactively inside Settings
+      })
+      .finally(() => {
+        backupDownloadingRef.current = false;
       });
   };
 
@@ -567,12 +688,20 @@ export default function App() {
           stats={homeStats}
           isDarkTheme={isDarkTheme}
           topNotice={homeTopNotice}
-          onToggleDarkTheme={() => void updateThemeMode(isDarkTheme ? 'LIGHT' : 'DARK')}
+          onToggleDarkTheme={() => safeFire(updateThemeMode(isDarkTheme ? 'LIGHT' : 'DARK'))}
           onOpenSavedShift={(id) => navigateTo({ name: 'shift', shiftId: id })}
           onQuickAddIntervention={(shiftId) =>
             navigateTo({ name: 'intervention', shiftId, interventionId: null })
           }
-          onQuickAddSecondaryTrip={(shiftId) => void addSecondaryTrip(shiftId)}
+          onQuickAddSecondaryTrip={(shiftId) => {
+            if (secondaryTripInFlightRef.current) return;
+            secondaryTripInFlightRef.current = true;
+            void addSecondaryTrip(shiftId)
+              .catch(() => {})
+              .finally(() => {
+                secondaryTripInFlightRef.current = false;
+              });
+          }}
           onOpenOrCreateScheduled={handleOpenOrCreateScheduled}
           onOpenCodiciReference={() => navigateTo({ name: 'codici' })}
           onOpenStats={() => navigateTo({ name: 'tabs', tab: 'stats' })}
@@ -592,40 +721,49 @@ export default function App() {
           onChangeSelectedDate={setCalendarSelectedDate}
           onOpenSavedShift={(id) => navigateTo({ name: 'shift', shiftId: id })}
           onOpenOrCreateScheduled={handleOpenOrCreateScheduled}
-          onCreateExtraShift={(dateIso, kind, startTime, endTime, supportSquad) => {
-            if (inFlightActionRef.current) return;
+          onCreateExtraShift={async (dateIso, kind, startTime, endTime, supportSquad) => {
+            if (inFlightActionRef.current) {
+              throw new Error('Operazione già in corso.');
+            }
             inFlightActionRef.current = true;
-            void createShift({ dateIso, kind, startTime, endTime, supportSquad })
-              .then((id) => {
-                navigateTo({ name: 'shift', shiftId: id });
-              })
-              .finally(() => {
-                inFlightActionRef.current = false;
-              });
+            try {
+              const id = await createShift({ dateIso, kind, startTime, endTime, supportSquad });
+              navigateTo({ name: 'shift', shiftId: id });
+            } finally {
+              inFlightActionRef.current = false;
+            }
           }}
-          onCreateAssistenza={(dateIso, eventName, location, postazione, startTime, endTime) => {
-            if (inFlightActionRef.current) return;
+          onCreateAssistenza={async (
+            dateIso,
+            eventName,
+            location,
+            postazione,
+            startTime,
+            endTime
+          ) => {
+            if (inFlightActionRef.current) {
+              throw new Error('Operazione già in corso.');
+            }
             inFlightActionRef.current = true;
-            void createAssistenza({
-              dateIso,
-              eventName,
-              location,
-              postazione,
-              startTime,
-              endTime,
-            })
-              .then((id) => {
-                navigateTo({ name: 'shift', shiftId: id });
-              })
-              .finally(() => {
-                inFlightActionRef.current = false;
+            try {
+              const id = await createAssistenza({
+                dateIso,
+                eventName,
+                location,
+                postazione,
+                startTime,
+                endTime,
               });
+              navigateTo({ name: 'shift', shiftId: id });
+            } finally {
+              inFlightActionRef.current = false;
+            }
           }}
           onMarkNightSkipped={(dateIso, kind, startTime, endTime) =>
-            void markScheduledNightSkipped({ dateIso, kind, startTime, endTime })
+            safeFire(markScheduledNightSkipped({ dateIso, kind, startTime, endTime }))
           }
           onClearSkippedShift={(shift, hasDetails) =>
-            void clearSkippedShift(shift, hasDetails)
+            safeFire(clearSkippedShift(shift, hasDetails))
           }
         />
       )}

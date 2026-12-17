@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   baseProceduresForPathologyClass,
   DYNAMICS,
@@ -50,10 +50,17 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
   const [activeTab, setActiveTab] = useState<ReferenceTab>('PATHOLOGIES');
   const [selectedAgeGroup, setSelectedAgeGroup] = useState<VitalAgeGroup>('ADULT');
   const [expandedClasses, setExpandedClasses] = useState<Set<string>>(() => new Set());
+  const [collapsedDuringSearch, setCollapsedDuringSearch] = useState<Set<string>>(
+    () => new Set()
+  );
   const [expandedPathologies, setExpandedPathologies] = useState<Set<string>>(() => new Set());
 
   const q = query.trim();
   const compiledQuery = useMemo(() => compileSearchQuery(q), [q]);
+
+  useEffect(() => {
+    setCollapsedDuringSearch(new Set());
+  }, [q]);
 
   const visibleClasses = useMemo(() => {
     if (compiledQuery.isEmpty) return PATHOLOGY_CLASSES;
@@ -135,6 +142,15 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
   );
 
   const toggleClass = (code: string) => {
+    if (q.length > 0) {
+      setCollapsedDuringSearch((prev) => {
+        const next = new Set(prev);
+        if (next.has(code)) next.delete(code);
+        else next.add(code);
+        return next;
+      });
+      return;
+    }
     setExpandedClasses((prev) => {
       const next = new Set(prev);
       if (next.has(code)) next.delete(code);
@@ -176,7 +192,10 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
               visibleClasses.map((cls) => {
                 const allFound = foundPathologiesForClass(cls.code);
                 const baseProcs = baseProceduresForPathologyClass(cls.code);
-                const isExpanded = q.length > 0 || expandedClasses.has(cls.code);
+                const isExpanded =
+                  q.length > 0
+                    ? !collapsedDuringSearch.has(cls.code)
+                    : expandedClasses.has(cls.code);
 
                 const displayedFound = compiledQuery.isEmpty
                   ? allFound

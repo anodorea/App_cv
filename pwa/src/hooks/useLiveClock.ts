@@ -7,7 +7,7 @@ export interface LiveClockState {
 }
 
 export function useLiveClock(intervalMs: number = 30_000): LiveClockState {
-  const safeIntervalMs = Math.max(1000, intervalMs);
+  const safeIntervalMs = Number.isFinite(intervalMs) ? Math.max(1000, Math.trunc(intervalMs)) : 30_000;
   const [clock, setClock] = useState<LiveClockState>(() => {
     const now = new Date();
     return { nowMs: now.getTime(), todayIso: todayIsoDate(now) };

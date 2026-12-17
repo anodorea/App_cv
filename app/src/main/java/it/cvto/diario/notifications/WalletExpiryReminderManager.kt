@@ -86,8 +86,7 @@ object WalletExpiryReminderManager {
         val safeLead = leadDays.coerceIn(1, 180)
 
         var bestTrigger: LocalDateTime? = null
-        var bestExpiry: LocalDate? = null
-        val matchingTitles = mutableListOf<String>()
+        val matchingPairs = mutableListOf<Pair<String, LocalDate>>()
 
         for (card in cards) {
             if (card.expiryDateIso.isBlank()) continue
@@ -105,27 +104,36 @@ object WalletExpiryReminderManager {
             val title = card.title.ifBlank { "Tessera / Certificato" }
             if (bestTrigger == null || candidateTrigger.isBefore(bestTrigger)) {
                 bestTrigger = candidateTrigger
-                bestExpiry = expiry
-                matchingTitles.clear()
-                matchingTitles.add(title)
+                matchingPairs.clear()
+                matchingPairs.add(title to expiry)
             } else if (candidateTrigger == bestTrigger) {
-                matchingTitles.add(title)
+                matchingPairs.add(title to expiry)
             }
         }
 
         val trigger = bestTrigger ?: return
-        val expiry = bestExpiry ?: return
-        val distinctTitles = matchingTitles.distinct()
-        val combinedTitle = when {
-            distinctTitles.size <= 2 -> distinctTitles.joinToString(", ")
-            else -> "${distinctTitles[0]}, ${distinctTitles[1]} (+${distinctTitles.size - 2})"
+        val distinctPairs = matchingPairs.distinctBy { it.first to it.second }
+        val distinctExpiries = distinctPairs.map { it.second }.distinct()
+        val (combinedTitle, expiryExtra, daysLeft) = if (distinctExpiries.size <= 1) {
+            val singleExpiry = distinctExpiries.firstOrNull() ?: return
+            val distinctTitles = distinctPairs.map { it.first }.distinct()
+            val titleSummary = when {
+                distinctTitles.size <= 2 -> distinctTitles.joinToString(", ")
+                else -> "${distinctTitles[0]}, ${distinctTitles[1]} (+${distinctTitles.size - 2})"
+            }
+            val remainingDays = ChronoUnit.DAYS.between(trigger.toLocalDate(), singleExpiry).coerceAtLeast(0L)
+            Triple(titleSummary, singleExpiry.format(dateFmt), remainingDays)
+        } else {
+            val mixedSummary = distinctPairs.take(3).joinToString(", ") { (t, d) ->
+                "$t (${d.format(dateFmt)})"
+            } + if (distinctPairs.size > 3) " (+${distinctPairs.size - 3})" else ""
+            Triple(mixedSummary, "", -1L)
         }
-        val daysLeft = ChronoUnit.DAYS.between(trigger.toLocalDate(), expiry).coerceAtLeast(0L)
 
         val fireIntent = Intent(appContext, ShiftReminderReceiver::class.java).apply {
             action = ACTION_WALLET_EXPIRY_REMINDER
             putExtra(EXTRA_CARD_TITLE, combinedTitle)
-            putExtra(EXTRA_EXPIRY_ISO, expiry.format(dateFmt))
+            putExtra(EXTRA_EXPIRY_ISO, expiryExtra)
             putExtra(EXTRA_DAYS_LEFT, daysLeft)
         }
         val firePending = PendingIntent.getBroadcast(
@@ -150,7 +158,8 @@ object WalletExpiryReminderManager {
         val daysLeft = intent.getLongExtra(EXTRA_DAYS_LEFT, 0L)
 
         val notifTitle = when {
-            daysLeft <= 0L -> "Brevetto in scadenza oggi"
+            daysLeft < 0L -> "Brevetti in scadenza"
+            daysLeft == 0L -> "Brevetto in scadenza oggi"
             daysLeft == 1L -> "Brevetto in scadenza domani"
             else -> "Brevetto in scadenza tra $daysLeft giorni"
         }

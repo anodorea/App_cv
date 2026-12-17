@@ -221,6 +221,9 @@ fun ContributionGridCard(
                                     primaryColor = primaryColor,
                                     secondaryColor = secondaryColor,
                                     cornerRadius = 4.dp,
+                                    onClick = {
+                                        selectedKey = if (isSelected) null else item.key
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f)
@@ -235,9 +238,6 @@ fun ContributionGridCard(
                                                 Modifier
                                             }
                                         )
-                                        .clickable {
-                                            selectedKey = if (isSelected) null else item.key
-                                        }
                                 )
                             }
                             repeat(15 - rowItems.size) {
@@ -394,12 +394,14 @@ fun ShiftColorBox(
     secondaryColor: Color? = null,
     cornerRadius: Dp = 4.dp,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .drawWithCache {
                 val hasSplit = secondaryColor != null && secondaryColor != primaryColor
                 val topLeftPath = if (hasSplit) {

@@ -545,6 +545,9 @@ async function addCustomStation(params: {
   if (!cleanCode) return;
 
   await db.transaction('rw', db.shifts, db.shiftStations, async () => {
+    const shift = await db.shifts.get(params.shiftId);
+    if (!shift) return;
+
     const existingStations = await db.shiftStations.where('shiftId').equals(params.shiftId).toArray();
     const duplicate = existingStations.some(
       (s) => s.stationCode.trim().toUpperCase() === cleanCode.toUpperCase()
@@ -563,10 +566,8 @@ async function addCustomStation(params: {
       sortOrder: maxOrder + 1,
     });
 
-    const shift = await db.shifts.get(params.shiftId);
     const today = todayIsoDate();
     if (
-      shift &&
       shift.kind !== 'ASSISTENZA' &&
       shift.dateIso < today &&
       shift.status !== 'COMPLETATA'

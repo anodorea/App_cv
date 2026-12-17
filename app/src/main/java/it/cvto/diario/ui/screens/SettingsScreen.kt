@@ -162,8 +162,12 @@ fun SettingsScreen(
                 val msg = runCatching {
                     val json = onExportBackup()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                        val stream = runCatching {
+                            context.contentResolver.openOutputStream(uri, "wt")
+                        }.getOrNull() ?: context.contentResolver.openOutputStream(uri)
+                        stream?.use { out ->
                             out.write(json.toByteArray(Charsets.UTF_8))
+                            out.flush()
                         } ?: error("Impossibile aprire il file selezionato")
                     }
                 }.fold(
@@ -451,13 +455,13 @@ fun SettingsScreen(
                                             text = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = CvGreenSelected
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                     LinearProgressIndicator(
                                         progress = { tpp.progressFraction },
-                                        color = CvGreenSelected,
-                                        trackColor = CvGreenSelected.copy(alpha = 0.16f),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(8.dp)

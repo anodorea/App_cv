@@ -140,24 +140,44 @@ object GearTrackerStore {
     )
 
     fun normalize(state: GearTrackerState): GearTrackerState {
-        if (state.schemaVersion >= CURRENT_SCHEMA_VERSION) return state
-        val existingDpiIds = state.dpiItems.map { it.id }.toSet()
-        val migratedChecklist = state.checklist.map { item ->
-            if (item.linkedDpiIds.isNotEmpty()) {
-                item
-            } else {
-                val autoLinks = when (item.id) {
-                    "chk_divisa" -> listOf("dpi_pantaloni", "dpi_polo").filter { it in existingDpiIds }
-                    "chk_gilet" -> listOf("dpi_gilet", "dpi_giacca").filter { it in existingDpiIds }
-                    "chk_scarpe" -> listOf("dpi_scarpe").filter { it in existingDpiIds }
-                    "chk_strumenti" -> listOf("dpi_strumenti").filter { it in existingDpiIds }
+        val sanitizedDpi = state.dpiItems.mapNotNull { item ->
+            val cleanId = item.id.trim()
+            val cleanName = item.name.trim()
+            if (cleanId.isEmpty() || cleanName.isEmpty()) return@mapNotNull null
+            item.copy(
+                id = cleanId,
+                name = cleanName,
+                washCount = item.washCount.coerceAtLeast(0),
+                maxWashes = item.maxWashes.coerceIn(1, 500),
+                lastWashIso = item.lastWashIso.trim(),
+                maintenanceType = GearMaintenanceType.fromCode(item.maintenanceType).code
+            )
+        }
+        val existingDpiIds = sanitizedDpi.map { it.id }.toSet()
+        val migratedChecklist = state.checklist.mapNotNull { item ->
+            val cleanId = item.id.trim()
+            val cleanLabel = item.label.trim()
+            if (cleanId.isEmpty() || cleanLabel.isEmpty()) return@mapNotNull null
+            val rawLinks = if (state.schemaVersion < CURRENT_SCHEMA_VERSION && item.linkedDpiIds.isEmpty()) {
+                when (cleanId) {
+                    "chk_divisa" -> listOf("dpi_pantaloni", "dpi_polo")
+                    "chk_gilet" -> listOf("dpi_gilet", "dpi_giacca")
+                    "chk_scarpe" -> listOf("dpi_scarpe")
+                    "chk_strumenti" -> listOf("dpi_strumenti")
                     else -> emptyList()
                 }
-                if (autoLinks.isNotEmpty()) item.copy(linkedDpiIds = autoLinks) else item
+            } else {
+                item.linkedDpiIds
             }
+            item.copy(
+                id = cleanId,
+                label = cleanLabel,
+                linkedDpiIds = rawLinks.map { it.trim() }.filter { it in existingDpiIds }.distinct()
+            )
         }
         return state.copy(
             checklist = migratedChecklist,
+            dpiItems = sanitizedDpi,
             schemaVersion = CURRENT_SCHEMA_VERSION
         )
     }
