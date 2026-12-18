@@ -16,15 +16,17 @@ const FORMAT_OPTIONS: ReadonlyArray<{ value: ExportFormatTab; label: string }> =
 export function ExportReportDialog({
   data,
   initialDarkTheme,
+  initialFormat = 'PNG',
   onClose,
 }: {
   data: ReportExportData;
   initialDarkTheme: boolean;
+  initialFormat?: ExportFormatTab;
   onClose: () => void;
 }) {
   useModalLock(onClose, true);
 
-  const [format, setFormat] = useState<ExportFormatTab>('PNG');
+  const [format, setFormat] = useState<ExportFormatTab>(initialFormat);
   const [pngDarkTheme, setPngDarkTheme] = useState<boolean>(initialDarkTheme);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
@@ -226,11 +228,24 @@ export function ExportReportDialog({
               style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
             >
               <p className="text-sm font-semibold">Report PDF A4 Multi-pagina</p>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Genera un documento PDF offline con riepilogo turni, statistiche codici 118,
-                presidi, prestazioni ed elenco cronologico (o dettaglio completo della guardia
-                selezionata).
-              </p>
+              {data.scope.type === 'training' ? (
+                <ul
+                  className="text-xs leading-relaxed space-y-1 list-disc pl-4"
+                  style={{ color: 'var(--cv-on-surface-variant)' }}
+                >
+                  <li>Riepilogo avanzamento Tirocinio Pratico Protetto (TPP — 100h) e ore pregresse</li>
+                  <li>
+                    Tabella guardie conteggiate ({data.shiftRows.length}) con orario e ore per turno
+                  </li>
+                  <li>Elenco servizi per guardia con postazione e codici di andata e rientro</li>
+                </ul>
+              ) : (
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                  Genera un documento PDF offline con riepilogo turni, statistiche codici 118,
+                  presidi, prestazioni ed elenco cronologico (o dettaglio completo della guardia
+                  selezionata).
+                </p>
+              )}
             </div>
           )}
 

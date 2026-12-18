@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exportFullBackupJson, importFullBackupJson } from './data/backup/backupManager.ts';
+import { volontarioRoleFromCode } from './data/catalog/cvTorinoCatalog.ts';
 import {
   addPresetStation,
   addSecondaryTrip,
@@ -69,6 +70,29 @@ import { SettingsScreen } from './ui/screens/SettingsScreen.tsx';
 import { ShiftDetailScreen } from './ui/screens/ShiftDetailScreen.tsx';
 import { StatsScreen } from './ui/screens/StatsScreen.tsx';
 import { WalletScreen } from './ui/screens/WalletScreen.tsx';
+
+type NavAnimKind = 'none' | 'push' | 'pop' | 'tab-right' | 'tab-left';
+
+const TAB_ORDER: Record<MainTabKey, number> = {
+  home: 0,
+  calendar: 1,
+  stats: 2,
+};
+
+function navAnimClass(anim: NavAnimKind): string {
+  switch (anim) {
+    case 'push':
+      return 'cv-anim-push';
+    case 'pop':
+      return 'cv-anim-pop';
+    case 'tab-right':
+      return 'cv-anim-tab-right';
+    case 'tab-left':
+      return 'cv-anim-tab-left';
+    case 'none':
+      return '';
+  }
+}
 
 type AppRoute =
   | { name: 'tabs'; tab: MainTabKey }
@@ -174,6 +198,7 @@ export default function App() {
   }));
 
   const [route, setRoute] = useState<AppRoute>(() => parseHashToRoute(window.location.hash));
+  const [navAnim, setNavAnim] = useState<NavAnimKind>('none');
   const [returnTab, setReturnTab] = useState<MainTabKey>(() => {
     const initial = parseHashToRoute(window.location.hash);
     return initial.name === 'tabs' ? initial.tab : 'home';
@@ -257,22 +282,27 @@ export default function App() {
 
       const next = parseHashToRoute(window.location.hash);
       const nextHash = routeToHash(next);
+      const navDirection = pendingNavDirectionRef.current;
+      pendingNavDirectionRef.current = null;
       if (next.name === 'tabs') {
         setReturnTab(next.tab);
       }
       if (pendingSkipHashRef.current > 0) {
         pendingSkipHashRef.current -= 1;
+        if (navDirection === 'back') {
+          setNavAnim('pop');
+        }
       } else {
         const stack = routeStackRef.current;
         if (stack.length >= 2 && stack[stack.length - 2] === nextHash) {
           stack.pop();
+          setNavAnim('pop');
         } else if (stack[stack.length - 1] !== nextHash) {
           stack.push(nextHash);
+          setNavAnim('push');
         }
       }
       setRoute(next);
-      const navDirection = pendingNavDirectionRef.current;
-      pendingNavDirectionRef.current = null;
       const targetScrollY = navDirection === 'forward' ? 0 : (scrollPositionsRef.current.get(nextHash) ?? 0);
       window.requestAnimationFrame(() => {
         window.scrollTo({ top: targetScrollY });
@@ -287,7 +317,10 @@ export default function App() {
     };
   }, []);
 
-  const navigateTo = (next: AppRoute) => {
+  const navigateTo = (next: AppRoute, direction: 'push' | 'pop' = 'push') => {
+    if (route.name === 'tabs' && next.name === 'tabs' && route.tab === next.tab) {
+      return;
+    }
     const currentHash = routeToHash(route);
     scrollPositionsRef.current.set(currentHash, getEffectiveScrollY());
     if (next.name === 'tabs') {
@@ -306,6 +339,7 @@ export default function App() {
       } else {
         stack.push(targetHash);
       }
+      setNavAnim(TAB_ORDER[next.tab] > TAB_ORDER[route.tab] ? 'tab-right' : 'tab-left');
       setRoute(next);
       window.scrollTo({ top: 0 });
       return;
@@ -317,10 +351,11 @@ export default function App() {
       if (stack[stack.length - 1] !== targetHash) {
         stack.push(targetHash);
       }
-      pendingNavDirectionRef.current = 'forward';
+      pendingNavDirectionRef.current = direction === 'pop' ? 'back' : 'forward';
       pendingSkipHashRef.current += 1;
       window.location.hash = targetHash;
     }
+    setNavAnim(direction);
     setRoute(next);
     window.scrollTo({ top: 0 });
   };
@@ -342,7 +377,7 @@ export default function App() {
       window.history.back();
       return;
     }
-    navigateTo(fallback);
+    navigateTo(fallback, 'pop');
   };
 
   const isDarkTheme =
@@ -373,17 +408,30 @@ export default function App() {
     [shifts, customEq, settings.homeSummaryPeriod, todayIso]
   );
 
-  const tppProgress = useMemo(
-    () =>
-      computeTppProgress(
-        shifts,
-        settings.tppExtraHours,
-        settings.tppStartDateIso,
-        nowMs,
-        todayIso
-      ),
-    [shifts, settings.tppExtraHours, settings.tppStartDateIso, nowMs, todayIso]
-  );
+  const tppProgress = useMemo(() => {
+    if (volontarioRoleFromCode(settings.defaultRole).code !== 'TPP') {
+      return {
+        completedMinutesFromShifts: 0,
+        countedShifts: 0,
+        extraHours: settings.tppExtraHours,
+        targetHours: 100,
+      };
+    }
+    return computeTppProgress(
+      shifts,
+      settings.tppExtraHours,
+      settings.tppStartDateIso,
+      nowMs,
+      todayIso
+    );
+  }, [
+    shifts,
+    settings.defaultRole,
+    settings.tppExtraHours,
+    settings.tppStartDateIso,
+    nowMs,
+    todayIso,
+  ]);
 
   const activeShiftBundle = useMemo(() => {
     if (route.name !== 'shift' && route.name !== 'intervention') return null;
@@ -440,130 +488,148 @@ export default function App() {
       });
   };
 
+  const routeAnimClass = navAnimClass(navAnim);
+  const routeKey = routeToHash(route);
+
   if (route.name === 'codici') {
     return (
-      <CodiciReferenceScreen onBack={() => goBack({ name: 'tabs', tab: 'home' })} />
+      <div key={routeKey} className={routeAnimClass}>
+        <CodiciReferenceScreen onBack={() => goBack({ name: 'tabs', tab: 'home' })} />
+      </div>
     );
   }
 
   if (route.name === 'settings') {
     return (
-      <SettingsScreen
-        settings={settings}
-        allShifts={shifts}
-        customEquipment={customEq}
-        walletCards={walletCards}
-        gearState={gearState}
-        tppProgress={tppProgress}
-        backupMeta={backupMeta}
-        todayIso={todayIso}
-        isDarkTheme={isDarkTheme}
-        onBack={() => goBack({ name: 'tabs', tab: 'home' })}
-        onOpenWallet={() => navigateTo({ name: 'wallet' })}
-        onOpenGearTracker={() => navigateTo({ name: 'gear' })}
-        onOpenInfo={() => navigateTo({ name: 'info' })}
-      />
+      <div key={routeKey} className={routeAnimClass}>
+        <SettingsScreen
+          settings={settings}
+          allShifts={shifts}
+          customEquipment={customEq}
+          walletCards={walletCards}
+          gearState={gearState}
+          tppProgress={tppProgress}
+          backupMeta={backupMeta}
+          todayIso={todayIso}
+          nowMs={nowMs}
+          isDarkTheme={isDarkTheme}
+          onBack={() => goBack({ name: 'tabs', tab: 'home' })}
+          onOpenWallet={() => navigateTo({ name: 'wallet' })}
+          onOpenGearTracker={() => navigateTo({ name: 'gear' })}
+          onOpenInfo={() => navigateTo({ name: 'info' })}
+        />
+      </div>
     );
   }
 
   if (route.name === 'wallet') {
     return (
-      <WalletScreen
-        cards={walletCards}
-        expiryLeadDays={settings.expiryNotifyDays}
-        todayIso={todayIso}
-        onBack={() => goBack({ name: 'settings' })}
-        onSaveCard={async (card) => {
-          await saveWalletCard(card);
-        }}
-        onDeleteCard={(id) => safeFire(deleteWalletCard(id))}
-      />
+      <div key={routeKey} className={routeAnimClass}>
+        <WalletScreen
+          cards={walletCards}
+          expiryLeadDays={settings.expiryNotifyDays}
+          todayIso={todayIso}
+          onBack={() => goBack({ name: 'settings' })}
+          onSaveCard={async (card) => {
+            await saveWalletCard(card);
+          }}
+          onDeleteCard={(id) => safeFire(deleteWalletCard(id))}
+        />
+      </div>
     );
   }
 
   if (route.name === 'gear') {
     return (
-      <GearTrackerScreen
-        state={gearState}
-        onBack={() => goBack({ name: 'settings' })}
-        onToggleChecklistItem={(id) => safeFire(gearActions.toggleChecklistItem(id))}
-        onResetChecklist={(mark) => safeFire(gearActions.resetChecklist(mark))}
-        onSaveChecklistItem={(id, label, linked) =>
-          safeFire(gearActions.saveChecklistItem(id, label, linked))
-        }
-        onDeleteChecklistItem={(id) => safeFire(gearActions.deleteChecklistItem(id))}
-        onIncrementDpiWash={(id) => safeFire(gearActions.incrementDpiWash(id))}
-        onDecrementDpiWash={(id) => safeFire(gearActions.decrementDpiWash(id))}
-        onToggleDpiNeedsMaintenance={(id) => safeFire(gearActions.toggleDpiNeedsMaintenance(id))}
-        onSaveDpiItem={(p) => safeFire(gearActions.saveDpiItem(p))}
-        onDeleteDpiItem={(id) => safeFire(gearActions.deleteDpiItem(id))}
-      />
+      <div key={routeKey} className={routeAnimClass}>
+        <GearTrackerScreen
+          state={gearState}
+          onBack={() => goBack({ name: 'settings' })}
+          onToggleChecklistItem={(id) => safeFire(gearActions.toggleChecklistItem(id))}
+          onResetChecklist={(mark) => safeFire(gearActions.resetChecklist(mark))}
+          onSaveChecklistItem={(id, label, linked) =>
+            safeFire(gearActions.saveChecklistItem(id, label, linked))
+          }
+          onDeleteChecklistItem={(id) => safeFire(gearActions.deleteChecklistItem(id))}
+          onIncrementDpiWash={(id) => safeFire(gearActions.incrementDpiWash(id))}
+          onDecrementDpiWash={(id) => safeFire(gearActions.decrementDpiWash(id))}
+          onToggleDpiNeedsMaintenance={(id) => safeFire(gearActions.toggleDpiNeedsMaintenance(id))}
+          onSaveDpiItem={(p) => safeFire(gearActions.saveDpiItem(p))}
+          onDeleteDpiItem={(id) => safeFire(gearActions.deleteDpiItem(id))}
+        />
+      </div>
     );
   }
 
   if (route.name === 'info') {
-    return <InfoScreen onBack={() => goBack({ name: 'settings' })} />;
+    return (
+      <div key={routeKey} className={routeAnimClass}>
+        <InfoScreen onBack={() => goBack({ name: 'settings' })} />
+      </div>
+    );
   }
 
   if (route.name === 'shift') {
     return (
-      <ShiftDetailScreen
-        key={route.shiftId}
-        bundle={activeShiftBundle}
-        settings={settings}
-        tppProgress={tppProgress}
-        customEquipment={customEq}
-        todayIso={todayIso}
-        isDarkTheme={isDarkTheme}
-        isLoading={!isShiftsLoaded}
-        onBack={() => goBack({ name: 'tabs', tab: returnTab })}
-        onUpdateShift={(s) => safeFire(updateShift(s))}
-        onUpdateAssistenza={async (shift, existingStation, postazione, eventName, location) => {
-          await updateAssistenzaStation({
-            shift,
-            existingStation,
-            postazione,
-            eventName,
-            location,
-          });
-        }}
-        onDeleteShift={(shiftId) => {
-          void deleteShift(shiftId)
-            .then(() => {
-              goBack({ name: 'tabs', tab: returnTab });
-            })
-            .catch(() => {});
-        }}
-        onAddPresetStation={(preset) =>
-          safeFire(
-            addPresetStation({
-              shiftId: route.shiftId,
-              preset,
-              startTime: '',
-              endTime: '',
-              checklistDone: false,
-            })
-          )
-        }
-        onToggleStationChecklist={(st) => safeFire(toggleStationChecklist(st))}
-        onDeleteStation={(st) => safeFire(deleteStation(st))}
-        onNewIntervention={() =>
-          navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: null })
-        }
-        onAddSecondaryTrip={() => {
-          if (secondaryTripInFlightRef.current) return;
-          secondaryTripInFlightRef.current = true;
-          void addSecondaryTrip(route.shiftId)
-            .catch(() => {})
-            .finally(() => {
-              secondaryTripInFlightRef.current = false;
+      <div key={routeKey} className={routeAnimClass}>
+        <ShiftDetailScreen
+          key={route.shiftId}
+          bundle={activeShiftBundle}
+          settings={settings}
+          tppProgress={tppProgress}
+          customEquipment={customEq}
+          todayIso={todayIso}
+          isDarkTheme={isDarkTheme}
+          isLoading={!isShiftsLoaded}
+          onBack={() => goBack({ name: 'tabs', tab: returnTab })}
+          onUpdateShift={(s) => safeFire(updateShift(s))}
+          onUpdateAssistenza={async (shift, existingStation, postazione, eventName, location) => {
+            await updateAssistenzaStation({
+              shift,
+              existingStation,
+              postazione,
+              eventName,
+              location,
             });
-        }}
-        onEditIntervention={(ivId) =>
-          navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: ivId })
-        }
-        onDeleteIntervention={(ivId) => safeFire(deleteIntervention(ivId))}
-      />
+          }}
+          onDeleteShift={(shiftId) => {
+            void deleteShift(shiftId)
+              .then(() => {
+                goBack({ name: 'tabs', tab: returnTab });
+              })
+              .catch(() => {});
+          }}
+          onAddPresetStation={(preset) =>
+            safeFire(
+              addPresetStation({
+                shiftId: route.shiftId,
+                preset,
+                startTime: '',
+                endTime: '',
+                checklistDone: false,
+              })
+            )
+          }
+          onToggleStationChecklist={(st) => safeFire(toggleStationChecklist(st))}
+          onDeleteStation={(st) => safeFire(deleteStation(st))}
+          onNewIntervention={() =>
+            navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: null })
+          }
+          onAddSecondaryTrip={() => {
+            if (secondaryTripInFlightRef.current) return;
+            secondaryTripInFlightRef.current = true;
+            void addSecondaryTrip(route.shiftId)
+              .catch(() => {})
+              .finally(() => {
+                secondaryTripInFlightRef.current = false;
+              });
+          }}
+          onEditIntervention={(ivId) =>
+            navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: ivId })
+          }
+          onDeleteIntervention={(ivId) => safeFire(deleteIntervention(ivId))}
+        />
+      </div>
     );
   }
 
@@ -583,7 +649,7 @@ export default function App() {
     const missingIntervention = route.interventionId !== null && editingIntervention === null;
     if (missingShift || missingIntervention) {
       return (
-        <div className="min-h-dvh max-w-lg mx-auto">
+        <div key={routeKey} className={`min-h-dvh max-w-lg mx-auto ${routeAnimClass}`}>
           <CvCompactTopBar
             backLabel="Indietro"
             title="Intervento"
@@ -613,18 +679,20 @@ export default function App() {
     }
 
     return (
-      <InterventionFormScreen
-        key={`${route.shiftId}-${route.interventionId ?? 'new'}`}
-        shiftId={route.shiftId}
-        existingIntervention={editingIntervention}
-        shiftBundle={activeShiftBundle}
-        customEquipment={customEq}
-        onBack={() => goBack({ name: 'shift', shiftId: route.shiftId })}
-        onSave={async (iv) => {
-          await saveIntervention(iv);
-          goBack({ name: 'shift', shiftId: route.shiftId });
-        }}
-      />
+      <div key={routeKey} className={routeAnimClass}>
+        <InterventionFormScreen
+          key={`${route.shiftId}-${route.interventionId ?? 'new'}`}
+          shiftId={route.shiftId}
+          existingIntervention={editingIntervention}
+          shiftBundle={activeShiftBundle}
+          customEquipment={customEq}
+          onBack={() => goBack({ name: 'shift', shiftId: route.shiftId })}
+          onSave={async (iv) => {
+            await saveIntervention(iv);
+            goBack({ name: 'shift', shiftId: route.shiftId });
+          }}
+        />
+      </div>
     );
   }
 
@@ -675,112 +743,115 @@ export default function App() {
       className="min-h-dvh"
       style={{ backgroundColor: 'var(--cv-bg)', color: 'var(--cv-on-bg)' }}
     >
-      {activeTab === 'home' && (
-        <HomeScreen
-          settings={settings}
-          shiftsByDate={shiftsByDate}
-          todayIso={todayIso}
-          nextShift={nextShift}
-          nextAssistenza={nextAssistenza}
-          stats={homeStats}
-          isDarkTheme={isDarkTheme}
-          topNotice={homeTopNotice}
-          onToggleDarkTheme={() => safeFire(updateThemeMode(isDarkTheme ? 'LIGHT' : 'DARK'))}
-          onOpenSavedShift={(id) => navigateTo({ name: 'shift', shiftId: id })}
-          onQuickAddIntervention={(shiftId) =>
-            navigateTo({ name: 'intervention', shiftId, interventionId: null })
-          }
-          onQuickAddSecondaryTrip={(shiftId) => {
-            if (secondaryTripInFlightRef.current) return;
-            secondaryTripInFlightRef.current = true;
-            void addSecondaryTrip(shiftId)
-              .catch(() => {})
-              .finally(() => {
-                secondaryTripInFlightRef.current = false;
-              });
-          }}
-          onOpenOrCreateScheduled={handleOpenOrCreateScheduled}
-          onOpenCodiciReference={() => navigateTo({ name: 'codici' })}
-          onOpenStats={() => navigateTo({ name: 'tabs', tab: 'stats' })}
-          onOpenSettings={() => navigateTo({ name: 'settings' })}
-        />
-      )}
+      <div key={activeTab} className={routeAnimClass}>
+        {activeTab === 'home' && (
+          <HomeScreen
+            settings={settings}
+            shiftsByDate={shiftsByDate}
+            todayIso={todayIso}
+            nextShift={nextShift}
+            nextAssistenza={nextAssistenza}
+            stats={homeStats}
+            tppProgress={tppProgress}
+            isDarkTheme={isDarkTheme}
+            topNotice={homeTopNotice}
+            onToggleDarkTheme={() => safeFire(updateThemeMode(isDarkTheme ? 'LIGHT' : 'DARK'))}
+            onOpenSavedShift={(id) => navigateTo({ name: 'shift', shiftId: id })}
+            onQuickAddIntervention={(shiftId) =>
+              navigateTo({ name: 'intervention', shiftId, interventionId: null })
+            }
+            onQuickAddSecondaryTrip={(shiftId) => {
+              if (secondaryTripInFlightRef.current) return;
+              secondaryTripInFlightRef.current = true;
+              void addSecondaryTrip(shiftId)
+                .catch(() => {})
+                .finally(() => {
+                  secondaryTripInFlightRef.current = false;
+                });
+            }}
+            onOpenOrCreateScheduled={handleOpenOrCreateScheduled}
+            onOpenCodiciReference={() => navigateTo({ name: 'codici' })}
+            onOpenStats={() => navigateTo({ name: 'tabs', tab: 'stats' })}
+            onOpenSettings={() => navigateTo({ name: 'settings' })}
+          />
+        )}
 
-      {activeTab === 'calendar' && (
-        <CalendarScreen
-          squadNumber={settings.squadNumber}
-          shiftsByDate={shiftsByDate}
-          todayIso={todayIso}
-          isDarkTheme={isDarkTheme}
-          currentMonth={calendarMonth}
-          onChangeMonth={setCalendarMonth}
-          selectedDate={calendarSelectedDate}
-          onChangeSelectedDate={setCalendarSelectedDate}
-          onOpenSavedShift={(id) => navigateTo({ name: 'shift', shiftId: id })}
-          onOpenOrCreateScheduled={handleOpenOrCreateScheduled}
-          onCreateExtraShift={async (dateIso, kind, startTime, endTime, supportSquad) => {
-            if (inFlightActionRef.current) {
-              throw new Error('Operazione già in corso.');
+        {activeTab === 'calendar' && (
+          <CalendarScreen
+            squadNumber={settings.squadNumber}
+            shiftsByDate={shiftsByDate}
+            todayIso={todayIso}
+            isDarkTheme={isDarkTheme}
+            currentMonth={calendarMonth}
+            onChangeMonth={setCalendarMonth}
+            selectedDate={calendarSelectedDate}
+            onChangeSelectedDate={setCalendarSelectedDate}
+            onOpenSavedShift={(id) => navigateTo({ name: 'shift', shiftId: id })}
+            onOpenOrCreateScheduled={handleOpenOrCreateScheduled}
+            onCreateExtraShift={async (dateIso, kind, startTime, endTime, supportSquad) => {
+              if (inFlightActionRef.current) {
+                throw new Error('Operazione già in corso.');
+              }
+              inFlightActionRef.current = true;
+              try {
+                const id = await createShift({ dateIso, kind, startTime, endTime, supportSquad });
+                navigateTo({ name: 'shift', shiftId: id });
+              } finally {
+                inFlightActionRef.current = false;
+              }
+            }}
+            onCreateAssistenza={async (
+              dateIso,
+              eventName,
+              location,
+              postazione,
+              startTime,
+              endTime
+            ) => {
+              if (inFlightActionRef.current) {
+                throw new Error('Operazione già in corso.');
+              }
+              inFlightActionRef.current = true;
+              try {
+                const id = await createAssistenza({
+                  dateIso,
+                  eventName,
+                  location,
+                  postazione,
+                  startTime,
+                  endTime,
+                });
+                navigateTo({ name: 'shift', shiftId: id });
+              } finally {
+                inFlightActionRef.current = false;
+              }
+            }}
+            onMarkNightSkipped={(dateIso, kind, startTime, endTime) =>
+              safeFire(markScheduledNightSkipped({ dateIso, kind, startTime, endTime }))
             }
-            inFlightActionRef.current = true;
-            try {
-              const id = await createShift({ dateIso, kind, startTime, endTime, supportSquad });
-              navigateTo({ name: 'shift', shiftId: id });
-            } finally {
-              inFlightActionRef.current = false;
+            onClearSkippedShift={(shift, hasDetails) =>
+              safeFire(clearSkippedShift(shift, hasDetails))
             }
-          }}
-          onCreateAssistenza={async (
-            dateIso,
-            eventName,
-            location,
-            postazione,
-            startTime,
-            endTime
-          ) => {
-            if (inFlightActionRef.current) {
-              throw new Error('Operazione già in corso.');
-            }
-            inFlightActionRef.current = true;
-            try {
-              const id = await createAssistenza({
-                dateIso,
-                eventName,
-                location,
-                postazione,
-                startTime,
-                endTime,
-              });
-              navigateTo({ name: 'shift', shiftId: id });
-            } finally {
-              inFlightActionRef.current = false;
-            }
-          }}
-          onMarkNightSkipped={(dateIso, kind, startTime, endTime) =>
-            safeFire(markScheduledNightSkipped({ dateIso, kind, startTime, endTime }))
-          }
-          onClearSkippedShift={(shift, hasDetails) =>
-            safeFire(clearSkippedShift(shift, hasDetails))
-          }
-        />
-      )}
+          />
+        )}
 
-      {activeTab === 'stats' && (
-        <StatsScreen
-          allShifts={shifts}
-          customEquipment={customEq}
-          settings={settings}
-          tppProgress={tppProgress}
-          todayIso={todayIso}
-          isDarkTheme={isDarkTheme}
-          selectedPeriod={statsPeriod}
-          onChangePeriod={setStatsPeriod}
-          selectedYear={statsYear}
-          onChangeYear={setStatsYear}
-          selectedMonth={statsMonth}
-          onChangeMonth={setStatsMonth}
-        />
-      )}
+        {activeTab === 'stats' && (
+          <StatsScreen
+            allShifts={shifts}
+            customEquipment={customEq}
+            settings={settings}
+            tppProgress={tppProgress}
+            todayIso={todayIso}
+            isDarkTheme={isDarkTheme}
+            selectedPeriod={statsPeriod}
+            onChangePeriod={setStatsPeriod}
+            selectedYear={statsYear}
+            onChangeYear={setStatsYear}
+            selectedMonth={statsMonth}
+            onChangeMonth={setStatsMonth}
+          />
+        )}
+      </div>
 
       <CvBottomBar
         activeTab={activeTab}

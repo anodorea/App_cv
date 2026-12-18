@@ -11,11 +11,13 @@ import {
 } from '../catalog/codici118Catalog.ts';
 import {
   equipmentNameForKey,
+  findStation,
   volontarioRoleFromCode,
   type VolontarioRoleInfo,
 } from '../catalog/cvTorinoCatalog.ts';
 import {
   getEmergencyInterventions,
+  getOrderedInterventions,
   getOrderedStations,
   getSecondaryTrips,
   isAssistenzaShift,
@@ -23,6 +25,7 @@ import {
   type AppSettings,
   type CustomEquipmentEntity,
   type DetailedStatsUi,
+  type InterventionEntity,
   type ShiftWithDetails,
   type TppProgressUi,
 } from '../models.ts';
@@ -30,6 +33,7 @@ import {
   formatDateIt,
   formatMonthYearIt,
   formatShortDayIt,
+  isValidIsoDate,
   parseIsoDate,
   todayIsoDate,
   type IsoDate,
@@ -37,16 +41,36 @@ import {
 import {
   computeShiftDurationMinutes,
   formatDurationMinutes,
+  shiftStartEpochMs,
 } from '../schedule/nextShiftResolver.ts';
 import { SHIFT_KIND_LABELS, shiftKindFromCode } from '../schedule/shiftScheduleEngine.ts';
-import { computeStatsForPeriod } from '../stats/statsEngine.ts';
+import {
+  computeStatsForPeriod,
+  computeStatsFromFilteredShifts,
+  filterTppCountedShifts,
+} from '../stats/statsEngine.ts';
 
 export type ReportScope =
   | { type: 'total' }
   | { type: 'year'; year: number }
   | { type: 'month'; year: number; month: number }
   | { type: 'singleShift'; shift: ShiftWithDetails }
-  | { type: 'training'; year: number };
+  | { type: 'training' };
+
+export interface ShiftServiceReportRow {
+  index: number;
+  stationLabel: string;
+  isSecondaryTrip: boolean;
+  callCode: string;
+  callBgColor: string;
+  callTextColor: string;
+  callNeedsBorder: boolean;
+  returnCode: string;
+  returnBgColor: string;
+  returnTextColor: string;
+  returnNeedsBorder: boolean;
+  hasReturn: boolean;
+}
 
 export interface ShiftReportRow {
   dateIso: string;
@@ -61,6 +85,7 @@ export interface ShiftReportRow {
   summaryLabel: string;
   isAssistenza: boolean;
   isSkipped: boolean;
+  services: ShiftServiceReportRow[];
 }
 
 export interface SingleShiftInterventionRow {
@@ -115,6 +140,7 @@ export interface ReportExportData {
   totalAssistenzaHoursFormatted: string;
   secondaryTripsCount: number;
   tppProgress: TppProgressUi;
+  tppStartDateIso: string;
   shiftRows: ShiftReportRow[];
   singleShift: SingleShiftReportDetails | null;
 }
@@ -149,10 +175,13 @@ function returnTextColorHex(ret: ReturnOutcomeCode): string {
 
 function filterShiftsForScope(
   scope: ReportScope,
-  allShifts: ShiftWithDetails[]
+  allShifts: ShiftWithDetails[],
+  tppStartDateIso: string,
+  nowMs: number,
+  todayIso: IsoDate
 ): ShiftWithDetails[] {
   if (scope.type === 'total') return allShifts;
-  if (scope.type === 'year' || scope.type === 'training') {
+  if (scope.type === 'year') {
     return allShifts.filter((b) => parseIsoDate(b.shift.dateIso)?.year === scope.year);
   }
   if (scope.type === 'month') {
@@ -161,13 +190,17 @@ function filterShiftsForScope(
       return dp !== null && dp.year === scope.year && dp.month === scope.month;
     });
   }
+  if (scope.type === 'training') {
+    return filterTppCountedShifts(allShifts, tppStartDateIso, nowMs, todayIso);
+  }
   return [scope.shift];
 }
 
 function buildTitles(
   scope: ReportScope,
   singleShift: SingleShiftReportDetails | null,
-  todayIso: IsoDate
+  todayIso: IsoDate,
+  tppStartDateIso: string
 ): [string, string, string, string] {
   if (scope.type === 'total') {
     return [
@@ -196,11 +229,14 @@ function buildTitles(
     ];
   }
   if (scope.type === 'training') {
+    const periodLabel = tppStartDateIso
+      ? `Registro Tirocinio TPP • dal ${formatDateIt(tppStartDateIso)}`
+      : 'Registro Tirocinio TPP (100h)';
     return [
-      'FORMAZIONE 118',
-      `Formazione ${scope.year}`,
-      `Stato Formazione • Anno ${scope.year}`,
-      `Diario118_Formazione_${scope.year}`,
+      'TIROCINIO TPP 118',
+      'Tirocinio TPP (100h)',
+      periodLabel,
+      `Diario118_Tirocinio_TPP_${todayIso}`,
     ];
   }
   const dateIso = scope.shift.shift.dateIso;
@@ -215,11 +251,105 @@ function buildTitles(
   ];
 }
 
+function formatStationWithVehicle(stationCode: string, vehicleType?: string): string {
+  const code = stationCode.trim();
+  const vehicle = (vehicleType ?? '').trim();
+  if (!code) return vehicle || '—';
+  if (!vehicle || code.toLowerCase() === vehicle.toLowerCase()) return code;
+  return `${code} (${vehicle})`;
+}
+
+function resolveServiceStationLabel(
+  bundle: ShiftWithDetails,
+  iv: InterventionEntity
+): string {
+  const raw = iv.stationCode.trim();
+  const ordered = getOrderedStations(bundle);
+  if (raw) {
+    const fromShift = ordered.find(
+      (s) => s.stationCode.trim().toLowerCase() === raw.toLowerCase()
+    )?.vehicleType;
+    const vehicle = fromShift ?? findStation(raw)?.vehicleType;
+    return formatStationWithVehicle(raw, vehicle ? String(vehicle) : undefined);
+  }
+  if (isSecondaryTrip(iv)) return 'Secondari';
+  const fallback = ordered.find((s) => s.vehicleType !== 'SECONDARI') ?? ordered[0];
+  return fallback
+    ? formatStationWithVehicle(fallback.stationCode, String(fallback.vehicleType))
+    : '—';
+}
+
+function buildShiftServiceRows(bundle: ShiftWithDetails): ShiftServiceReportRow[] {
+  return getOrderedInterventions(bundle).map((iv, idx) => {
+    const stationLabel = resolveServiceStationLabel(bundle, iv);
+    if (isSecondaryTrip(iv)) {
+      return {
+        index: idx + 1,
+        stationLabel,
+        isSecondaryTrip: true,
+        callCode: 'Secondario',
+        callBgColor: '#52A869',
+        callTextColor: '#FFFFFF',
+        callNeedsBorder: false,
+        returnCode: '',
+        returnBgColor: '#CFD8DC',
+        returnTextColor: '#263238',
+        returnNeedsBorder: false,
+        hasReturn: false,
+      };
+    }
+
+    const sev = severityFromCode(iv.severity);
+    const sevInitial = sev.charAt(0).toUpperCase();
+    const ret = returnOutcomeFromCode(iv.returnOutcome);
+    const retInitial = ret ? ret.charAt(0).toUpperCase() : '';
+    const locLetter = locationFromCode(iv.locationCode)?.code ?? '';
+
+    const callCode =
+      iv.presumedClassCode && locLetter
+        ? `${sevInitial} ${iv.presumedClassCode}${locLetter}`
+        : iv.presumedClassCode
+          ? `${sevInitial} ${iv.presumedClassCode}`
+          : locLetter
+            ? `${sevInitial} ${locLetter}`
+            : sev;
+
+    const retEffective = iv.foundPathologyCode || iv.presumedClassCode;
+    const returnCode =
+      ret === ''
+        ? ''
+        : retEffective && locLetter
+          ? `${retInitial} ${retEffective}${locLetter}`
+          : retEffective
+            ? `${retInitial} ${retEffective}`
+            : locLetter
+              ? `${retInitial} ${locLetter}`
+              : ret;
+
+    return {
+      index: idx + 1,
+      stationLabel,
+      isSecondaryTrip: false,
+      callCode,
+      callBgColor: severityColorHex(sev),
+      callTextColor: severityTextColorHex(sev),
+      callNeedsBorder: sev === 'Bianco',
+      returnCode,
+      returnBgColor: returnColorHex(ret),
+      returnTextColor: returnTextColorHex(ret),
+      returnNeedsBorder: ret === 'Bianco',
+      hasReturn: ret !== '',
+    };
+  });
+}
+
 function buildShiftRows(shifts: ShiftWithDetails[]): ShiftReportRow[] {
   return [...shifts]
     .sort((a, b) => {
       const dc = a.shift.dateIso.localeCompare(b.shift.dateIso);
       if (dc !== 0) return dc;
+      const tc = a.shift.startTime.localeCompare(b.shift.startTime);
+      if (tc !== 0) return tc;
       return (a.shift.id ?? 0) - (b.shift.id ?? 0);
     })
     .map((bundle) => {
@@ -283,6 +413,7 @@ function buildShiftRows(shifts: ShiftWithDetails[]): ShiftReportRow[] {
         summaryLabel,
         isAssistenza: isAssistenzaShift(bundle),
         isSkipped,
+        services: buildShiftServiceRows(bundle),
       };
     });
 }
@@ -424,16 +555,33 @@ export function buildReportExportData(params: {
   settings: AppSettings;
   tppProgress: TppProgressUi;
   todayIso?: IsoDate;
+  nowMs?: number;
 }): ReportExportData {
-  const todayIso = params.todayIso ?? todayIsoDate();
+  const realTodayIso = todayIsoDate();
+  const todayIso = params.todayIso ?? realTodayIso;
+  const effectiveNowMs =
+    params.nowMs !== undefined
+      ? params.nowMs
+      : todayIso !== realTodayIso
+        ? shiftStartEpochMs(todayIso, '23:59')
+        : Date.now();
   const nowFallback = new Date();
   const todayParts = parseIsoDate(todayIso) ?? {
     year: nowFallback.getFullYear(),
     month: nowFallback.getMonth() + 1,
     day: nowFallback.getDate(),
   };
+  const validTppStartDateIso = isValidIsoDate(params.settings.tppStartDateIso.trim())
+    ? params.settings.tppStartDateIso.trim()
+    : '';
   const role = volontarioRoleFromCode(params.settings.defaultRole);
-  const scopedShifts = filterShiftsForScope(params.scope, params.allShifts);
+  const scopedShifts = filterShiftsForScope(
+    params.scope,
+    params.allShifts,
+    validTppStartDateIso,
+    effectiveNowMs,
+    todayIso
+  );
 
   const stats =
     params.scope.type === 'total'
@@ -445,7 +593,7 @@ export function buildReportExportData(params: {
           todayParts.month,
           todayIso
         )
-      : params.scope.type === 'year' || params.scope.type === 'training'
+      : params.scope.type === 'year'
         ? computeStatsForPeriod(
             params.allShifts,
             params.customEquipment,
@@ -463,14 +611,21 @@ export function buildReportExportData(params: {
               params.scope.month,
               todayIso
             )
-          : computeStatsForPeriod(
-              [params.scope.shift],
-              params.customEquipment,
-              'TOTAL',
-              todayParts.year,
-              todayParts.month,
-              todayIso
-            );
+          : params.scope.type === 'training'
+            ? computeStatsFromFilteredShifts(
+                scopedShifts,
+                params.allShifts,
+                params.customEquipment,
+                todayIso
+              )
+            : computeStatsForPeriod(
+                [params.scope.shift],
+                params.customEquipment,
+                'TOTAL',
+                todayParts.year,
+                todayParts.month,
+                todayIso
+              );
 
   const activeNonAssistenza = scopedShifts.filter(
     (s) => !isAssistenzaShift(s) && s.shift.status !== 'SALTATA'
@@ -492,13 +647,28 @@ export function buildReportExportData(params: {
     0
   );
 
+  const safeExtraHours =
+    typeof params.settings.tppExtraHours === 'number' && Number.isFinite(params.settings.tppExtraHours)
+      ? Math.min(200, Math.max(0, Math.trunc(params.settings.tppExtraHours)))
+      : 0;
+  const effectiveTppProgress: TppProgressUi =
+    params.scope.type === 'training'
+      ? {
+          completedMinutesFromShifts: totalShiftMinutes,
+          countedShifts: activeNonAssistenza.length,
+          extraHours: safeExtraHours,
+          targetHours: 100,
+        }
+      : params.tppProgress;
+
   const shiftRows = buildShiftRows(scopedShifts);
   const singleShift =
     params.scope.type === 'singleShift' ? buildSingleShiftDetails(params.scope.shift) : null;
   const [headerTitle, heroTitle, periodLabel, fileSlug] = buildTitles(
     params.scope,
     singleShift,
-    todayIso
+    todayIso,
+    validTppStartDateIso
   );
 
   return {
@@ -518,7 +688,8 @@ export function buildReportExportData(params: {
     assistenzaMinutes,
     totalAssistenzaHoursFormatted: formatDurationMinutes(assistenzaMinutes),
     secondaryTripsCount,
-    tppProgress: params.tppProgress,
+    tppProgress: effectiveTppProgress,
+    tppStartDateIso: validTppStartDateIso,
     shiftRows,
     singleShift,
   };

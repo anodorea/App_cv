@@ -875,14 +875,14 @@ function InterventionSummaryCard({
 
         <ChevronDown
           size={18}
-          className={`shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          className={`shrink-0 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
           style={{ color: 'var(--cv-on-surface-variant)' }}
         />
       </button>
 
       {expanded && (
         <div
-          className="mt-2.5 pt-2.5 border-t space-y-1.5 text-xs"
+          className="mt-2.5 pt-2.5 border-t space-y-1.5 text-xs cv-anim-expand"
           style={{ borderColor: 'var(--cv-border)' }}
         >
           {loc && (

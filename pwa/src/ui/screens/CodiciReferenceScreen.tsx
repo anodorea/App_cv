@@ -181,7 +181,7 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
         <CvSegmentedTabs options={REFERENCE_TABS} selected={activeTab} onSelect={setActiveTab} />
       </div>
 
-      <div className="px-4 pt-2 space-y-2.5">
+      <div key={activeTab} className="px-4 pt-2 space-y-2.5 cv-anim-fade">
         {activeTab === 'PATHOLOGIES' && (
           <>
             {visibleClasses.length === 0 ? (
@@ -239,12 +239,12 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
                       </div>
                       <ChevronDown
                         size={18}
-                        className={`shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        className={`shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
                       />
                     </button>
 
                     {isExpanded && (
-                      <div className="mt-2.5 space-y-1.5 border-t pt-2" style={{ borderColor: 'var(--cv-border)' }}>
+                      <div className="mt-2.5 space-y-1.5 border-t pt-2 cv-anim-expand" style={{ borderColor: 'var(--cv-border)' }}>
                         {displayedFound.map((fp) => {
                           const isPatExpanded = expandedPathologies.has(fp.code);
                           return (
@@ -265,14 +265,14 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
                                 </div>
                                 <ChevronDown
                                   size={15}
-                                  className={`shrink-0 transition-transform ${isPatExpanded ? 'rotate-180' : ''}`}
+                                  className={`shrink-0 transition-transform duration-200 ${isPatExpanded ? 'rotate-180' : ''}`}
                                   style={{ color: 'var(--cv-on-surface-variant)' }}
                                 />
                               </button>
 
                               {isPatExpanded && (
                                 <div
-                                  className="mt-1 mb-2 rounded-xl p-2.5 space-y-1"
+                                  className="mt-1 mb-2 rounded-xl p-2.5 space-y-1 cv-anim-expand"
                                   style={{ backgroundColor: 'var(--cv-surface-variant)' }}
                                 >
                                   <p

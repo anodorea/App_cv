@@ -1,4 +1,8 @@
-import { severityFromCode } from '../catalog/codici118Catalog.ts';
+import {
+  locationFromCode,
+  returnOutcomeFromCode,
+  severityFromCode,
+} from '../catalog/codici118Catalog.ts';
 import { volontarioRoleFromCode, type VehicleType } from '../catalog/cvTorinoCatalog.ts';
 import { db } from '../db/cvDatabase.ts';
 import {
@@ -208,6 +212,21 @@ function normalizeHmOrDefault(v: unknown, fallback: string): string {
   return parsed ? formatHmTime(parsed.hours, parsed.minutes) : fallback;
 }
 
+function normalizeOptionalHm(v: unknown): string {
+  const s = asString(v).trim();
+  if (!s) return '';
+  const parsed = parseHmTime(s);
+  return parsed ? formatHmTime(parsed.hours, parsed.minutes) : '';
+}
+
+function normalizeCsv(v: unknown): string {
+  return asString(v)
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(',');
+}
+
 function normalizeVehicleType(raw: string): VehicleType {
   const upper = raw.trim().toUpperCase();
   if (upper === 'MSA1' || upper === 'MSA2' || upper === 'SECONDARI' || upper === 'ASSISTENZA') {
@@ -275,17 +294,32 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
     if (!isValidIsoDate(dateIso)) {
       throw new Error('Data guardia mancante o non valida nel file di backup.');
     }
+    const kind = shiftKindFromCode(asString(s.kind, 'NOTTURNA'));
+    const defaultStart =
+      kind === 'DIURNA_SABATO'
+        ? '07:00'
+        : kind === 'ASSISTENZA' || kind === 'FESTIVA_DIURNA'
+          ? '08:00'
+          : '20:00';
+    const defaultEnd =
+      kind === 'DIURNA_SABATO'
+        ? '20:00'
+        : kind === 'FESTIVA_DIURNA'
+          ? '19:00'
+          : kind === 'ASSISTENZA'
+            ? '18:00'
+            : '06:00';
     const rawStations = Array.isArray(s.stations) ? s.stations : [];
     const rawInterventions = Array.isArray(s.interventions) ? s.interventions : [];
     return {
       dateIso,
-      kind: shiftKindFromCode(asString(s.kind, 'NOTTURNA')),
-      startTime: normalizeHmOrDefault(s.startTime, '20:00'),
-      endTime: normalizeHmOrDefault(s.endTime, '06:00'),
+      kind,
+      startTime: normalizeHmOrDefault(s.startTime, defaultStart),
+      endTime: normalizeHmOrDefault(s.endTime, defaultEnd),
       role: volontarioRoleFromCode(asString(s.role, 'MILITE')).code,
       status: shiftStatusFromCode(asString(s.status, 'PROGRAMMATA')),
-      supportSquad: asString(s.supportSquad),
-      notes: asString(s.notes),
+      supportSquad: asString(s.supportSquad).trim(),
+      notes: asString(s.notes).trim(),
       stations: rawStations
         .map((st, idx) => {
           if (!isPlainObject(st)) {
@@ -297,9 +331,9 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
           return {
             stationCode,
             vehicleType: normalizeVehicleType(rawVehicle),
-            location: asString(st.location),
-            startTime: asString(st.startTime),
-            endTime: asString(st.endTime),
+            location: asString(st.location).trim(),
+            startTime: normalizeOptionalHm(st.startTime),
+            endTime: normalizeOptionalHm(st.endTime),
             checklistDone: asBoolean(st.checklistDone, false),
             sortOrder: asNumber(st.sortOrder, idx),
           };
@@ -310,21 +344,21 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
           throw new Error('Intervento non valido nel file di backup.');
         }
         const rawSev = asString(iv.severity, 'Verde').trim();
-        const normSev =
-          rawSev.toUpperCase() === SECONDARY_TRIP_SEVERITY
-            ? SECONDARY_TRIP_SEVERITY
-            : severityFromCode(rawSev);
+        const isSecondary = rawSev.toUpperCase() === SECONDARY_TRIP_SEVERITY;
+        const normSev = isSecondary ? SECONDARY_TRIP_SEVERITY : severityFromCode(rawSev);
         return {
           stationCode: asString(iv.stationCode).trim(),
           severity: normSev,
-          presumedClassCode: asString(iv.presumedClassCode).trim(),
-          foundPathologyCode: asString(iv.foundPathologyCode).trim(),
-          dynamicsCsv: asString(iv.dynamicsCsv),
-          proceduresCsv: asString(iv.proceduresCsv),
-          equipmentCsv: asString(iv.equipmentCsv),
-          returnOutcome: asString(iv.returnOutcome).trim(),
-          locationCode: asString(iv.locationCode).trim(),
-          notes: asString(iv.notes),
+          presumedClassCode: isSecondary ? '' : asString(iv.presumedClassCode).trim(),
+          foundPathologyCode: isSecondary ? '' : asString(iv.foundPathologyCode).trim(),
+          dynamicsCsv: isSecondary ? '' : normalizeCsv(iv.dynamicsCsv),
+          proceduresCsv: isSecondary ? '' : normalizeCsv(iv.proceduresCsv),
+          equipmentCsv: isSecondary ? '' : normalizeCsv(iv.equipmentCsv),
+          returnOutcome: isSecondary ? '' : returnOutcomeFromCode(asString(iv.returnOutcome).trim()),
+          locationCode: isSecondary
+            ? ''
+            : (locationFromCode(asString(iv.locationCode).trim())?.code ?? ''),
+          notes: asString(iv.notes).trim(),
         };
       }),
     };

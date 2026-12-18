@@ -50,6 +50,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.SeverityCode
+import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.data.export.ReportExportBuilder
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
@@ -98,6 +101,7 @@ import it.cvto.diario.ui.theme.vehicleColorFromCode
 import it.cvto.diario.ui.viewmodel.DiarioUiState
 import it.cvto.diario.ui.viewmodel.NextAssistenzaUi
 import it.cvto.diario.ui.viewmodel.NextShiftUi
+import it.cvto.diario.ui.viewmodel.TppProgressUi
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -389,6 +393,15 @@ fun HomeScreen(
                 CodiciReferenceTile(onClick = onOpenCodiciReference)
             }
         }
+
+        if (VolontarioRole.fromCode(state.settings.defaultRole) == VolontarioRole.TPP) {
+            item(key = "home_tpp_progress") {
+                HomeTppProgressTile(
+                    tpp = state.tppProgress,
+                    onClick = onOpenSettings
+                )
+            }
+        }
     }
 }
 
@@ -465,6 +478,66 @@ private fun HomeSummarySection(
                 subtitle = state.settings.homeSummaryPeriod.label,
                 onClick = onOpenStats,
                 modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeTppProgressTile(
+    tpp: TppProgressUi,
+    onClick: () -> Unit
+) {
+    val extraNote = if (tpp.extraHours > 0) " + ${tpp.extraHours}h pregresse" else ""
+    val statusText = when {
+        tpp.overTargetMinutes > 0L ->
+            "Minimo 100h superato (+${ReportExportBuilder.formatDurationMinutes(tpp.overTargetMinutes)})"
+        tpp.isCompleted -> "Minimo 100h raggiunto ✓"
+        else -> "Mancano ${ReportExportBuilder.formatDurationMinutes(tpp.remainingMinutes)}"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tirocinio TPP",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            LinearProgressIndicator(
+                progress = { tpp.progressFraction },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            )
+            Text(
+                text = "${tpp.countedShifts} guardie$extraNote • $statusText",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

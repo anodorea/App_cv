@@ -129,7 +129,7 @@ export function GearTrackerScreen({
         <CvSegmentedTabs options={GEAR_TABS} selected={selectedTab} onSelect={setSelectedTab} />
       </div>
 
-      <div className="px-4 pt-2 space-y-3">
+      <div key={selectedTab} className="px-4 pt-2 space-y-3 cv-anim-fade">
         {selectedTab === 'CHECKLIST' ? (
           <>
             <section

@@ -192,7 +192,11 @@ export function StatsScreen({
         )}
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div
+        key={`${selectedPeriod}-${selectedYear}-${selectedMonth.year}-${selectedMonth.month}`}
+        className="space-y-4 cv-anim-fade"
+      >
+        <div className="grid grid-cols-2 gap-2.5">
         <div
           className="rounded-2xl p-3.5 border"
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
@@ -313,11 +317,12 @@ export function StatsScreen({
         items={stats.pathologyClassUsage.slice(0, 10)}
       />
 
-      <InterventionsPerShiftCard
-        period={selectedPeriod}
-        stats={stats}
-        isDarkTheme={isDarkTheme}
-      />
+        <InterventionsPerShiftCard
+          period={selectedPeriod}
+          stats={stats}
+          isDarkTheme={isDarkTheme}
+        />
+      </div>
 
       {exportData && (
         <ExportReportDialog

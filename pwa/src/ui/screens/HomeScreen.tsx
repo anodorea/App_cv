@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SEVERITY_CODES, severityFromCode } from '../../data/catalog/codici118Catalog.ts';
+import { volontarioRoleFromCode } from '../../data/catalog/cvTorinoCatalog.ts';
 import { tryExportShiftIcs } from '../../data/export/icsExport.ts';
 import {
   getEmergencyInterventions,
@@ -25,10 +26,17 @@ import {
   type NextShiftUi,
   type ShiftKindCode,
   type ShiftWithDetails,
+  type TppProgressUi,
 } from '../../data/models.ts';
 import { diffDays, parseIsoDate, type HmTime, type IsoDate } from '../../data/schedule/dateUtils.ts';
-import { formatRemainingMinutes } from '../../data/schedule/nextShiftResolver.ts';
+import { formatDurationMinutes, formatRemainingMinutes } from '../../data/schedule/nextShiftResolver.ts';
 import { SHIFT_KIND_LABELS } from '../../data/schedule/shiftScheduleEngine.ts';
+import {
+  tppFormattedTotal,
+  tppOverTargetMinutes,
+  tppProgressFraction,
+  tppRemainingMinutes,
+} from '../../data/stats/statsEngine.ts';
 import { ContributionGridCard } from '../components/ContributionGridCard.tsx';
 import { ShiftColorBox } from '../components/CvComponents.tsx';
 import {
@@ -39,6 +47,7 @@ import {
   COLOR_GRAY_SHIFT,
   COLOR_GRAY_SHIFT_DARK,
   COLOR_SECONDARI_GREEN,
+  CV_GREEN_SELECTED,
   serviceBucketColor,
   severityColors,
   vehicleColorFromCode,
@@ -93,6 +102,7 @@ export function HomeScreen({
   nextShift,
   nextAssistenza,
   stats,
+  tppProgress,
   isDarkTheme,
   topNotice,
   onToggleDarkTheme,
@@ -110,6 +120,7 @@ export function HomeScreen({
   nextShift: NextShiftUi | null;
   nextAssistenza: NextAssistenzaUi | null;
   stats: DetailedStatsUi;
+  tppProgress: TppProgressUi;
   isDarkTheme: boolean;
   topNotice?: ReactNode;
   onToggleDarkTheme: () => void;
@@ -305,6 +316,49 @@ export function HomeScreen({
     </button>
   );
 
+  const isTppRole = volontarioRoleFromCode(settings.defaultRole).code === 'TPP';
+  const tppFrac = tppProgressFraction(tppProgress);
+  const tppRem = tppRemainingMinutes(tppProgress);
+  const tppOver = tppOverTargetMinutes(tppProgress);
+  const tppExtraNote = settings.tppExtraHours > 0 ? ` + ${settings.tppExtraHours}h pregresse` : '';
+  const tppStatusText =
+    tppOver > 0
+      ? `Minimo 100h superato (+${formatDurationMinutes(tppOver)})`
+      : tppRem === 0
+        ? 'Minimo 100h raggiunto ✓'
+        : `Mancano ${formatDurationMinutes(tppRem)}`;
+
+  const tppTile = isTppRole ? (
+    <button
+      type="button"
+      onClick={onOpenSettings}
+      className="w-full text-left rounded-2xl p-3.5 border space-y-2 transition-transform active:scale-[0.99]"
+      style={{
+        backgroundColor: 'var(--cv-surface)',
+        borderColor: 'var(--cv-border)',
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Tirocinio TPP</span>
+        <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--cv-primary)' }}>
+          {tppFormattedTotal(tppProgress)} / {tppProgress.targetHours}h
+        </span>
+      </div>
+      <div
+        className="w-full h-2 rounded-full overflow-hidden"
+        style={{ backgroundColor: 'rgba(128,128,128,0.22)' }}
+      >
+        <div
+          className="h-full rounded-full transition-all"
+          style={{ width: `${tppFrac * 100}%`, backgroundColor: CV_GREEN_SELECTED }}
+        />
+      </div>
+      <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
+        {tppProgress.countedShifts} guardie{tppExtraNote} • {tppStatusText}
+      </p>
+    </button>
+  ) : null;
+
   return (
     <div className="max-w-lg mx-auto px-4 safe-top-pad safe-bottom-tabbar space-y-4">
       <header className="flex items-center justify-between gap-2 pt-1">
@@ -469,6 +523,8 @@ export function HomeScreen({
           {codiciTile}
         </>
       )}
+
+      {tppTile}
     </div>
   );
 }

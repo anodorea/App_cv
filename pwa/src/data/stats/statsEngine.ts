@@ -30,6 +30,29 @@ import {
   shiftStartEpochMs,
 } from '../schedule/nextShiftResolver.ts';
 
+export function filterTppCountedShifts(
+  shifts: ShiftWithDetails[],
+  startDateIso: string,
+  nowMs: number = Date.now(),
+  todayIso: IsoDate = todayIsoDate(new Date(nowMs))
+): ShiftWithDetails[] {
+  const startFilter = startDateIso.trim() && isValidIsoDate(startDateIso.trim())
+    ? startDateIso.trim()
+    : null;
+
+  return shifts.filter((bundle) => {
+    if (isAssistenzaShift(bundle) || bundle.shift.status === 'SALTATA') return false;
+    const d = bundle.shift.dateIso;
+    if (!isValidIsoDate(d)) return false;
+    if (d > todayIso) return false;
+    if (startFilter && d < startFilter) return false;
+    if (!parseHmTime(bundle.shift.startTime) || !parseHmTime(bundle.shift.endTime)) return false;
+
+    const endMs = shiftEndEpochMs(d, bundle.shift.startTime, bundle.shift.endTime);
+    return !(endMs > nowMs && bundle.shift.status !== 'COMPLETATA');
+  });
+}
+
 export function computeTppProgress(
   shifts: ShiftWithDetails[],
   extraHours: number,
@@ -37,26 +60,10 @@ export function computeTppProgress(
   nowMs: number = Date.now(),
   todayIso: IsoDate = todayIsoDate(new Date(nowMs))
 ): TppProgressUi {
-  const startFilter = startDateIso.trim() && isValidIsoDate(startDateIso.trim())
-    ? startDateIso.trim()
-    : null;
-
+  const countedShifts = filterTppCountedShifts(shifts, startDateIso, nowMs, todayIso);
   let totalShiftMinutes = 0;
-  let counted = 0;
-
-  for (const bundle of shifts) {
-    if (isAssistenzaShift(bundle) || bundle.shift.status === 'SALTATA') continue;
-    const d = bundle.shift.dateIso;
-    if (!isValidIsoDate(d)) continue;
-    if (d > todayIso) continue;
-    if (startFilter && d < startFilter) continue;
-    if (!parseHmTime(bundle.shift.startTime) || !parseHmTime(bundle.shift.endTime)) continue;
-
-    const endMs = shiftEndEpochMs(d, bundle.shift.startTime, bundle.shift.endTime);
-    if (endMs > nowMs && bundle.shift.status !== 'COMPLETATA') continue;
-
+  for (const bundle of countedShifts) {
     totalShiftMinutes += computeShiftDurationMinutes(bundle.shift);
-    counted++;
   }
 
   const safeExtraHours =
@@ -66,7 +73,7 @@ export function computeTppProgress(
 
   return {
     completedMinutesFromShifts: totalShiftMinutes,
-    countedShifts: counted,
+    countedShifts: countedShifts.length,
     extraHours: safeExtraHours,
     targetHours: 100,
   };
@@ -91,6 +98,10 @@ export function tppProgressFraction(tpp: TppProgressUi): number {
 
 export function tppRemainingMinutes(tpp: TppProgressUi): number {
   return Math.max(0, tpp.targetHours * 60 - tppTotalMinutes(tpp));
+}
+
+export function tppOverTargetMinutes(tpp: TppProgressUi): number {
+  return Math.max(0, tppTotalMinutes(tpp) - tpp.targetHours * 60);
 }
 
 export function computeNextAssistenza(

@@ -52,6 +52,7 @@ import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportExportIO
 import it.cvto.diario.data.export.ReportPdfRenderer
+import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.export.WrappedPngRenderer
 import it.cvto.diario.ui.theme.CvGreenSelected
 import kotlinx.coroutines.Dispatchers
@@ -322,6 +323,22 @@ fun ExportReportDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            } else if (data.scope == ReportScope.Training) {
+                                Text(
+                                    text = "• Riepilogo avanzamento Tirocinio Pratico Protetto (TPP — 100h) e ore pregresse",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "• Tabella guardie conteggiate (${data.shiftRows.size}) con orario e ore per turno",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "• Elenco servizi per guardia con postazione e codici di andata e rientro",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             } else {
                                 Text(
                                     text = "• Riepilogo guardie, ore di servizio e ripartizione Base / Avanzata / Secondari / Assistenze",
@@ -333,7 +350,7 @@ fun ExportReportDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0) {
+                                if (data.role == VolontarioRole.TPP) {
                                     Text(
                                         text = "• Avanzamento Tirocinio Pratico Protetto (TPP 100h)",
                                         style = MaterialTheme.typography.bodySmall,

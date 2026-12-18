@@ -161,7 +161,7 @@ fun WalletScreen(
                             )
                             Button(
                                 onClick = {
-                                    editingCard = null
+                                    editingCardId = null
                                     showEditDialog = true
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -500,16 +500,16 @@ private fun WalletCardEditorDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var category by remember { mutableStateOf(WalletCategory.fromCode(existing?.category)) }
-    var title by remember { mutableStateOf(existing?.title ?: category.label) }
-    var holderName by remember { mutableStateOf(existing?.holderName.orEmpty()) }
-    var cardNumber by remember { mutableStateOf(existing?.cardNumber.orEmpty()) }
-    var issuer by remember { mutableStateOf(existing?.issuer.orEmpty()) }
-    var issueDate by remember { mutableStateOf(existing?.issueDateIso.orEmpty()) }
-    var expiryDate by remember { mutableStateOf(existing?.expiryDateIso.orEmpty()) }
-    var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
+    var category by rememberSaveable(existing?.id) { mutableStateOf(WalletCategory.fromCode(existing?.category)) }
+    var title by rememberSaveable(existing?.id) { mutableStateOf(existing?.title ?: category.label) }
+    var holderName by rememberSaveable(existing?.id) { mutableStateOf(existing?.holderName.orEmpty()) }
+    var cardNumber by rememberSaveable(existing?.id) { mutableStateOf(existing?.cardNumber.orEmpty()) }
+    var issuer by rememberSaveable(existing?.id) { mutableStateOf(existing?.issuer.orEmpty()) }
+    var issueDate by rememberSaveable(existing?.id) { mutableStateOf(existing?.issueDateIso.orEmpty()) }
+    var expiryDate by rememberSaveable(existing?.id) { mutableStateOf(existing?.expiryDateIso.orEmpty()) }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
     var photoPath by rememberSaveable(existing?.id) { mutableStateOf(existing?.photoPath.orEmpty()) }
-    var accentColorHex by remember { mutableStateOf(existing?.accentColorHex.orEmpty()) }
+    var accentColorHex by rememberSaveable(existing?.id) { mutableStateOf(existing?.accentColorHex.orEmpty()) }
     var pendingCameraPath by rememberSaveable(existing?.id) { mutableStateOf<String?>(null) }
     var tempCreatedPaths by rememberSaveable(existing?.id) { mutableStateOf<List<String>>(emptyList()) }
     var isScanningOcr by remember { mutableStateOf(false) }

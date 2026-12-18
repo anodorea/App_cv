@@ -6,8 +6,10 @@ import it.cvto.diario.data.catalog.CvTorinoCatalog
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ReturnOutcomeCode
 import it.cvto.diario.data.catalog.SeverityCode
+import it.cvto.diario.data.catalog.VehicleType
 import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.db.CustomEquipmentEntity
+import it.cvto.diario.data.db.InterventionEntity
 import it.cvto.diario.data.db.ShiftEntity
 import it.cvto.diario.data.db.ShiftStatus
 import it.cvto.diario.data.db.ShiftWithDetails
@@ -20,6 +22,7 @@ import it.cvto.diario.ui.viewmodel.DiarioViewModel
 import it.cvto.diario.ui.viewmodel.StatsPeriod
 import it.cvto.diario.ui.viewmodel.TppProgressUi
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -31,8 +34,23 @@ sealed class ReportScope {
     data class YearScope(val year: Int) : ReportScope()
     data class MonthScope(val yearMonth: YearMonth) : ReportScope()
     data class SingleShift(val shift: ShiftWithDetails) : ReportScope()
-    data class Training(val year: Int) : ReportScope()
+    data object Training : ReportScope()
 }
+
+data class ShiftServiceReportRow(
+    val index: Int,
+    val stationLabel: String,
+    val isSecondaryTrip: Boolean,
+    val callCode: String,
+    val callBgColor: Int,
+    val callTextColor: Int,
+    val callNeedsBorder: Boolean,
+    val returnCode: String,
+    val returnBgColor: Int,
+    val returnTextColor: Int,
+    val returnNeedsBorder: Boolean,
+    val hasReturn: Boolean
+)
 
 data class ShiftReportRow(
     val dateIso: String,
@@ -46,7 +64,8 @@ data class ShiftReportRow(
     val statusLabel: String,
     val summaryLabel: String,
     val isAssistenza: Boolean,
-    val isSkipped: Boolean
+    val isSkipped: Boolean,
+    val services: List<ShiftServiceReportRow> = emptyList()
 )
 
 data class SingleShiftInterventionRow(
@@ -99,6 +118,7 @@ data class ReportExportData(
     val assistenzaMinutes: Long,
     val secondaryTripsCount: Int,
     val tppProgress: TppProgressUi,
+    val tppStartDateIso: String = "",
     val shiftRows: List<ShiftReportRow>,
     val singleShift: SingleShiftReportDetails?
 ) {
@@ -139,10 +159,20 @@ object ReportExportBuilder {
         customEquipment: List<CustomEquipmentEntity>,
         settings: AppSettings,
         tppProgress: TppProgressUi,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        now: LocalDateTime = LocalDateTime.now()
     ): ReportExportData {
         val role = VolontarioRole.fromCode(settings.defaultRole)
-        val scopedShifts = filterShiftsForScope(scope, allShifts)
+        val effectiveNow = if (now.toLocalDate() == today) now else today.atTime(23, 59)
+        val validTppStartDateIso = settings.tppStartDateIso.trim()
+            .takeIf { it.isNotBlank() && runCatching { LocalDate.parse(it) }.isSuccess }
+            .orEmpty()
+        val scopedShifts = filterShiftsForScope(
+            scope = scope,
+            allShifts = allShifts,
+            tppStartDateIso = validTppStartDateIso,
+            now = effectiveNow
+        )
 
         val stats = when (scope) {
             ReportScope.Total -> DiarioViewModel.computeStatsForPeriod(
@@ -169,12 +199,10 @@ object ReportExportBuilder {
                 yearMonth = scope.yearMonth,
                 today = today
             )
-            is ReportScope.Training -> DiarioViewModel.computeStatsForPeriod(
-                shifts = allShifts,
+            ReportScope.Training -> DiarioViewModel.computeStatsFromFilteredShifts(
+                periodShifts = scopedShifts,
+                allShifts = allShifts,
                 customEquipment = customEquipment,
-                period = StatsPeriod.YEAR,
-                year = scope.year,
-                yearMonth = YearMonth.from(today),
                 today = today
             )
             is ReportScope.SingleShift -> DiarioViewModel.computeStatsForPeriod(
@@ -200,12 +228,28 @@ object ReportExportBuilder {
             bundle.interventions.count { it.isSecondaryTrip }
         }
 
+        val effectiveTppProgress = if (scope == ReportScope.Training) {
+            TppProgressUi(
+                completedMinutesFromShifts = totalShiftMinutes,
+                countedShifts = activeNonAssistenza.size,
+                extraHours = settings.tppExtraHours.coerceIn(0, 200),
+                targetHours = 100
+            )
+        } else {
+            tppProgress
+        }
+
         val shiftRows = buildShiftRows(scopedShifts)
         val singleShiftDetails = (scope as? ReportScope.SingleShift)?.let {
             buildSingleShiftDetails(it.shift)
         }
 
-        val (headerTitle, heroTitle, periodLabel, fileSlug) = buildTitles(scope, singleShiftDetails, today)
+        val (headerTitle, heroTitle, periodLabel, fileSlug) = buildTitles(
+            scope = scope,
+            singleShift = singleShiftDetails,
+            today = today,
+            tppStartDateIso = validTppStartDateIso
+        )
 
         return ReportExportData(
             scope = scope,
@@ -222,7 +266,8 @@ object ReportExportBuilder {
             assistenzaCount = activeAssistenza.size,
             assistenzaMinutes = assistenzaMinutes,
             secondaryTripsCount = secondaryTripsCount,
-            tppProgress = tppProgress,
+            tppProgress = effectiveTppProgress,
+            tppStartDateIso = validTppStartDateIso,
             shiftRows = shiftRows,
             singleShift = singleShiftDetails
         )
@@ -230,7 +275,9 @@ object ReportExportBuilder {
 
     private fun filterShiftsForScope(
         scope: ReportScope,
-        allShifts: List<ShiftWithDetails>
+        allShifts: List<ShiftWithDetails>,
+        tppStartDateIso: String,
+        now: LocalDateTime
     ): List<ShiftWithDetails> = when (scope) {
         ReportScope.Total -> allShifts
         is ReportScope.YearScope -> allShifts.filter { bundle ->
@@ -240,16 +287,19 @@ object ReportExportBuilder {
             runCatching { YearMonth.from(LocalDate.parse(bundle.shift.dateIso)) == scope.yearMonth }
                 .getOrDefault(false)
         }
-        is ReportScope.Training -> allShifts.filter { bundle ->
-            runCatching { LocalDate.parse(bundle.shift.dateIso).year == scope.year }.getOrDefault(false)
-        }
+        ReportScope.Training -> DiarioViewModel.filterTppCountedShifts(
+            shifts = allShifts,
+            startDateIso = tppStartDateIso,
+            now = now
+        )
         is ReportScope.SingleShift -> listOf(scope.shift)
     }
 
     private fun buildTitles(
         scope: ReportScope,
         singleShift: SingleShiftReportDetails?,
-        today: LocalDate
+        today: LocalDate,
+        tppStartDateIso: String
     ): Array<String> = when (scope) {
         ReportScope.Total -> arrayOf(
             "WRAPPED 118",
@@ -272,12 +322,20 @@ object ReportExportBuilder {
                 "Diario118_Riepilogo_${scope.yearMonth.format(monthSlugFmt)}"
             )
         }
-        is ReportScope.Training -> arrayOf(
-            "FORMAZIONE 118",
-            "Formazione ${scope.year}",
-            "Stato Formazione • Anno ${scope.year}",
-            "Diario118_Formazione_${scope.year}"
-        )
+        ReportScope.Training -> {
+            val periodLabel = if (tppStartDateIso.isNotBlank()) {
+                val startFmt = LocalDate.parse(tppStartDateIso).format(dateItFmt)
+                "Registro Tirocinio TPP • dal $startFmt"
+            } else {
+                "Registro Tirocinio TPP (100h)"
+            }
+            arrayOf(
+                "TIROCINIO TPP 118",
+                "Tirocinio TPP (100h)",
+                periodLabel,
+                "Diario118_Tirocinio_TPP_${today}"
+            )
+        }
         is ReportScope.SingleShift -> {
             val parsedDate = runCatching { LocalDate.parse(scope.shift.shift.dateIso) }.getOrNull()
             val heroDate = parsedDate?.format(heroDayFmt) ?: scope.shift.shift.dateIso
@@ -292,9 +350,108 @@ object ReportExportBuilder {
         }
     }
 
+    private fun formatStationWithVehicle(stationCode: String, vehicleType: String?): String {
+        val code = stationCode.trim()
+        val vehicle = vehicleType?.trim().orEmpty()
+        return when {
+            code.isBlank() -> vehicle.ifBlank { "—" }
+            vehicle.isBlank() || code.equals(vehicle, ignoreCase = true) -> code
+            else -> "$code ($vehicle)"
+        }
+    }
+
+    private fun resolveServiceStationLabel(
+        bundle: ShiftWithDetails,
+        iv: InterventionEntity
+    ): String {
+        val raw = iv.stationCode.trim()
+        if (raw.isNotBlank()) {
+            val fromShift = bundle.orderedStations
+                .firstOrNull { it.stationCode.equals(raw, ignoreCase = true) }
+                ?.vehicleType
+            val vehicle = fromShift ?: CvTorinoCatalog.findStation(raw)?.vehicleType?.name
+            return formatStationWithVehicle(raw, vehicle)
+        }
+        if (iv.isSecondaryTrip) {
+            return "Secondari"
+        }
+        val fallback = bundle.orderedStations.firstOrNull {
+            it.vehicleType != VehicleType.SECONDARI.name
+        } ?: bundle.orderedStations.firstOrNull()
+        return if (fallback != null) {
+            formatStationWithVehicle(fallback.stationCode, fallback.vehicleType)
+        } else {
+            "—"
+        }
+    }
+
+    private fun buildShiftServiceRows(bundle: ShiftWithDetails): List<ShiftServiceReportRow> {
+        return bundle.orderedInterventions.mapIndexed { idx, iv ->
+            val stationLabel = resolveServiceStationLabel(bundle, iv)
+            if (iv.isSecondaryTrip) {
+                ShiftServiceReportRow(
+                    index = idx + 1,
+                    stationLabel = stationLabel,
+                    isSecondaryTrip = true,
+                    callCode = "Secondario",
+                    callBgColor = Color.rgb(82, 168, 105),
+                    callTextColor = Color.WHITE,
+                    callNeedsBorder = false,
+                    returnCode = "",
+                    returnBgColor = Color.rgb(207, 216, 220),
+                    returnTextColor = Color.rgb(38, 50, 56),
+                    returnNeedsBorder = false,
+                    hasReturn = false
+                )
+            } else {
+                val sev = SeverityCode.fromCode(iv.severity)
+                val sevInitial = sev.label.first().uppercaseChar()
+                val ret = ReturnOutcomeCode.fromCode(iv.returnOutcome)
+                val retInitial = ret.label.firstOrNull()?.uppercaseChar()
+                val locLetter = LocationCode.fromCode(iv.locationCode)?.code.orEmpty()
+
+                val callCode = when {
+                    iv.presumedClassCode.isNotBlank() && locLetter.isNotBlank() ->
+                        "$sevInitial ${iv.presumedClassCode}$locLetter"
+                    iv.presumedClassCode.isNotBlank() -> "$sevInitial ${iv.presumedClassCode}"
+                    locLetter.isNotBlank() -> "$sevInitial $locLetter"
+                    else -> sev.label
+                }
+
+                val retEffective = iv.foundPathologyCode.ifBlank { iv.presumedClassCode }
+                val returnCode = if (ret == ReturnOutcomeCode.NONE) {
+                    ""
+                } else {
+                    when {
+                        retEffective.isNotBlank() && locLetter.isNotBlank() ->
+                            "$retInitial $retEffective$locLetter"
+                        retEffective.isNotBlank() -> "$retInitial $retEffective"
+                        locLetter.isNotBlank() -> "$retInitial $locLetter"
+                        else -> ret.label
+                    }
+                }
+
+                ShiftServiceReportRow(
+                    index = idx + 1,
+                    stationLabel = stationLabel,
+                    isSecondaryTrip = false,
+                    callCode = callCode,
+                    callBgColor = severityColorInt(sev),
+                    callTextColor = severityTextColorInt(sev),
+                    callNeedsBorder = sev == SeverityCode.BIANCO,
+                    returnCode = returnCode,
+                    returnBgColor = returnColorInt(ret),
+                    returnTextColor = returnTextColorInt(ret),
+                    returnNeedsBorder = ret == ReturnOutcomeCode.BIANCO,
+                    hasReturn = ret != ReturnOutcomeCode.NONE
+                )
+            }
+        }
+    }
+
     private fun buildShiftRows(shifts: List<ShiftWithDetails>): List<ShiftReportRow> {
         return shifts
-            .sortedWith(compareBy({ it.shift.dateIso }, { it.shift.id }))
+            .sortedWith(compareBy({ it.shift.dateIso }, { it.shift.startTime }, { it.shift.id }))
             .map { bundle ->
                 val shift = bundle.shift
                 val dateObj = runCatching { LocalDate.parse(shift.dateIso) }.getOrNull()
@@ -349,7 +506,8 @@ object ReportExportBuilder {
                     statusLabel = statusLabel,
                     summaryLabel = summaryLabel,
                     isAssistenza = bundle.isAssistenza,
-                    isSkipped = isSkipped
+                    isSkipped = isSkipped,
+                    services = buildShiftServiceRows(bundle)
                 )
             }
     }

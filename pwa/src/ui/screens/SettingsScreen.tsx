@@ -43,7 +43,6 @@ import {
 import {
   formatDateIt,
   isValidIsoDate,
-  parseIsoDate,
   todayIsoDate,
   type IsoDate,
 } from '../../data/schedule/dateUtils.ts';
@@ -51,6 +50,7 @@ import { formatDurationMinutes, formatLeadMinutes } from '../../data/schedule/ne
 import { ALL_SQUADS, squadLabel } from '../../data/schedule/shiftScheduleEngine.ts';
 import {
   tppFormattedTotal,
+  tppOverTargetMinutes,
   tppProgressFraction,
   tppRemainingMinutes,
 } from '../../data/stats/statsEngine.ts';
@@ -70,6 +70,7 @@ export function SettingsScreen({
   tppProgress,
   backupMeta,
   todayIso: propTodayIso,
+  nowMs,
   isDarkTheme,
   onBack,
   onOpenWallet,
@@ -84,6 +85,7 @@ export function SettingsScreen({
   tppProgress: TppProgressUi;
   backupMeta: BackupReminderMeta;
   todayIso?: IsoDate;
+  nowMs?: number;
   isDarkTheme: boolean;
   onBack: () => void;
   onOpenWallet: () => void;
@@ -139,7 +141,6 @@ export function SettingsScreen({
 
   const currentRole = volontarioRoleFromCode(settings.defaultRole);
   const todayIso = propTodayIso ?? todayIsoDate();
-  const currentYear = parseIsoDate(todayIso)?.year ?? new Date().getFullYear();
 
   const trimmedName = settings.userName.trim();
   const nameWords = trimmedName ? trimmedName.split(/\s+/).filter(Boolean) : [];
@@ -249,10 +250,18 @@ export function SettingsScreen({
     }
   };
 
-  const showTppBox = currentRole.code === 'TPP' || settings.tppExtraHours > 0 || tppBoxFocused;
+  const showTppBox = currentRole.code === 'TPP';
   const tppStartValid = !tppStartDraft.trim() || isValidIsoDate(tppStartDraft.trim());
   const tppFrac = tppProgressFraction(tppProgress);
   const tppRem = tppRemainingMinutes(tppProgress);
+  const tppOver = tppOverTargetMinutes(tppProgress);
+  const tppExtraNote = settings.tppExtraHours > 0 ? ` + ${settings.tppExtraHours}h pregresse` : '';
+  const tppStatusText =
+    tppOver > 0
+      ? `Minimo 100h superato (+${formatDurationMinutes(tppOver)})`
+      : tppRem === 0
+        ? 'Minimo 100h raggiunto ✓'
+        : `Mancano ${formatDurationMinutes(tppRem)}`;
 
   const ThemeIcon =
     settings.themeMode === 'SYSTEM' ? Smartphone : isDarkTheme ? Moon : Sun;
@@ -393,9 +402,7 @@ export function SettingsScreen({
               </div>
 
               <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                {tppRem === 0
-                  ? 'Obiettivo 100 ore completato!'
-                  : `Mancano ${formatDurationMinutes(tppRem)} • ${tppProgress.countedShifts} turni conteggiati`}
+                {tppProgress.countedShifts} guardie{tppExtraNote} • {tppStatusText}
               </p>
 
               <div className="grid grid-cols-2 gap-2">
@@ -459,19 +466,20 @@ export function SettingsScreen({
                 onClick={() =>
                   setExportData(
                     buildReportExportData({
-                      scope: { type: 'training', year: currentYear },
+                      scope: { type: 'training' },
                       allShifts,
                       customEquipment,
                       settings,
                       tppProgress,
                       todayIso,
+                      nowMs,
                     })
                   )
                 }
                 className="w-full py-2 rounded-xl text-xs font-bold text-white"
                 style={{ backgroundColor: CV_GREEN_SELECTED }}
               >
-                Esporta PNG / PDF Formazione
+                Esporta PDF Tirocinio
               </button>
             </div>
           )}
@@ -698,6 +706,7 @@ export function SettingsScreen({
         <ExportReportDialog
           data={exportData}
           initialDarkTheme={isDarkTheme}
+          initialFormat="PDF"
           onClose={() => setExportData(null)}
         />
       )}
@@ -714,6 +723,7 @@ export function SettingsScreen({
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
+            aria-label="Ripristinare il backup?"
           >
             <h3 className="text-base font-bold">Ripristinare il backup?</h3>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>

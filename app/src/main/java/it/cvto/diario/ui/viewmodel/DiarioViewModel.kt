@@ -134,6 +134,9 @@ data class TppProgressUi(
     val remainingMinutes: Long
         get() = (targetHours.toLong() * 60L - totalMinutes).coerceAtLeast(0L)
 
+    val overTargetMinutes: Long
+        get() = (totalMinutes - targetHours.toLong() * 60L).coerceAtLeast(0L)
+
     val isCompleted: Boolean
         get() = totalMinutes >= targetHours.toLong() * 60L
 }
@@ -346,12 +349,17 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
                         today = today
                     )
                 }
-                val effectiveTpp = computeTppProgress(
-                    shifts = base.shifts,
-                    extraHours = base.settings.tppExtraHours,
-                    startDateIso = base.settings.tppStartDateIso,
-                    now = now
-                )
+                val isTppRole = VolontarioRole.fromCode(base.settings.defaultRole) == VolontarioRole.TPP
+                val effectiveTpp = if (isTppRole) {
+                    computeTppProgress(
+                        shifts = base.shifts,
+                        extraHours = base.settings.tppExtraHours,
+                        startDateIso = base.settings.tppStartDateIso,
+                        now = now
+                    )
+                } else {
+                    TppProgressUi(extraHours = base.settings.tppExtraHours, targetHours = 100)
+                }
 
                 emit(
                     DiarioUiState(
@@ -1233,35 +1241,49 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         private const val KEY_TPP_START_DATE_ISO = "tpp_start_date_iso"
         private const val KEY_HOME_SUMMARY_PERIOD = "home_summary_period"
 
+        fun filterTppCountedShifts(
+            shifts: List<ShiftWithDetails>,
+            startDateIso: String,
+            now: LocalDateTime = LocalDateTime.now()
+        ): List<ShiftWithDetails> {
+            val today = now.toLocalDate()
+            val startFilter = startDateIso.takeIf { it.isNotBlank() }?.let {
+                runCatching { LocalDate.parse(it) }.getOrNull()
+            }
+            val timeFmt = ShiftScheduleEngine.timeFormatter
+            return shifts.filter { bundle ->
+                if (bundle.isAssistenza || bundle.shift.status == ShiftStatus.SALTATA.code) return@filter false
+                val d = runCatching { LocalDate.parse(bundle.shift.dateIso) }.getOrNull() ?: return@filter false
+                if (d.isAfter(today)) return@filter false
+                if (startFilter != null && d.isBefore(startFilter)) return@filter false
+                val start = runCatching { LocalTime.parse(bundle.shift.startTime, timeFmt) }.getOrNull()
+                    ?: return@filter false
+                val end = runCatching { LocalTime.parse(bundle.shift.endTime, timeFmt) }.getOrNull()
+                    ?: return@filter false
+                val endDt = NextShiftResolver.shiftEndDateTime(d, start, end)
+                !(endDt.isAfter(now) && bundle.shift.status != ShiftStatus.COMPLETATA.code)
+            }
+        }
+
         fun computeTppProgress(
             shifts: List<ShiftWithDetails>,
             extraHours: Int,
             startDateIso: String,
             now: LocalDateTime = LocalDateTime.now()
         ): TppProgressUi {
-            val today = now.toLocalDate()
-            val startFilter = startDateIso.takeIf { it.isNotBlank() }?.let {
-                runCatching { LocalDate.parse(it) }.getOrNull()
-            }
-            var totalShiftMinutes = 0L
-            var counted = 0
+            val countedShifts = filterTppCountedShifts(shifts, startDateIso, now)
             val timeFmt = ShiftScheduleEngine.timeFormatter
-            for (bundle in shifts) {
-                if (bundle.isAssistenza || bundle.shift.status == ShiftStatus.SALTATA.code) continue
+            var totalShiftMinutes = 0L
+            for (bundle in countedShifts) {
                 val d = runCatching { LocalDate.parse(bundle.shift.dateIso) }.getOrNull() ?: continue
-                if (d.isAfter(today)) continue
-                if (startFilter != null && d.isBefore(startFilter)) continue
                 val start = runCatching { LocalTime.parse(bundle.shift.startTime, timeFmt) }.getOrNull() ?: continue
                 val end = runCatching { LocalTime.parse(bundle.shift.endTime, timeFmt) }.getOrNull() ?: continue
                 val endDt = NextShiftResolver.shiftEndDateTime(d, start, end)
-                if (endDt.isAfter(now) && bundle.shift.status != ShiftStatus.COMPLETATA.code) continue
-                val mins = ChronoUnit.MINUTES.between(d.atTime(start), endDt).coerceAtLeast(0L)
-                totalShiftMinutes += mins
-                counted++
+                totalShiftMinutes += ChronoUnit.MINUTES.between(d.atTime(start), endDt).coerceAtLeast(0L)
             }
             return TppProgressUi(
                 completedMinutesFromShifts = totalShiftMinutes,
-                countedShifts = counted,
+                countedShifts = countedShifts.size,
                 extraHours = extraHours.coerceIn(0, 200),
                 targetHours = 100
             )
@@ -1315,7 +1337,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
 
-        private fun computeStatsFromFilteredShifts(
+        internal fun computeStatsFromFilteredShifts(
             periodShifts: List<ShiftWithDetails>,
             allShifts: List<ShiftWithDetails>,
             customEquipment: List<CustomEquipmentEntity>,

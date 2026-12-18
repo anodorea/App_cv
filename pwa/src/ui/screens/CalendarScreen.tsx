@@ -179,6 +179,7 @@ export function CalendarScreen({
   };
   const [addDialogKind, setAddDialogKind] = useState<ShiftKindCode | null>(null);
   const [showAssistenzaDialog, setShowAssistenzaDialog] = useState(false);
+  const [monthAnim, setMonthAnim] = useState<'none' | 'next' | 'prev'>('none');
 
   const monthShifts = useMemo(
     () => scheduledShiftsInMonth(currentMonth.year, currentMonth.month, squadNumber),
@@ -274,7 +275,10 @@ export function CalendarScreen({
       <header className="flex items-center justify-between pt-1">
         <button
           type="button"
-          onClick={() => setCurrentMonth((m) => addMonths(m.year, m.month, -1))}
+          onClick={() => {
+            setMonthAnim('prev');
+            setCurrentMonth((m) => addMonths(m.year, m.month, -1));
+          }}
           className="w-10 h-10 rounded-full flex items-center justify-center active:scale-90"
           style={{ color: 'var(--cv-on-surface)' }}
           aria-label="Mese precedente"
@@ -289,7 +293,10 @@ export function CalendarScreen({
         </div>
         <button
           type="button"
-          onClick={() => setCurrentMonth((m) => addMonths(m.year, m.month, 1))}
+          onClick={() => {
+            setMonthAnim('next');
+            setCurrentMonth((m) => addMonths(m.year, m.month, 1));
+          }}
           className="w-10 h-10 rounded-full flex items-center justify-center active:scale-90"
           style={{ color: 'var(--cv-on-surface)' }}
           aria-label="Mese successivo"
@@ -298,7 +305,16 @@ export function CalendarScreen({
         </button>
       </header>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div
+        key={`${currentMonth.year}-${currentMonth.month}`}
+        className={`grid grid-cols-7 gap-1.5 ${
+          monthAnim === 'next'
+            ? 'cv-anim-tab-right'
+            : monthAnim === 'prev'
+              ? 'cv-anim-tab-left'
+              : ''
+        }`}
+      >
         {DAY_HEADERS.map((d) => (
           <div
             key={d}
@@ -310,7 +326,16 @@ export function CalendarScreen({
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div
+        key={`${currentMonth.year}-${currentMonth.month}`}
+        className={`grid grid-cols-7 gap-1.5 ${
+          monthAnim === 'next'
+            ? 'cv-anim-tab-right'
+            : monthAnim === 'prev'
+              ? 'cv-anim-tab-left'
+              : ''
+        }`}
+      >
         {Array.from({ length: totalCells }).map((_, cellIdx) => {
           const dayNum = cellIdx - leadingEmpty + 1;
           if (dayNum < 1 || dayNum > totalDaysInMonth) {
@@ -363,7 +388,8 @@ export function CalendarScreen({
       </div>
 
       <section
-        className="rounded-2xl p-4 border space-y-3"
+        key={selectedDate}
+        className="rounded-2xl p-4 border space-y-3 cv-anim-fade"
         style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
       >
         <h2 className="text-base font-bold">{formatSelectedDayIt(selectedDate)}</h2>

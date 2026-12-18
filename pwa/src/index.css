@@ -82,6 +82,7 @@
 }
 
 :root {
+  --cv-ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --sev-white-bg: #F5F5F5;
   --sev-white-fg: #263238;
   --sev-green-bg: #2E7D32;
@@ -96,8 +97,10 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
+  overflow-x: clip;
   background-color: var(--cv-bg);
   color: var(--cv-on-bg);
+  transition: background-color 220ms ease, color 220ms ease;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
   overscroll-behavior: none;
@@ -170,4 +173,145 @@ textarea {
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* ios gpu transitions ending at none to preserve sticky headers and fixed modals */
+@keyframes cv-page-push {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-page-pop {
+  0% {
+    opacity: 0.3;
+    transform: translate3d(-20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-tab-from-right {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-tab-from-left {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(-20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes cv-sheet-up {
+  0% {
+    opacity: 0.5;
+    transform: translate3d(0, 36px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-dialog-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-expand-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cv-anim-push {
+  animation: cv-page-push 260ms var(--cv-ease-ios);
+}
+
+.cv-anim-pop {
+  animation: cv-page-pop 220ms var(--cv-ease-ios);
+}
+
+.cv-anim-tab-right {
+  animation: cv-tab-from-right 240ms var(--cv-ease-ios);
+}
+
+.cv-anim-tab-left {
+  animation: cv-tab-from-left 240ms var(--cv-ease-ios);
+}
+
+.cv-anim-fade {
+  animation: cv-fade-in 190ms var(--cv-ease-ios);
+}
+
+.cv-anim-expand {
+  animation: cv-expand-in 200ms var(--cv-ease-ios);
+}
+
+.fixed.inset-0.z-50 {
+  animation: cv-fade-in 180ms var(--cv-ease-ios);
+}
+
+.fixed.inset-0.z-50.items-end > div {
+  animation: cv-sheet-up 280ms var(--cv-ease-ios);
+}
+
+.fixed.inset-0.z-50.items-center > div {
+  animation: cv-dialog-pop 220ms var(--cv-ease-ios);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    transition-duration: 0.01ms;
+  }
+
+  .cv-anim-push,
+  .cv-anim-pop,
+  .cv-anim-tab-right,
+  .cv-anim-tab-left,
+  .cv-anim-fade,
+  .cv-anim-expand,
+  .fixed.inset-0.z-50,
+  .fixed.inset-0.z-50 > div {
+    animation: none;
+  }
 }

@@ -218,7 +218,8 @@ export function ContributionGridCard({
 
       {selectedItem && (
         <div
-          className="mt-3 rounded-xl p-3 border space-y-2.5"
+          key={selectedItem.key}
+          className="mt-3 rounded-xl p-3 border space-y-2.5 cv-anim-expand"
           style={{
             backgroundColor: 'var(--cv-surface-variant)',
             borderColor: 'var(--cv-border)',

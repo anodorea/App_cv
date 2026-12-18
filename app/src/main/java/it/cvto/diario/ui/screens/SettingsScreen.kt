@@ -84,6 +84,7 @@ import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSegmentedTabs
+import it.cvto.diario.ui.components.ExportFormat
 import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.CvGreenSelected
@@ -94,7 +95,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.Year
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -422,12 +422,17 @@ fun SettingsScreen(
                             val tpp = state.tppProgress
                             val remH = tpp.remainingMinutes / 60L
                             val remM = tpp.remainingMinutes % 60L
-                            val remText = if (tpp.isCompleted) {
-                                "100h completate ✓"
-                            } else if (remM > 0L) {
-                                "Mancano ${remH}h ${remM}m"
-                            } else {
-                                "Mancano ${remH}h"
+                            val overH = tpp.overTargetMinutes / 60L
+                            val overM = tpp.overTargetMinutes % 60L
+                            val remText = when {
+                                tpp.overTargetMinutes > 0L -> if (overM > 0L) {
+                                    "Minimo 100h superato (+${overH}h ${overM}m)"
+                                } else {
+                                    "Minimo 100h superato (+${overH}h)"
+                                }
+                                tpp.isCompleted -> "Minimo 100h raggiunto ✓"
+                                remM > 0L -> "Mancano ${remH}h ${remM}m"
+                                else -> "Mancano ${remH}h"
                             }
                             val extraNote = if (tpp.extraHours > 0) " + ${tpp.extraHours}h pregresse" else ""
 
@@ -480,7 +485,7 @@ fun SettingsScreen(
                                         TextButton(
                                             onClick = {
                                                 exportTrainingData = ReportExportBuilder.build(
-                                                    scope = ReportScope.Training(Year.now().value),
+                                                    scope = ReportScope.Training,
                                                     allShifts = state.allShifts,
                                                     customEquipment = state.customEquipment,
                                                     settings = state.settings,
@@ -489,7 +494,7 @@ fun SettingsScreen(
                                             },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
-                                            Text("Esporta")
+                                            Text("Esporta PDF")
                                         }
                                         TextButton(
                                             onClick = { showTppConfigDialog = true },
@@ -945,6 +950,7 @@ fun SettingsScreen(
         ExportReportDialog(
             data = data,
             initialDarkTheme = isDarkTheme,
+            initialFormat = ExportFormat.PDF,
             onDismiss = { exportTrainingData = null }
         )
     }

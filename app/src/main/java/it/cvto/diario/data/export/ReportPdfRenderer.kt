@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfDocument
 import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -45,9 +46,12 @@ object ReportPdfRenderer {
                 if (single != null) {
                     drawSingleShiftSummary(p, data, single)
                     drawSingleShiftInterventions(p, single)
+                } else if (data.scope == ReportScope.Training) {
+                    drawTrainingSummary(p, data)
+                    drawTrainingShiftsTable(p, data)
                 } else {
                     drawOperationalSummary(p, data)
-                    val showTpp = data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
+                    val showTpp = data.role == VolontarioRole.TPP
                     if (showTpp) {
                         drawTppSection(p, data)
                         drawShiftsTable(p, data, sectionNumber = 3)
@@ -120,7 +124,12 @@ object ReportPdfRenderer {
                     color = colorMuted
                     textSize = 9f
                 }
-                canvas.drawText("DIARIO 118 • ${data.periodLabel}", MARGIN_X, 24f, leftPaint)
+                val contLeft = if (data.scope == ReportScope.Training) {
+                    "Registro TPP"
+                } else {
+                    "DIARIO 118 • ${data.periodLabel}"
+                }
+                canvas.drawText(contLeft, MARGIN_X, 24f, leftPaint)
                 val volText = buildVolunteerLine(data)
                 val ellipsizedVol = WrappedPngRenderer.ellipsizeText(volText, rightPaint, 230f)
                 canvas.drawText(
@@ -165,6 +174,45 @@ object ReportPdfRenderer {
         val c = p.canvas
         val topBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorPrimary }
         c.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 6f, topBarPaint)
+
+        if (data.scope == ReportScope.Training) {
+            val bannerRect = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 54f)
+            drawBox(c, bannerRect, 8f, colorLightBg, colorBorder, 1f)
+
+            val textX = bannerRect.left + 14f
+            val maxTextW = bannerRect.right - 14f - textX
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = colorDark
+                textSize = 16f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = colorMuted
+                textSize = 9.5f
+            }
+
+            c.drawText("Registro TPP", textX, bannerRect.top + 24f, titlePaint)
+
+            val startIso = data.tppStartDateIso.ifBlank { data.shiftRows.firstOrNull()?.dateIso.orEmpty() }
+            val startFormatted = startIso.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { LocalDate.parse(raw).format(dateFmt) }.getOrNull()
+            }
+            val infoLine = buildList {
+                if (data.volunteerName.isNotBlank()) add(data.volunteerName)
+                add(ShiftScheduleEngine.squadLabel(data.squadNumber))
+                if (!startFormatted.isNullOrBlank()) add("Inizio: $startFormatted")
+            }.joinToString("  •  ")
+
+            c.drawText(
+                WrappedPngRenderer.ellipsizeText(infoLine, subPaint, maxTextW),
+                textX,
+                bannerRect.top + 42f,
+                subPaint
+            )
+
+            p.y = bannerRect.bottom + 14f
+            return
+        }
 
         val bannerRect = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 70f)
         drawBox(c, bannerRect, 8f, colorLightBg, colorBorder, 1f)
@@ -348,7 +396,11 @@ object ReportPdfRenderer {
             box.top + 15f,
             labelPaint
         )
-        val rightStr = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
+        val rightStr = if (tpp.overTargetMinutes > 0L) {
+            "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (+${ReportExportBuilder.formatDurationMinutes(tpp.overTargetMinutes)})"
+        } else {
+            "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
+        }
         c.drawText(rightStr, box.right - 10f - valPaint.measureText(rightStr), box.top + 15f, valPaint)
 
         val track = RectF(box.left + 10f, box.top + 24f, box.right - 10f, box.top + 32f)
@@ -448,6 +500,280 @@ object ReportPdfRenderer {
         )
         c.drawText(totalRight, totalRect.right - 8f - rw, totalRect.top + 13.5f, totalPaint)
         p.y = totalRect.bottom + 10f
+    }
+
+    private fun drawTrainingSummary(p: PdfPaginator, data: ReportExportData) {
+        p.ensureSpace(90f)
+        drawSectionTitle(p, "1. Riepilogo")
+
+        val c = p.canvas
+        val tpp = data.tppProgress
+        val kpiGap = 10f
+        val kpiW = (CONTENT_W - kpiGap) / 2f
+        val kpiH = 48f
+        val cards = listOf(
+            Triple(
+                "ORE",
+                "${tpp.totalHoursFormatted} / ${tpp.targetHours}h",
+                if (tpp.extraHours > 0) "incl. ${tpp.extraHours}h pregresse" else ""
+            ),
+            Triple(
+                "GUARDIE",
+                "${tpp.countedShifts}",
+                ""
+            )
+        )
+
+        cards.forEachIndexed { idx, (label, value, sub) ->
+            val left = MARGIN_X + idx * (kpiW + kpiGap)
+            val rect = RectF(left, p.y, left + kpiW, p.y + kpiH)
+            val bg = if (idx == 0) colorEmerald else colorLightBg
+            val border = if (idx == 0) colorEmerald else colorBorder
+            drawBox(c, rect, 6f, bg, border, 0.8f)
+
+            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (idx == 0) Color.argb(220, 255, 255, 255) else colorMuted
+                textSize = 7.8f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (idx == 0) Color.WHITE else colorDark
+                textSize = 15f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(230, 240, 255, 245)
+                textSize = 8f
+            }
+            val maxW = kpiW - 18f
+            val hasSub = sub.isNotBlank()
+            val labelY = if (hasSub) rect.top + 13f else rect.top + 15f
+            val valY = if (hasSub) rect.top + 31f else rect.top + 36f
+            c.drawText(WrappedPngRenderer.ellipsizeText(label, labelPaint, maxW), left + 9f, labelY, labelPaint)
+            c.drawText(WrappedPngRenderer.ellipsizeText(value, valPaint, maxW), left + 9f, valY, valPaint)
+            if (hasSub) {
+                c.drawText(WrappedPngRenderer.ellipsizeText(sub, subPaint, maxW), left + 9f, rect.top + 42f, subPaint)
+            }
+        }
+        p.y += kpiH + 14f
+    }
+
+    private fun drawTrainingShiftsTable(p: PdfPaginator, data: ReportExportData) {
+        p.ensureSpace(64f)
+        drawSectionTitle(p, "2. Tabella Guardie e Servizi Conteggiati (${data.shiftRows.size})")
+
+        if (data.shiftRows.isEmpty()) {
+            val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = colorMuted
+                textSize = 9f
+            }
+            p.canvas.drawText("Nessuna guardia conteggiata per il tirocinio TPP.", MARGIN_X, p.y + 12f, emptyPaint)
+            p.y += 22f
+            return
+        }
+
+        val colWidths = floatArrayOf(102f, 66f, 42f, 113f, 100f, 100f) // sum 523
+        val headers = listOf("Data & Turno", "Orario", "Ore", "Postazione", "Andata", "Rientro")
+        val drawHeader: () -> Unit = {
+            drawTableHeaderRow(p, headers, colWidths, rowH = 20f)
+        }
+        p.ensureSpace(46f)
+        drawHeader()
+
+        val col0X = MARGIN_X
+        val col1X = col0X + colWidths[0]
+        val col2X = col1X + colWidths[1]
+        val col3X = col2X + colWidths[2]
+        val col4X = col3X + colWidths[3]
+        val col5X = col4X + colWidths[4]
+
+        val boldDatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorDark
+            textSize = 8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val kindPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorMuted
+            textSize = 7.2f
+        }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorDark
+            textSize = 8f
+        }
+        val hoursPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorPrimary
+            textSize = 8.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorMuted
+            textSize = 7.8f
+        }
+        val subDivPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(140, 214, 224, 217)
+            strokeWidth = 0.4f
+        }
+        val shiftDivPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorBorder
+            strokeWidth = 0.8f
+        }
+
+        data.shiftRows.forEachIndexed { shiftIdx, row ->
+            val serviceCount = row.services.size.coerceAtLeast(1)
+            val firstRowH = 26f
+            val subRowH = 20f
+            val totalBlockH = firstRowH + (serviceCount - 1) * subRowH
+
+            if (serviceCount <= 8) {
+                p.ensureSpace(totalBlockH, onNewPage = drawHeader)
+            }
+
+            for (subIdx in 0 until serviceCount) {
+                val rowH = if (subIdx == 0) firstRowH else subRowH
+                var continuedOnNewPage = false
+                if (serviceCount > 8) {
+                    p.ensureSpace(rowH) {
+                        drawHeader()
+                        continuedOnNewPage = true
+                    }
+                }
+
+                val c = p.canvas
+                val rowRect = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + rowH)
+                if (shiftIdx % 2 == 1) {
+                    drawBox(c, rowRect, 0f, colorStripeBg, Color.TRANSPARENT, 0f)
+                }
+
+                if (subIdx == 0) {
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText(row.dateFormatted, boldDatePaint, colWidths[0] - 6f),
+                        col0X + 3f,
+                        rowRect.top + 11.5f,
+                        boldDatePaint
+                    )
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText(row.kindLabel, kindPaint, colWidths[0] - 6f),
+                        col0X + 3f,
+                        rowRect.top + 21.5f,
+                        kindPaint
+                    )
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText("${row.startTime}–${row.endTime}", bodyPaint, colWidths[1] - 6f),
+                        col1X + 3f,
+                        rowRect.top + 15.5f,
+                        bodyPaint
+                    )
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText(row.durationFormatted, hoursPaint, colWidths[2] - 6f),
+                        col2X + 3f,
+                        rowRect.top + 15.5f,
+                        hoursPaint
+                    )
+                } else if (continuedOnNewPage) {
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText("${row.dateFormatted} (cont.)", kindPaint, colWidths[0] - 6f),
+                        col0X + 3f,
+                        rowRect.top + 13f,
+                        kindPaint
+                    )
+                }
+
+                val textBaselineY = if (subIdx == 0) rowRect.top + 15.5f else rowRect.top + 13f
+                val badgeTop = rowRect.top + (rowH - 14f) / 2f
+
+                if (row.services.isEmpty()) {
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText(row.stationsLabel, bodyPaint, colWidths[3] - 6f),
+                        col3X + 3f,
+                        textBaselineY,
+                        bodyPaint
+                    )
+                    c.drawText("Nessun servizio", col4X + 3f, textBaselineY, mutedPaint)
+                    c.drawText("—", col5X + 3f, textBaselineY, mutedPaint)
+                } else {
+                    val svc = row.services[subIdx]
+                    val stationText = if (row.services.size > 1) "${svc.index}. ${svc.stationLabel}" else svc.stationLabel
+                    c.drawText(
+                        WrappedPngRenderer.ellipsizeText(stationText, bodyPaint, colWidths[3] - 6f),
+                        col3X + 3f,
+                        textBaselineY,
+                        bodyPaint
+                    )
+                    drawBadge(
+                        c = c,
+                        left = col4X + 3f,
+                        top = badgeTop,
+                        text = svc.callCode,
+                        bgColor = svc.callBgColor,
+                        textColor = svc.callTextColor,
+                        borderColor = if (svc.callNeedsBorder) colorBorder else Color.TRANSPARENT
+                    )
+                    if (svc.hasReturn) {
+                        drawBadge(
+                            c = c,
+                            left = col5X + 3f,
+                            top = badgeTop,
+                            text = svc.returnCode,
+                            bgColor = svc.returnBgColor,
+                            textColor = svc.returnTextColor,
+                            borderColor = if (svc.returnNeedsBorder) colorBorder else Color.TRANSPARENT
+                        )
+                    } else {
+                        c.drawText("—", col5X + 6f, textBaselineY, mutedPaint)
+                    }
+                }
+
+                if (subIdx < serviceCount - 1) {
+                    c.drawLine(col3X, rowRect.bottom, PAGE_WIDTH - MARGIN_X, rowRect.bottom, subDivPaint)
+                } else {
+                    c.drawLine(MARGIN_X, rowRect.bottom, PAGE_WIDTH - MARGIN_X, rowRect.bottom, shiftDivPaint)
+                }
+                p.y = rowRect.bottom
+            }
+        }
+
+        p.ensureSpace(44f)
+        val c = p.canvas
+        val tpp = data.tppProgress
+        val totalRect = RectF(MARGIN_X, p.y + 3f, PAGE_WIDTH - MARGIN_X, p.y + 23f)
+        drawBox(c, totalRect, 4f, colorTableHeadBg, colorBorder, 0.8f)
+        val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorPrimary
+            textSize = 8.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val extraSummary = if (tpp.extraHours > 0) {
+            " + ${tpp.extraHours}h pregresse = ${tpp.totalHoursFormatted} / ${tpp.targetHours}h"
+        } else {
+            " / ${tpp.targetHours}h"
+        }
+        val totalLeft = "Totale: ${tpp.countedShifts} guardie • ${data.totalShiftHoursFormatted}$extraSummary"
+        val totalRight = if (data.secondaryTripsCount > 0) {
+            "${data.stats.totalInterventions} int. 118 • ${data.secondaryTripsCount} sec."
+        } else {
+            "${data.stats.totalInterventions} int. 118"
+        }
+        val rw = totalPaint.measureText(totalRight)
+        c.drawText(
+            WrappedPngRenderer.ellipsizeText(totalLeft, totalPaint, totalRect.width() - rw - 24f),
+            totalRect.left + 8f,
+            totalRect.top + 13.5f,
+            totalPaint
+        )
+        c.drawText(totalRight, totalRect.right - 8f - rw, totalRect.top + 13.5f, totalPaint)
+        p.y = totalRect.bottom + 11f
+
+        val legendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorMuted
+            textSize = 7.5f
+        }
+        c.drawText(
+            "Legenda codici: B = Bianco • V = Verde • G = Giallo • R = Rosso • N = Nero (esito)",
+            MARGIN_X,
+            p.y,
+            legendPaint
+        )
+        p.y += 10f
     }
 
     private fun drawSingleShiftSummary(
@@ -695,7 +1021,8 @@ object ReportPdfRenderer {
         top: Float,
         text: String,
         bgColor: Int,
-        textColor: Int
+        textColor: Int,
+        borderColor: Int = Color.TRANSPARENT
     ): Float {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
@@ -704,7 +1031,7 @@ object ReportPdfRenderer {
         }
         val w = (p.measureText(text) + 12f).coerceAtLeast(28f)
         val rect = RectF(left, top, left + w, top + 14f)
-        drawBox(c, rect, 3.5f, bgColor, Color.TRANSPARENT, 0f)
+        drawBox(c, rect, 3.5f, bgColor, borderColor, if (borderColor != Color.TRANSPARENT) 0.6f else 0f)
         val tw = p.measureText(text)
         c.drawText(text, rect.centerX() - tw / 2f, rect.top + 10f, p)
         return rect.right

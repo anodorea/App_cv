@@ -54,32 +54,51 @@ export function CvSegmentedTabs<T extends string>({
   onSelect: (value: T) => void;
   className?: string;
 }) {
+  const activeIdx = options.findIndex((o) => o.value === selected);
+  const count = Math.max(1, options.length);
+
   return (
     <div
-      className={`p-1 rounded-xl flex gap-1 ${className}`}
+      className={`p-1 rounded-xl ${className}`}
       style={{ backgroundColor: 'var(--cv-surface-variant)' }}
       role="tablist"
     >
-      {options.map((opt) => {
-        const active = opt.value === selected;
-        const compactClass = options.length >= 4 ? 'px-1 text-xs' : 'px-2 text-[13px]';
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onSelect(opt.value)}
-            className={`flex-1 py-2 ${compactClass} rounded-lg font-semibold transition-all whitespace-nowrap truncate`}
-            style={{
-              backgroundColor: active ? 'var(--cv-selected)' : 'transparent',
-              color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface-variant)',
-            }}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+      <div
+        className="relative grid"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 rounded-lg pointer-events-none transition-transform"
+          style={{
+            width: `${100 / count}%`,
+            transform: `translate3d(${Math.max(0, activeIdx) * 100}%, 0, 0)`,
+            opacity: activeIdx >= 0 ? 1 : 0,
+            backgroundColor: 'var(--cv-selected)',
+            transitionDuration: '250ms',
+            transitionTimingFunction: 'var(--cv-ease-ios)',
+          }}
+        />
+        {options.map((opt) => {
+          const active = opt.value === selected;
+          const compactClass = options.length >= 4 ? 'px-1 text-xs' : 'px-2 text-[13px]';
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onSelect(opt.value)}
+              className={`relative z-10 py-2 ${compactClass} rounded-lg font-semibold transition-colors duration-200 active:scale-[0.98] whitespace-nowrap truncate`}
+              style={{
+                color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface-variant)',
+              }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -151,10 +170,12 @@ export function CvBottomBar({
         <div className="relative grid grid-cols-3 items-center">
           <div
             aria-hidden="true"
-            className="absolute inset-y-0 left-0 w-1/3 rounded-full transition-transform duration-300 ease-out pointer-events-none"
+            className="absolute inset-y-0 left-0 w-1/3 rounded-full transition-transform pointer-events-none"
             style={{
               transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
               backgroundColor: 'var(--cv-dock-pill)',
+              transitionDuration: '320ms',
+              transitionTimingFunction: 'var(--cv-ease-ios)',
             }}
           />
           {items.map(({ key, label, Icon }) => {

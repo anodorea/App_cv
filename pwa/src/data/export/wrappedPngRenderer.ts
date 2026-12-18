@@ -2,7 +2,12 @@ import { getOrderedStations } from '../models.ts';
 import { formatDateIt } from '../schedule/dateUtils.ts';
 import { formatDurationMinutes } from '../schedule/nextShiftResolver.ts';
 import { squadShortLabel } from '../schedule/shiftScheduleEngine.ts';
-import { tppFormattedTotal, tppProgressFraction, tppRemainingMinutes } from '../stats/statsEngine.ts';
+import {
+  tppFormattedTotal,
+  tppOverTargetMinutes,
+  tppProgressFraction,
+  tppRemainingMinutes,
+} from '../stats/statsEngine.ts';
 import type { ReportExportData } from './reportExportModels.ts';
 
 const BASE_WIDTH = 1080;
@@ -80,7 +85,7 @@ interface BarSegment {
 }
 
 function shouldShowTppCard(data: ReportExportData): boolean {
-  return data.role.code === 'TPP' || data.tppProgress.extraHours > 0;
+  return data.role.code === 'TPP';
 }
 
 function singleShiftExtrasHeight(data: ReportExportData): number {
@@ -588,10 +593,13 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
     }
 
     const rem = tppRemainingMinutes(data.tppProgress);
+    const over = tppOverTargetMinutes(data.tppProgress);
     const sub =
-      rem === 0
-        ? 'Obiettivo 100 ore completato!'
-        : `Mancano ${formatDurationMinutes(rem)} • ${data.tppProgress.countedShifts} turni conteggiati`;
+      over > 0
+        ? `Minimo 100h superato (+${formatDurationMinutes(over)}) • ${data.tppProgress.countedShifts} guardie`
+        : rem === 0
+          ? `Minimo 100h raggiunto ✓ • ${data.tppProgress.countedShifts} guardie`
+          : `Mancano ${formatDurationMinutes(rem)} • ${data.tppProgress.countedShifts} guardie`;
     ctx.font = `400 20px ${FONT_FAMILY}`;
     ctx.fillStyle = pal.textSecondary;
     ctx.fillText(ellipsize(ctx, sub, innerW), MARGIN_X + pad, cursorY + 124);

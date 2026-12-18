@@ -2,14 +2,27 @@ import { jsPDF } from 'jspdf';
 import { formatDateIt } from '../schedule/dateUtils.ts';
 import { formatDurationMinutes } from '../schedule/nextShiftResolver.ts';
 import { squadLabel } from '../schedule/shiftScheduleEngine.ts';
-import { tppFormattedTotal, tppRemainingMinutes } from '../stats/statsEngine.ts';
+import {
+  tppFormattedTotal,
+  tppOverTargetMinutes,
+  tppRemainingMinutes,
+} from '../stats/statsEngine.ts';
 import type { ReportExportData } from './reportExportModels.ts';
 
 const PAGE_W = 210;
 const MARGIN_X = 16;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 const TOP_Y = 18;
-const BOTTOM_Y = 280;
+const BOTTOM_Y = 278;
+
+const COLOR_PRIMARY: [number, number, number] = [27, 110, 58];
+const COLOR_EMERALD: [number, number, number] = [4, 120, 87];
+const COLOR_DARK: [number, number, number] = [25, 28, 26];
+const COLOR_MUTED: [number, number, number] = [92, 105, 96];
+const COLOR_LIGHT_BG: [number, number, number] = [243, 247, 244];
+const COLOR_STRIPE_BG: [number, number, number] = [248, 250, 249];
+const COLOR_BORDER: [number, number, number] = [214, 224, 217];
+const COLOR_HEAD_BG: [number, number, number] = [225, 240, 230];
 
 const WIN_ANSI_EXTRAS = new Set<number>([
   0x0152, 0x0153, 0x0160, 0x0161, 0x0178, 0x017d, 0x017e, 0x0192, 0x02c6, 0x02dc,
@@ -53,8 +66,442 @@ export function sanitizePdfText(text: string): string {
   return out;
 }
 
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return [46, 125, 50];
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return [46, 125, 50];
+  return [r, g, b];
+}
+
+function ellipsizePdfText(doc: jsPDF, text: string, maxW: number): string {
+  const safe = sanitizePdfText(text);
+  if (!safe || doc.getTextWidth(safe) <= maxW) return safe;
+  const suffix = '...';
+  let end = safe.length;
+  while (end > 0 && doc.getTextWidth(`${safe.slice(0, end)}${suffix}`) > maxW) {
+    end -= 1;
+  }
+  return end > 0 ? `${safe.slice(0, end).trimEnd()}${suffix}` : safe.slice(0, 1);
+}
+
+function buildVolunteerMetaLine(data: ReportExportData): string {
+  const parts: string[] = [];
+  if (data.volunteerName) parts.push(data.volunteerName);
+  parts.push(squadLabel(data.squadNumber));
+  return parts.join(' • ');
+}
+
+function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
+  let y = 13;
+
+  const drawContinuationHeader = () => {
+    doc.setFillColor(...COLOR_PRIMARY);
+    doc.rect(0, 0, PAGE_W, 1.5, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...COLOR_PRIMARY);
+    doc.text(sanitizePdfText('Registro TPP'), MARGIN_X, 9);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...COLOR_MUTED);
+    const volText = ellipsizePdfText(doc, buildVolunteerMetaLine(data), 65);
+    doc.text(volText, PAGE_W - MARGIN_X, 9, { align: 'right' });
+
+    doc.setDrawColor(...COLOR_BORDER);
+    doc.setLineWidth(0.3);
+    doc.line(MARGIN_X, 11.5, PAGE_W - MARGIN_X, 11.5);
+    y = 17;
+  };
+
+  const ensureSpace = (neededMm: number, onNewPage?: () => void): boolean => {
+    if (y + neededMm > BOTTOM_Y) {
+      doc.addPage();
+      drawContinuationHeader();
+      onNewPage?.();
+      return true;
+    }
+    return false;
+  };
+
+  const drawSectionTitle = (title: string) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(...COLOR_PRIMARY);
+    doc.text(sanitizePdfText(title), MARGIN_X, y + 3.5);
+    doc.setDrawColor(...COLOR_PRIMARY);
+    doc.setLineWidth(0.4);
+    doc.line(MARGIN_X, y + 5.2, PAGE_W - MARGIN_X, y + 5.2);
+    y += 8;
+  };
+
+  const drawBadge = (
+    left: number,
+    top: number,
+    text: string,
+    bgHex: string,
+    textHex: string,
+    needsBorder: boolean
+  ) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.4);
+    const safeText = ellipsizePdfText(doc, text, 30);
+    const w = Math.max(11, doc.getTextWidth(safeText) + 4.4);
+    const h = 4.8;
+    const bg = hexToRgb(bgHex);
+    const fg = hexToRgb(textHex);
+    doc.setFillColor(...bg);
+    if (needsBorder) {
+      doc.setDrawColor(...COLOR_BORDER);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(left, top, w, h, 1.2, 1.2, 'FD');
+    } else {
+      doc.roundedRect(left, top, w, h, 1.2, 1.2, 'F');
+    }
+    doc.setTextColor(...fg);
+    doc.text(safeText, left + w / 2, top + 3.3, { align: 'center' });
+  };
+
+  // top banner
+  doc.setFillColor(...COLOR_PRIMARY);
+  doc.rect(0, 0, PAGE_W, 2.2, 'F');
+
+  const bannerH = 19;
+  doc.setFillColor(...COLOR_LIGHT_BG);
+  doc.setDrawColor(...COLOR_BORDER);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(MARGIN_X, y, CONTENT_W, bannerH, 2.5, 2.5, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(...COLOR_DARK);
+  doc.text(sanitizePdfText('Registro TPP'), MARGIN_X + 5, y + 8.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(...COLOR_MUTED);
+  const startIso = data.tppStartDateIso || data.shiftRows[0]?.dateIso || '';
+  const startLabel = startIso ? `Inizio: ${formatDateIt(startIso)}` : '';
+  const subParts = [buildVolunteerMetaLine(data), startLabel].filter(Boolean);
+  doc.text(
+    ellipsizePdfText(doc, subParts.join('  •  '), CONTENT_W - 10),
+    MARGIN_X + 5,
+    y + 14.8
+  );
+  y += bannerH + 5.5;
+
+  // section 1 tpp summary
+  ensureSpace(32);
+  drawSectionTitle('1. Riepilogo');
+
+  const tpp = data.tppProgress;
+  const kpiGap = 3.5;
+  const kpiW = (CONTENT_W - kpiGap) / 2;
+  const kpiH = 17;
+
+  const cards = [
+    {
+      label: 'ORE',
+      value: `${tppFormattedTotal(tpp)} / ${tpp.targetHours}h`,
+      sub: tpp.extraHours > 0 ? `incl. ${tpp.extraHours}h pregresse` : '',
+    },
+    {
+      label: 'GUARDIE',
+      value: `${tpp.countedShifts}`,
+      sub: '',
+    },
+  ];
+
+  cards.forEach((k, idx) => {
+    const left = MARGIN_X + idx * (kpiW + kpiGap);
+    if (idx === 0) {
+      doc.setFillColor(...COLOR_EMERALD);
+      doc.setDrawColor(...COLOR_EMERALD);
+    } else {
+      doc.setFillColor(...COLOR_LIGHT_BG);
+      doc.setDrawColor(...COLOR_BORDER);
+    }
+    doc.setLineWidth(0.3);
+    doc.roundedRect(left, y, kpiW, kpiH, 2, 2, 'FD');
+
+    const hasSub = k.sub.length > 0;
+    const labelY = hasSub ? y + 4.6 : y + 5.3;
+    const valY = hasSub ? y + 10.9 : y + 12.7;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.4);
+    doc.setTextColor(...(idx === 0 ? ([232, 255, 244] as [number, number, number]) : COLOR_MUTED));
+    doc.text(ellipsizePdfText(doc, k.label, kpiW - 6), left + 3.2, labelY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(...(idx === 0 ? ([255, 255, 255] as [number, number, number]) : COLOR_DARK));
+    doc.text(ellipsizePdfText(doc, k.value, kpiW - 6), left + 3.2, valY);
+
+    if (hasSub) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.6);
+      doc.setTextColor(232, 255, 244);
+      doc.text(ellipsizePdfText(doc, k.sub, kpiW - 6), left + 3.2, y + 14.9);
+    }
+  });
+  y += kpiH + 5.5;
+
+  // section 2 table of counted shifts and services
+  ensureSpace(24);
+  drawSectionTitle(`2. Tabella Guardie e Servizi Conteggiati (${data.shiftRows.length})`);
+
+  if (data.shiftRows.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...COLOR_MUTED);
+    doc.text(
+      sanitizePdfText('Nessuna guardia conteggiata per il tirocinio TPP.'),
+      MARGIN_X,
+      y + 4
+    );
+    y += 10;
+  } else {
+    const colWidths = [35, 22, 14, 39, 34, 34]; // sum 178mm
+    const headers = ['Data & Turno', 'Orario', 'Ore', 'Postazione', 'Andata', 'Rientro'];
+    const colX = [
+      MARGIN_X,
+      MARGIN_X + colWidths[0],
+      MARGIN_X + colWidths[0] + colWidths[1],
+      MARGIN_X + colWidths[0] + colWidths[1] + colWidths[2],
+      MARGIN_X + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3],
+      MARGIN_X + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] + colWidths[4],
+    ];
+
+    const drawTableHeader = () => {
+      const headH = 7;
+      doc.setFillColor(...COLOR_HEAD_BG);
+      doc.setDrawColor(...COLOR_BORDER);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(MARGIN_X, y, CONTENT_W, headH, 1.5, 1.5, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(...COLOR_PRIMARY);
+      headers.forEach((h, idx) => {
+        doc.text(ellipsizePdfText(doc, h, colWidths[idx] - 2), colX[idx] + 1.2, y + 4.7);
+      });
+      y += headH;
+    };
+
+    ensureSpace(17);
+    drawTableHeader();
+
+    data.shiftRows.forEach((row, shiftIdx) => {
+      const serviceCount = Math.max(1, row.services.length);
+      const firstRowH = 9.2;
+      const subRowH = 7;
+      const blockH = firstRowH + (serviceCount - 1) * subRowH;
+
+      if (serviceCount <= 8) {
+        ensureSpace(blockH, drawTableHeader);
+      }
+
+      for (let subIdx = 0; subIdx < serviceCount; subIdx++) {
+        const rowH = subIdx === 0 ? firstRowH : subRowH;
+        let continued = false;
+        if (serviceCount > 8) {
+          continued = ensureSpace(rowH, drawTableHeader);
+        }
+
+        if (shiftIdx % 2 === 1) {
+          doc.setFillColor(...COLOR_STRIPE_BG);
+          doc.rect(MARGIN_X, y, CONTENT_W, rowH, 'F');
+        }
+
+        if (subIdx === 0) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.8);
+          doc.setTextColor(...COLOR_DARK);
+          doc.text(
+            ellipsizePdfText(doc, row.dateFormatted, colWidths[0] - 2),
+            colX[0] + 1.2,
+            y + 4
+          );
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(6.9);
+          doc.setTextColor(...COLOR_MUTED);
+          doc.text(
+            ellipsizePdfText(doc, row.kindLabel, colWidths[0] - 2),
+            colX[0] + 1.2,
+            y + 7.6
+          );
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(...COLOR_DARK);
+          doc.text(
+            ellipsizePdfText(doc, `${row.startTime}-${row.endTime}`, colWidths[1] - 2),
+            colX[1] + 1.2,
+            y + 5.5
+          );
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(...COLOR_PRIMARY);
+          doc.text(
+            ellipsizePdfText(doc, row.durationFormatted, colWidths[2] - 2),
+            colX[2] + 1.2,
+            y + 5.5
+          );
+        } else if (continued) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7);
+          doc.setTextColor(...COLOR_MUTED);
+          doc.text(
+            ellipsizePdfText(doc, `${row.dateFormatted} (cont.)`, colWidths[0] - 2),
+            colX[0] + 1.2,
+            y + 4.6
+          );
+        }
+
+        const textY = subIdx === 0 ? y + 5.5 : y + 4.6;
+        const badgeTop = y + (rowH - 4.8) / 2;
+
+        if (row.services.length === 0) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.6);
+          doc.setTextColor(...COLOR_DARK);
+          doc.text(
+            ellipsizePdfText(doc, row.stationsLabel, colWidths[3] - 2),
+            colX[3] + 1.2,
+            textY
+          );
+          doc.setTextColor(...COLOR_MUTED);
+          doc.text(sanitizePdfText('Nessun servizio'), colX[4] + 1.2, textY);
+          doc.text('-', colX[5] + 2, textY);
+        } else {
+          const svc = row.services[subIdx];
+          const stationText =
+            row.services.length > 1 ? `${svc.index}. ${svc.stationLabel}` : svc.stationLabel;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(...COLOR_DARK);
+          doc.text(
+            ellipsizePdfText(doc, stationText, colWidths[3] - 2),
+            colX[3] + 1.2,
+            textY
+          );
+
+          drawBadge(
+            colX[4] + 1.2,
+            badgeTop,
+            svc.callCode,
+            svc.callBgColor,
+            svc.callTextColor,
+            svc.callNeedsBorder
+          );
+
+          if (svc.hasReturn) {
+            drawBadge(
+              colX[5] + 1.2,
+              badgeTop,
+              svc.returnCode,
+              svc.returnBgColor,
+              svc.returnTextColor,
+              svc.returnNeedsBorder
+            );
+          } else {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8);
+            doc.setTextColor(...COLOR_MUTED);
+            doc.text('-', colX[5] + 2, textY);
+          }
+        }
+
+        if (subIdx < serviceCount - 1) {
+          doc.setDrawColor(230, 237, 232);
+          doc.setLineWidth(0.18);
+          doc.line(colX[3], y + rowH, PAGE_W - MARGIN_X, y + rowH);
+        } else {
+          doc.setDrawColor(...COLOR_BORDER);
+          doc.setLineWidth(0.3);
+          doc.line(MARGIN_X, y + rowH, PAGE_W - MARGIN_X, y + rowH);
+        }
+        y += rowH;
+      }
+    });
+
+    ensureSpace(16);
+    y += 1.5;
+    const totalH = 7.2;
+    doc.setFillColor(...COLOR_HEAD_BG);
+    doc.setDrawColor(...COLOR_BORDER);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(MARGIN_X, y, CONTENT_W, totalH, 1.5, 1.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...COLOR_PRIMARY);
+    const extraSummary =
+      tpp.extraHours > 0
+        ? ` + ${tpp.extraHours}h pregresse = ${tppFormattedTotal(tpp)} / ${tpp.targetHours}h`
+        : ` / ${tpp.targetHours}h`;
+    const totalLeft = `Totale: ${tpp.countedShifts} guardie • ${data.totalShiftHoursFormatted}${extraSummary}`;
+    const totalRight =
+      data.secondaryTripsCount > 0
+        ? `${data.stats.totalInterventions} int. 118 • ${data.secondaryTripsCount} sec.`
+        : `${data.stats.totalInterventions} int. 118`;
+    const rw = doc.getTextWidth(sanitizePdfText(totalRight));
+    doc.text(
+      ellipsizePdfText(doc, totalLeft, CONTENT_W - rw - 8),
+      MARGIN_X + 3,
+      y + 4.9
+    );
+    doc.text(sanitizePdfText(totalRight), PAGE_W - MARGIN_X - 3, y + 4.9, { align: 'right' });
+    y += totalH + 4;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.4);
+    doc.setTextColor(...COLOR_MUTED);
+    doc.text(
+      sanitizePdfText(
+        'Legenda codici: B = Bianco • V = Verde • G = Giallo • R = Rosso • N = Nero (esito)'
+      ),
+      MARGIN_X,
+      y
+    );
+  }
+
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(...COLOR_BORDER);
+    doc.setLineWidth(0.28);
+    doc.line(MARGIN_X, 284, PAGE_W - MARGIN_X, 284);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(...COLOR_MUTED);
+    doc.text(
+      sanitizePdfText(
+        `Report personale offline — dati anonimi (GDPR) • Generato il ${formatDateIt(data.generatedDateIso)}`
+      ),
+      MARGIN_X,
+      289.5
+    );
+    doc.text(sanitizePdfText(`Pagina ${p} / ${totalPages}`), PAGE_W - MARGIN_X, 289.5, {
+      align: 'right',
+    });
+  }
+}
+
 export function renderReportPdfBlob(data: ReportExportData): Blob {
   const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+  if (data.scope.type === 'training') {
+    renderTrainingPdf(doc, data);
+    return doc.output('blob');
+  }
   let y = TOP_Y;
 
   const ensureSpace = (neededMm: number) => {
@@ -197,14 +644,17 @@ export function renderReportPdfBlob(data: ReportExportData): Blob {
       );
     }
 
-    if (data.role.code === 'TPP' || data.tppProgress.extraHours > 0) {
+    if (data.role.code === 'TPP') {
       drawSectionTitle('Tirocinio Pratico Protetto (100h)');
       const rem = tppRemainingMinutes(data.tppProgress);
+      const over = tppOverTargetMinutes(data.tppProgress);
       drawWrapped(
         `Avanzamento: ${tppFormattedTotal(data.tppProgress)} / ${data.tppProgress.targetHours}h` +
-          (rem === 0
-            ? ' (Obiettivo completato!)'
-            : ` — mancano ${formatDurationMinutes(rem)}`)
+          (over > 0
+            ? ` (Minimo 100h superato +${formatDurationMinutes(over)})`
+            : rem === 0
+              ? ' (Minimo 100h raggiunto)'
+              : ` — mancano ${formatDurationMinutes(rem)}`)
       );
     }
 

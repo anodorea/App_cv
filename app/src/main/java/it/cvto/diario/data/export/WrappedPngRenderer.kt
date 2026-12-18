@@ -187,7 +187,7 @@ object WrappedPngRenderer {
     }
 
     private fun shouldShowTppCard(data: ReportExportData): Boolean =
-        data.role == VolontarioRole.TPP || data.tppProgress.extraHours > 0
+        data.role == VolontarioRole.TPP
 
     private fun singleShiftExtrasHeight(single: SingleShiftReportDetails): Float {
         val hasMultiStations = single.stations.size > 1
@@ -716,7 +716,11 @@ object WrappedPngRenderer {
             "${tpp.countedShifts} guardie conteggiate"
         }
         canvas.drawText(subLine, cardRect.left + pad, cursorY + 18f, tppLabelPaint)
-        val rightStr = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
+        val rightStr = if (tpp.overTargetMinutes > 0L) {
+            "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (+${ReportExportBuilder.formatDurationMinutes(tpp.overTargetMinutes)})"
+        } else {
+            "${tpp.totalHoursFormatted} / ${tpp.targetHours}h (${(tpp.progressFraction * 100).toInt()}%)"
+        }
         canvas.drawText(rightStr, cardRect.right - pad - tppRightPaint.measureText(rightStr), cursorY + 18f, tppRightPaint)
 
         val trackRect = RectF(cardRect.left + pad, cursorY + 34f, cardRect.right - pad, cursorY + 52f)
