@@ -1,5 +1,5 @@
 import { BarChart3, Calendar, ChevronLeft, Home, Search, X } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 export type MainTabKey = 'home' | 'calendar' | 'stats';
 
@@ -99,6 +99,49 @@ export function CvSegmentedTabs<T extends string>({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+export function CvCollapsible({
+  open,
+  children,
+  className = '',
+}: {
+  open: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [shouldRender, setShouldRender] = useState(open);
+  const [visualOpen, setVisualOpen] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setShouldRender(true);
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setVisualOpen(true);
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        if (raf2) window.cancelAnimationFrame(raf2);
+      };
+    }
+
+    setVisualOpen(false);
+    const timer = window.setTimeout(() => {
+      setShouldRender(false);
+    }, 320);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [open]);
+
+  return (
+    <div className={`cv-accordion ${className}`} data-open={visualOpen ? 'true' : 'false'}>
+      <div className="cv-accordion-inner">{shouldRender ? children : null}</div>
     </div>
   );
 }

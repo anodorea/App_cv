@@ -82,7 +82,7 @@
 }
 
 :root {
-  --cv-ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+  --cv-ease-ios: cubic-bezier(0.2, 0.85, 0.25, 1);
   --sev-white-bg: #F5F5F5;
   --sev-white-fg: #263238;
   --sev-green-bg: #2E7D32;
@@ -179,7 +179,7 @@ textarea {
 @keyframes cv-page-push {
   0% {
     opacity: 0;
-    transform: translate3d(28px, 0, 0);
+    transform: translate3d(min(28vw, 120px), 0, 0);
   }
   100% {
     opacity: 1;
@@ -189,8 +189,8 @@ textarea {
 
 @keyframes cv-page-pop {
   0% {
-    opacity: 0.3;
-    transform: translate3d(-20px, 0, 0);
+    opacity: 0.2;
+    transform: translate3d(max(-22vw, -96px), 0, 0);
   }
   100% {
     opacity: 1;
@@ -200,8 +200,8 @@ textarea {
 
 @keyframes cv-tab-from-right {
   0% {
-    opacity: 0.35;
-    transform: translate3d(20px, 0, 0);
+    opacity: 0.15;
+    transform: translate3d(min(20vw, 88px), 0, 0);
   }
   100% {
     opacity: 1;
@@ -211,8 +211,8 @@ textarea {
 
 @keyframes cv-tab-from-left {
   0% {
-    opacity: 0.35;
-    transform: translate3d(-20px, 0, 0);
+    opacity: 0.15;
+    transform: translate3d(max(-20vw, -88px), 0, 0);
   }
   100% {
     opacity: 1;
@@ -220,7 +220,7 @@ textarea {
   }
 }
 
-@keyframes cv-fade-in {
+@keyframes cv-backdrop-fade {
   0% {
     opacity: 0;
   }
@@ -229,10 +229,21 @@ textarea {
   }
 }
 
+@keyframes cv-fade-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes cv-sheet-up {
   0% {
-    opacity: 0.5;
-    transform: translate3d(0, 36px, 0);
+    opacity: 0;
+    transform: translate3d(0, 72px, 0);
   }
   100% {
     opacity: 1;
@@ -243,7 +254,7 @@ textarea {
 @keyframes cv-dialog-pop {
   0% {
     opacity: 0;
-    transform: scale(0.94) translate3d(0, 10px, 0);
+    transform: scale(0.92) translate3d(0, 16px, 0);
   }
   100% {
     opacity: 1;
@@ -263,44 +274,68 @@ textarea {
 }
 
 .cv-anim-push {
-  animation: cv-page-push 260ms var(--cv-ease-ios);
+  animation: cv-page-push 320ms var(--cv-ease-ios);
 }
 
 .cv-anim-pop {
-  animation: cv-page-pop 220ms var(--cv-ease-ios);
+  animation: cv-page-pop 280ms var(--cv-ease-ios);
 }
 
 .cv-anim-tab-right {
-  animation: cv-tab-from-right 240ms var(--cv-ease-ios);
+  animation: cv-tab-from-right 280ms var(--cv-ease-ios);
 }
 
 .cv-anim-tab-left {
-  animation: cv-tab-from-left 240ms var(--cv-ease-ios);
+  animation: cv-tab-from-left 280ms var(--cv-ease-ios);
 }
 
 .cv-anim-fade {
-  animation: cv-fade-in 190ms var(--cv-ease-ios);
+  animation: cv-fade-in 240ms var(--cv-ease-ios);
 }
 
 .cv-anim-expand {
   animation: cv-expand-in 200ms var(--cv-ease-ios);
 }
 
+.cv-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 300ms var(--cv-ease-ios), opacity 220ms ease;
+}
+
+.cv-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.cv-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
 .fixed.inset-0.z-50 {
-  animation: cv-fade-in 180ms var(--cv-ease-ios);
+  animation: cv-backdrop-fade 200ms var(--cv-ease-ios);
 }
 
 .fixed.inset-0.z-50.items-end > div {
-  animation: cv-sheet-up 280ms var(--cv-ease-ios);
+  animation: cv-sheet-up 320ms var(--cv-ease-ios);
 }
 
 .fixed.inset-0.z-50.items-center > div {
-  animation: cv-dialog-pop 220ms var(--cv-ease-ios);
+  animation: cv-dialog-pop 250ms var(--cv-ease-ios);
+}
+
+@media (min-width: 640px) {
+  .fixed.inset-0.z-50.sm\:items-center > div {
+    animation: cv-dialog-pop 250ms var(--cv-ease-ios);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html,
-  body {
+  body,
+  .cv-accordion {
     transition-duration: 0.01ms;
   }
 

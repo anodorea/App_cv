@@ -25,6 +25,7 @@ import {
   type VitalReferenceItem,
 } from '../../data/catalog/vitalSignsCatalog.ts';
 import {
+  CvCollapsible,
   CvCompactTopBar,
   CvSearchField,
   CvSegmentedTabs,
@@ -239,12 +240,12 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
                       </div>
                       <ChevronDown
                         size={18}
-                        className={`shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                        className={`shrink-0 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}
                       />
                     </button>
 
-                    {isExpanded && (
-                      <div className="mt-2.5 space-y-1.5 border-t pt-2 cv-anim-expand" style={{ borderColor: 'var(--cv-border)' }}>
+                    <CvCollapsible open={isExpanded}>
+                      <div className="mt-2.5 space-y-1.5 border-t pt-2" style={{ borderColor: 'var(--cv-border)' }}>
                         {displayedFound.map((fp) => {
                           const isPatExpanded = expandedPathologies.has(fp.code);
                           return (
@@ -265,14 +266,14 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
                                 </div>
                                 <ChevronDown
                                   size={15}
-                                  className={`shrink-0 transition-transform duration-200 ${isPatExpanded ? 'rotate-180' : ''}`}
+                                  className={`shrink-0 transition-transform duration-300 ${isPatExpanded ? 'rotate-180' : ''}`}
                                   style={{ color: 'var(--cv-on-surface-variant)' }}
                                 />
                               </button>
 
-                              {isPatExpanded && (
+                              <CvCollapsible open={isPatExpanded}>
                                 <div
-                                  className="mt-1 mb-2 rounded-xl p-2.5 space-y-1 cv-anim-expand"
+                                  className="mt-1 mb-2 rounded-xl p-2.5 space-y-1"
                                   style={{ backgroundColor: 'var(--cv-surface-variant)' }}
                                 >
                                   <p
@@ -297,12 +298,12 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
                                     ))
                                   )}
                                 </div>
-                              )}
+                              </CvCollapsible>
                             </div>
                           );
                         })}
                       </div>
-                    )}
+                    </CvCollapsible>
                   </section>
                 );
               })
@@ -394,41 +395,43 @@ export function CodiciReferenceScreen({ onBack }: { onBack: () => void }) {
               onSelect={setSelectedAgeGroup}
             />
 
-            {vitalItems.length === 0 && scaleItems.length === 0 ? (
-              <p className="text-sm py-4" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Nessun parametro o scala trovata per &ldquo;{q}&rdquo;.
-              </p>
-            ) : (
-              <>
-                {vitalItems.length > 0 && (
-                  <div className="space-y-2">
-                    <p
-                      className="text-xs font-bold uppercase tracking-wider px-1"
-                      style={{ color: 'var(--cv-on-surface-variant)' }}
-                    >
-                      {VITAL_CATEGORY_LABELS.VITALS}
-                    </p>
-                    {vitalItems.map((item) => (
-                      <VitalReferenceCard key={item.id} item={item} ageGroup={selectedAgeGroup} />
-                    ))}
-                  </div>
-                )}
+            <div key={selectedAgeGroup} className="space-y-3 cv-anim-fade">
+              {vitalItems.length === 0 && scaleItems.length === 0 ? (
+                <p className="text-sm py-4" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                  Nessun parametro o scala trovata per &ldquo;{q}&rdquo;.
+                </p>
+              ) : (
+                <>
+                  {vitalItems.length > 0 && (
+                    <div className="space-y-2">
+                      <p
+                        className="text-xs font-bold uppercase tracking-wider px-1"
+                        style={{ color: 'var(--cv-on-surface-variant)' }}
+                      >
+                        {VITAL_CATEGORY_LABELS.VITALS}
+                      </p>
+                      {vitalItems.map((item) => (
+                        <VitalReferenceCard key={item.id} item={item} ageGroup={selectedAgeGroup} />
+                      ))}
+                    </div>
+                  )}
 
-                {scaleItems.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    <p
-                      className="text-xs font-bold uppercase tracking-wider px-1"
-                      style={{ color: 'var(--cv-on-surface-variant)' }}
-                    >
-                      {VITAL_CATEGORY_LABELS.SCALES}
-                    </p>
-                    {scaleItems.map((item) => (
-                      <VitalReferenceCard key={item.id} item={item} ageGroup={selectedAgeGroup} />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+                  {scaleItems.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <p
+                        className="text-xs font-bold uppercase tracking-wider px-1"
+                        style={{ color: 'var(--cv-on-surface-variant)' }}
+                      >
+                        {VITAL_CATEGORY_LABELS.SCALES}
+                      </p>
+                      {scaleItems.map((item) => (
+                        <VitalReferenceCard key={item.id} item={item} ageGroup={selectedAgeGroup} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>

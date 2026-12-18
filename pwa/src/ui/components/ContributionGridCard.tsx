@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   getEmergencyInterventions,
   getEventLocation,
@@ -29,7 +29,7 @@ import {
   pastelGridBgColor,
   serviceBucketColor,
 } from '../themeColors.ts';
-import { ShiftColorBox } from './CvComponents.tsx';
+import { CvCollapsible, ShiftColorBox } from './CvComponents.tsx';
 
 interface ShiftSquareItem {
   key: string;
@@ -132,6 +132,10 @@ export function ContributionGridCard({
     () => shiftSquares.find((s) => s.key === selectedKey) ?? null,
     [shiftSquares, selectedKey]
   );
+  const [renderedItem, setRenderedItem] = useState<ShiftSquareItem | null>(selectedItem);
+  useEffect(() => {
+    if (selectedItem) setRenderedItem(selectedItem);
+  }, [selectedItem]);
 
   const periodLabel =
     HOME_SUMMARY_PERIOD_OPTIONS.find((p) => p.code === period)?.label ?? 'Totale';
@@ -216,42 +220,80 @@ export function ContributionGridCard({
         />
       </div>
 
-      {selectedItem && (
-        <div
-          key={selectedItem.key}
-          className="mt-3 rounded-xl p-3 border space-y-2.5 cv-anim-expand"
-          style={{
-            backgroundColor: 'var(--cv-surface-variant)',
-            borderColor: 'var(--cv-border)',
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold">{formatShortDayIt(selectedItem.dateIso)}</span>
-            <button
-              type="button"
-              onClick={() => setSelectedKey(null)}
-              className="text-xs font-semibold px-2 py-1 rounded-lg"
-              style={{ color: 'var(--cv-primary)' }}
-            >
-              Chiudi
-            </button>
-          </div>
+      <CvCollapsible open={selectedItem !== null}>
+        {renderedItem && (
+          <div
+            key={renderedItem.key}
+            className="mt-3 rounded-xl p-3 border space-y-2.5 cv-anim-fade"
+            style={{
+              backgroundColor: 'var(--cv-surface-variant)',
+              borderColor: 'var(--cv-border)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">{formatShortDayIt(renderedItem.dateIso)}</span>
+              <button
+                type="button"
+                onClick={() => setSelectedKey(null)}
+                className="text-xs font-semibold px-2 py-1 rounded-lg"
+                style={{ color: 'var(--cv-primary)' }}
+              >
+                Chiudi
+              </button>
+            </div>
 
-          {selectedItem.savedShifts.length > 0 ? (
-            <div className="space-y-3">
-              {selectedItem.savedShifts.map((bundle, idx) => {
-                if (isAssistenzaShift(bundle)) {
-                  const stCode = getOrderedStations(bundle)[0]?.stationCode ?? '';
-                  const loc = getEventLocation(bundle);
+            {renderedItem.savedShifts.length > 0 ? (
+              <div className="space-y-3">
+                {renderedItem.savedShifts.map((bundle, idx) => {
+                  if (isAssistenzaShift(bundle)) {
+                    const stCode = getOrderedStations(bundle)[0]?.stationCode ?? '';
+                    const loc = getEventLocation(bundle);
+                    return (
+                      <div key={bundle.shift.id ?? idx} className="space-y-1.5">
+                        <p className="text-xs font-medium">
+                          Assistenza • {getEventName(bundle) || 'Evento'}
+                        </p>
+                        <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                          {bundle.shift.startTime} – {bundle.shift.endTime}
+                          {stCode ? ` • Postazione ${stCode}` : ''}
+                          {loc ? ` • ${loc}` : ''}
+                        </p>
+                        {bundle.shift.id !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSavedShift(bundle.shift.id!)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-semibold"
+                            style={{
+                              backgroundColor: 'var(--cv-primary)',
+                              color: 'var(--cv-on-primary)',
+                            }}
+                          >
+                            Apri dettaglio
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  const orderedStations = getOrderedStations(bundle);
+                  const stationsText =
+                    orderedStations.length === 0
+                      ? 'Nessuna postazione assegnata'
+                      : orderedStations
+                          .map((s) => `${s.stationCode} (${s.vehicleType}${s.checklistDone ? ' ✓' : ''})`)
+                          .join(' → ');
+                  const countLabel = isOnlySecondari(bundle)
+                    ? `${getSecondaryTrips(bundle).length} uscite`
+                    : `${getEmergencyInterventions(bundle).length} interventi`;
+
                   return (
                     <div key={bundle.shift.id ?? idx} className="space-y-1.5">
                       <p className="text-xs font-medium">
-                        Assistenza • {getEventName(bundle) || 'Evento'}
+                        {SHIFT_KIND_LABELS[shiftKindFromCode(bundle.shift.kind)]} •{' '}
+                        {shiftStatusLabel(bundle.shift.status)}
                       </p>
                       <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                        {bundle.shift.startTime} – {bundle.shift.endTime}
-                        {stCode ? ` • Postazione ${stCode}` : ''}
-                        {loc ? ` • ${loc}` : ''}
+                        {stationsText} • {countLabel}
                       </p>
                       {bundle.shift.id !== undefined && (
                         <button
@@ -263,79 +305,43 @@ export function ContributionGridCard({
                             color: 'var(--cv-on-primary)',
                           }}
                         >
-                          Apri dettaglio
+                          Apri dettaglio guardia
                         </button>
                       )}
                     </div>
                   );
-                }
-
-                const orderedStations = getOrderedStations(bundle);
-                const stationsText =
-                  orderedStations.length === 0
-                    ? 'Nessuna postazione assegnata'
-                    : orderedStations
-                        .map((s) => `${s.stationCode} (${s.vehicleType}${s.checklistDone ? ' ✓' : ''})`)
-                        .join(' → ');
-                const countLabel = isOnlySecondari(bundle)
-                  ? `${getSecondaryTrips(bundle).length} uscite`
-                  : `${getEmergencyInterventions(bundle).length} interventi`;
-
-                return (
-                  <div key={bundle.shift.id ?? idx} className="space-y-1.5">
-                    <p className="text-xs font-medium">
-                      {SHIFT_KIND_LABELS[shiftKindFromCode(bundle.shift.kind)]} •{' '}
-                      {shiftStatusLabel(bundle.shift.status)}
-                    </p>
-                    <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                      {stationsText} • {countLabel}
-                    </p>
-                    {bundle.shift.id !== undefined && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSavedShift(bundle.shift.id!)}
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold"
-                        style={{
-                          backgroundColor: 'var(--cv-primary)',
-                          color: 'var(--cv-on-primary)',
-                        }}
-                      >
-                        Apri dettaglio guardia
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            selectedItem.autoScheduled && (
-              <div className="space-y-2">
-                <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                  {SHIFT_KIND_LABELS[selectedItem.autoScheduled.kind]} — non ancora segnata
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenOrCreateScheduled(
-                      selectedItem.dateIso,
-                      selectedItem.autoScheduled!.kind,
-                      selectedItem.autoScheduled!.startTime,
-                      selectedItem.autoScheduled!.endTime
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold"
-                  style={{
-                    backgroundColor: 'var(--cv-primary)',
-                    color: 'var(--cv-on-primary)',
-                  }}
-                >
-                  Segna postazione / assenza
-                </button>
+                })}
               </div>
-            )
-          )}
-        </div>
-      )}
+            ) : (
+              renderedItem.autoScheduled && (
+                <div className="space-y-2">
+                  <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                    {SHIFT_KIND_LABELS[renderedItem.autoScheduled.kind]} — non ancora segnata
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenOrCreateScheduled(
+                        renderedItem.dateIso,
+                        renderedItem.autoScheduled!.kind,
+                        renderedItem.autoScheduled!.startTime,
+                        renderedItem.autoScheduled!.endTime
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold"
+                    style={{
+                      backgroundColor: 'var(--cv-primary)',
+                      color: 'var(--cv-on-primary)',
+                    }}
+                  >
+                    Segna postazione / assenza
+                  </button>
+                </div>
+              )
+            )}
+          </div>
+        )}
+      </CvCollapsible>
     </section>
   );
 }

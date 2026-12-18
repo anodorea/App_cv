@@ -56,7 +56,7 @@ import {
 } from '../../data/schedule/dateUtils.ts';
 import { SHIFT_KIND_LABELS, shiftKindFromCode } from '../../data/schedule/shiftScheduleEngine.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
-import { CvCompactTopBar } from '../components/CvComponents.tsx';
+import { CvCollapsible, CvCompactTopBar } from '../components/CvComponents.tsx';
 import { ExportReportDialog } from '../components/ExportReportDialog.tsx';
 import {
   COLOR_ASSISTENZA_VIOLET,
@@ -875,14 +875,14 @@ function InterventionSummaryCard({
 
         <ChevronDown
           size={18}
-          className={`shrink-0 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+          className={`shrink-0 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}
           style={{ color: 'var(--cv-on-surface-variant)' }}
         />
       </button>
 
-      {expanded && (
+      <CvCollapsible open={expanded}>
         <div
-          className="mt-2.5 pt-2.5 border-t space-y-1.5 text-xs cv-anim-expand"
+          className="mt-2.5 pt-2.5 border-t space-y-1.5 text-xs"
           style={{ borderColor: 'var(--cv-border)' }}
         >
           {loc && (
@@ -923,7 +923,7 @@ function InterventionSummaryCard({
             </button>
           </div>
         </div>
-      )}
+      </CvCollapsible>
     </div>
   );
 }
