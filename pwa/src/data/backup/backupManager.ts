@@ -12,6 +12,7 @@ import {
   replaceAllFromBackup,
 } from '../db/cvRepository.ts';
 import { normalizeGearState, type GearTrackerState } from '../gear/gearTracker.ts';
+import { sanitizeTppEvaluation, type TppEvaluation } from '../tpp/tppEvaluation.ts';
 import {
   appThemeModeFromCode,
   getOrderedInterventions,
@@ -68,6 +69,7 @@ export interface ShiftBackup {
   status: string;
   supportSquad: string;
   notes: string;
+  tppEvaluation?: TppEvaluation | null;
   stations: StationBackup[];
   interventions: InterventionBackup[];
 }
@@ -157,6 +159,7 @@ export function buildBackupPayload(params: {
       status: bundle.shift.status,
       supportSquad: bundle.shift.supportSquad,
       notes: bundle.shift.notes,
+      tppEvaluation: sanitizeTppEvaluation(bundle.shift.tppEvaluation),
       stations: getOrderedStations(bundle).map((s) => ({
         stationCode: s.stationCode,
         vehicleType: String(s.vehicleType),
@@ -320,6 +323,7 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
       status: shiftStatusFromCode(asString(s.status, 'PROGRAMMATA')),
       supportSquad: asString(s.supportSquad).trim(),
       notes: asString(s.notes).trim(),
+      tppEvaluation: sanitizeTppEvaluation(s.tppEvaluation),
       stations: rawStations
         .map((st, idx) => {
           if (!isPlainObject(st)) {
@@ -488,6 +492,7 @@ export function payloadToAppModels(
       status: sb.status,
       supportSquad: sb.supportSquad,
       notes: sb.notes,
+      tppEvaluation: sanitizeTppEvaluation(sb.tppEvaluation),
     },
     stations: sb.stations.map((st, idx) => ({
       shiftId: 0,

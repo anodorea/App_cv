@@ -339,6 +339,13 @@ fun ExportReportDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (data.tppEvaluationOverview != null) {
+                                    Text(
+                                        text = "• Riepilogo valutazioni TPP (media, distribuzione O/B/A/I e tabella guardie)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             } else {
                                 Text(
                                     text = "• Riepilogo guardie, ore di servizio e ripartizione Base / Avanzata / Secondari / Assistenze",

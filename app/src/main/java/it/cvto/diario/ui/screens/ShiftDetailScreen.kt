@@ -69,6 +69,7 @@ import it.cvto.diario.data.catalog.CvTorinoCatalog
 import it.cvto.diario.data.catalog.LocationCode
 import it.cvto.diario.data.catalog.ReturnOutcomeCode
 import it.cvto.diario.data.catalog.SeverityCode
+import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.db.CustomEquipmentEntity
 import it.cvto.diario.data.db.InterventionEntity
 import it.cvto.diario.data.db.ShiftStationEntity
@@ -80,9 +81,15 @@ import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.data.tpp.TppEvaluation
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.ExportReportDialog
+import it.cvto.diario.ui.components.TppEvaluationEditorDialog
+import it.cvto.diario.ui.components.TppEvaluationMatrixPreview
+import it.cvto.diario.ui.components.TppEvaluationSummaryChip
+import it.cvto.diario.ui.components.TppSheetPhotoViewerDialog
+import it.cvto.diario.ui.components.TppSheetScannerDialog
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.ColorAssistenzaViolet
 import it.cvto.diario.ui.theme.ColorSecondariGreen
@@ -114,12 +121,16 @@ fun ShiftDetailScreen(
     onAddSecondaryTrip: () -> Unit,
     onEditIntervention: (Long) -> Unit,
     onDeleteIntervention: (InterventionEntity) -> Unit,
+    onSaveTppEvaluation: (it.cvto.diario.data.db.ShiftEntity, TppEvaluation?, String?, Boolean) -> Unit = { _, _, _, _ -> },
     settings: AppSettings = AppSettings(),
     tppProgress: TppProgressUi = TppProgressUi(),
     customEquipment: List<CustomEquipmentEntity> = emptyList(),
     isDarkTheme: Boolean = false
 ) {
     var showDeleteShiftConfirm by remember { mutableStateOf(false) }
+    var showTppEditor by remember { mutableStateOf(false) }
+    var showTppScanner by remember { mutableStateOf(false) }
+    var showTppPhotoViewer by remember { mutableStateOf(false) }
     var exportData by remember { mutableStateOf<ReportExportData?>(null) }
 
     if (bundle == null) {
@@ -456,11 +467,56 @@ fun ShiftDetailScreen(
                             }
                         }
 
-                        Text(
-                            text = "Orario: ${shift.startTime} – ${shift.endTime}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        var roleMenuExpanded by remember { mutableStateOf(false) }
+                        val currentRole = VolontarioRole.fromCode(shift.role)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Orario: ${shift.startTime} – ${shift.endTime}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (currentRole == VolontarioRole.TPP) {
+                                        CvGreenSelected.copy(alpha = 0.16f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    modifier = Modifier.clickable { roleMenuExpanded = true }
+                                ) {
+                                    Text(
+                                        text = "Qualifica: ${currentRole.shortLabel}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (currentRole == VolontarioRole.TPP) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = roleMenuExpanded,
+                                    onDismissRequest = { roleMenuExpanded = false }
+                                ) {
+                                    VolontarioRole.entries.forEach { roleOpt ->
+                                        DropdownMenuItem(
+                                            text = { Text(roleOpt.label) },
+                                            onClick = {
+                                                roleMenuExpanded = false
+                                                onUpdateShift(shift.copy(role = roleOpt.code))
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -759,6 +815,86 @@ fun ShiftDetailScreen(
             }
             }
 
+            if (bundle.isTppShift) {
+                item(key = "tpp_evaluation_card") {
+                    val eval = bundle.tppEvaluation
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        tonalElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(cvSpring())
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Valutazione TPP",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                TppEvaluationSummaryChip(evaluation = eval)
+                            }
+
+                            if (eval != null && !eval.isEmpty) {
+                                TppEvaluationMatrixPreview(
+                                    evaluation = eval,
+                                    photoPath = shift.tppSheetPhotoPath,
+                                    onViewPhoto = { showTppPhotoViewer = true }
+                                )
+                            } else {
+                                Text(
+                                    text = "Nessuna valutazione inserita per questa guardia.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (shift.tppSheetPhotoPath.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { showTppPhotoViewer = true },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Vedi scheda")
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showTppScanner = true },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Text("Scansiona", maxLines = 1)
+                                }
+                                Button(
+                                    onClick = { showTppEditor = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CvGreenSelected,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = if (eval != null && !eval.isEmpty) "Modifica" else "Compila",
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
@@ -782,6 +918,44 @@ fun ShiftDetailScreen(
                 TextButton(onClick = { showDeleteShiftConfirm = false }) {
                     Text("Annulla")
                 }
+            }
+        )
+    }
+
+    if (showTppEditor) {
+        TppEvaluationEditorDialog(
+            initialEvaluation = bundle.tppEvaluation,
+            shiftLabel = "$formattedDate • ${ShiftKind.fromCode(shift.kind).label}",
+            onDismiss = { showTppEditor = false },
+            onSave = { updated ->
+                onSaveTppEvaluation(shift, updated, null, false)
+                showTppEditor = false
+            },
+            onDelete = {
+                onSaveTppEvaluation(shift, null, null, false)
+                showTppEditor = false
+            }
+        )
+    }
+
+    if (showTppScanner) {
+        TppSheetScannerDialog(
+            fixedShift = bundle,
+            onDismiss = { showTppScanner = false },
+            onConfirm = { targetShift, evaluation, savedPhotoPath ->
+                onSaveTppEvaluation(targetShift.shift, evaluation, savedPhotoPath, false)
+                showTppScanner = false
+            }
+        )
+    }
+
+    if (showTppPhotoViewer && shift.tppSheetPhotoPath.isNotBlank()) {
+        TppSheetPhotoViewerDialog(
+            photoPath = shift.tppSheetPhotoPath,
+            onDismiss = { showTppPhotoViewer = false },
+            onDeletePhoto = {
+                onSaveTppEvaluation(shift, bundle.tppEvaluation, null, true)
+                showTppPhotoViewer = false
             }
         )
     }

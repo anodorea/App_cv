@@ -71,6 +71,7 @@ import it.cvto.diario.ui.screens.OnboardingScreen
 import it.cvto.diario.ui.screens.SettingsScreen
 import it.cvto.diario.ui.screens.ShiftDetailScreen
 import it.cvto.diario.ui.screens.StatsScreen
+import it.cvto.diario.ui.screens.TppScreen
 import it.cvto.diario.ui.screens.WalletScreen
 import it.cvto.diario.ui.theme.DiarioCvTheme
 import it.cvto.diario.ui.viewmodel.AppThemeMode
@@ -297,6 +298,9 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                         },
                                         onOpenSettings = {
                                             navController.navigate(AppRoute.Settings.route)
+                                        },
+                                        onOpenTpp = {
+                                            navController.navigate(AppRoute.Tpp.route)
                                         }
                                     )
 
@@ -384,11 +388,27 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 onUpdatePreShiftNotifications = viewModel::updatePreShiftNotifications,
                                 onUpdateExpiryNotifications = viewModel::updateExpiryNotifications,
                                 onOpenTessere = { navController.navigate(AppRoute.Wallet.route) },
+                                onOpenTpp = { navController.navigate(AppRoute.Tpp.route) },
                                 onOpenGearTracker = { navController.navigate(AppRoute.GearTracker.route) },
                                 onOpenInfo = { navController.navigate(AppRoute.Info.route) },
                                 onExportBackup = viewModel::exportBackupJson,
                                 onImportBackup = viewModel::importBackupJson,
                                 isDarkTheme = isDarkTheme
+                            )
+                        }
+                    }
+
+                    composable(route = AppRoute.Tpp.route) { entry ->
+                        ScreenContainer(reserveBottomBar = false) {
+                            TppScreen(
+                                state = uiState,
+                                isDarkTheme = isDarkTheme,
+                                onBack = { safePopBackStack(entry) },
+                                onOpenShift = { shiftId ->
+                                    navController.navigate(AppRoute.ShiftDetail.build(shiftId))
+                                },
+                                onUpdateTppConfig = viewModel::updateTppConfig,
+                                onSaveTppEvaluation = viewModel::saveTppEvaluation
                             )
                         }
                     }
@@ -461,6 +481,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                     navController.navigate(AppRoute.InterventionForm.buildEdit(shiftId, ivId))
                                 },
                                 onDeleteIntervention = viewModel::deleteIntervention,
+                                onSaveTppEvaluation = viewModel::saveTppEvaluation,
                                 settings = uiState.settings,
                                 tppProgress = uiState.tppProgress,
                                 customEquipment = uiState.customEquipment,

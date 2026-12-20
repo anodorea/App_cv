@@ -7,7 +7,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 import it.cvto.diario.data.catalog.VehicleType
+import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.schedule.ShiftKind
+import it.cvto.diario.data.tpp.TppEvaluation
+import it.cvto.diario.data.tpp.TppEvaluationCodec
 
 const val SECONDARY_TRIP_SEVERITY = "SECONDARIO"
 
@@ -66,7 +69,9 @@ data class ShiftEntity(
     val role: String,
     val status: String,
     val supportSquad: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val tppEvaluationJson: String = "",
+    val tppSheetPhotoPath: String = ""
 )
 
 @Entity(
@@ -166,6 +171,12 @@ data class ShiftWithDetails(
 
     val isAssistenza: Boolean
         get() = shift.kind == ShiftKind.ASSISTENZA.code
+
+    val isTppShift: Boolean
+        get() = !isAssistenza && VolontarioRole.fromCode(shift.role) == VolontarioRole.TPP
+
+    val tppEvaluation: TppEvaluation?
+        get() = TppEvaluationCodec.decodeFromJson(shift.tppEvaluationJson)
 
     val eventName: String
         get() = if (isAssistenza) shift.supportSquad else ""

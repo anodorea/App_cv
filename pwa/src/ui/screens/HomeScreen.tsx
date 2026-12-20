@@ -113,6 +113,7 @@ export function HomeScreen({
   onOpenCodiciReference,
   onOpenStats,
   onOpenSettings,
+  onOpenTpp,
 }: {
   settings: AppSettings;
   shiftsByDate: Map<IsoDate, ShiftWithDetails[]>;
@@ -136,6 +137,7 @@ export function HomeScreen({
   onOpenCodiciReference: () => void;
   onOpenStats: () => void;
   onOpenSettings: () => void;
+  onOpenTpp: () => void;
 }) {
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -331,7 +333,7 @@ export function HomeScreen({
   const tppTile = isTppRole ? (
     <button
       type="button"
-      onClick={onOpenSettings}
+      onClick={onOpenTpp}
       className="w-full text-left rounded-2xl p-3.5 border space-y-2 transition-transform active:scale-[0.99]"
       style={{
         backgroundColor: 'var(--cv-surface)',

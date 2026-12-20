@@ -121,6 +121,7 @@ fun HomeScreen(
     onOpenCodiciReference: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTpp: () -> Unit = onOpenSettings,
     modifier: Modifier = Modifier
 ) {
     val today = state.currentDate
@@ -398,7 +399,7 @@ fun HomeScreen(
             item(key = "home_tpp_progress") {
                 HomeTppProgressTile(
                     tpp = state.tppProgress,
-                    onClick = onOpenSettings
+                    onClick = onOpenTpp
                 )
             }
         }

@@ -31,6 +31,8 @@ import it.cvto.diario.data.gear.GearTrackerStore
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.data.tpp.TppEvaluation
+import it.cvto.diario.data.tpp.TppEvaluationCodec
 import it.cvto.diario.notifications.ShiftReminderManager
 import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.widget.NextShiftWidgetProvider
@@ -349,17 +351,12 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
                         today = today
                     )
                 }
-                val isTppRole = VolontarioRole.fromCode(base.settings.defaultRole) == VolontarioRole.TPP
-                val effectiveTpp = if (isTppRole) {
-                    computeTppProgress(
-                        shifts = base.shifts,
-                        extraHours = base.settings.tppExtraHours,
-                        startDateIso = base.settings.tppStartDateIso,
-                        now = now
-                    )
-                } else {
-                    TppProgressUi(extraHours = base.settings.tppExtraHours, targetHours = 100)
-                }
+                val effectiveTpp = computeTppProgress(
+                    shifts = base.shifts,
+                    extraHours = base.settings.tppExtraHours,
+                    startDateIso = base.settings.tppStartDateIso,
+                    now = now
+                )
 
                 emit(
                     DiarioUiState(
@@ -541,8 +538,42 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteShift(shift: ShiftEntity, onDeleted: () -> Unit = {}) {
         viewModelScope.launch {
+            val oldPhotoPath = shift.tppSheetPhotoPath.trim()
             dao.deleteShift(shift)
+            if (oldPhotoPath.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    runCatching { File(oldPhotoPath).delete() }
+                }
+            }
             onDeleted()
+        }
+    }
+
+    fun saveTppEvaluation(
+        shift: ShiftEntity,
+        evaluation: TppEvaluation?,
+        newPhotoPath: String? = null,
+        removePhoto: Boolean = false
+    ) {
+        viewModelScope.launch {
+            val oldPhotoPath = shift.tppSheetPhotoPath.trim()
+            val encodedEval = TppEvaluationCodec.encodeToJson(evaluation)
+            val nextPhotoPath = when {
+                removePhoto -> ""
+                !newPhotoPath.isNullOrBlank() -> newPhotoPath.trim()
+                else -> oldPhotoPath
+            }
+            dao.updateShift(
+                shift.copy(
+                    tppEvaluationJson = encodedEval,
+                    tppSheetPhotoPath = nextPhotoPath
+                )
+            )
+            if (oldPhotoPath.isNotEmpty() && oldPhotoPath != nextPhotoPath) {
+                withContext(Dispatchers.IO) {
+                    runCatching { File(oldPhotoPath).delete() }
+                }
+            }
         }
     }
 
@@ -1098,11 +1129,14 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
 
             dao.replaceAllFromBackup(models.shifts, models.customEquipment, models.walletCards)
 
-            // drop orphan wallet photos
-            val photosDir = File(getApplication<Application>().filesDir, "wallet_photos")
-            if (photosDir.exists()) {
-                photosDir.listFiles()?.forEach { file ->
-                    if (file.isFile) runCatching { file.delete() }
+            // drop orphan wallet photos and tpp sheets
+            val appFilesDir = getApplication<Application>().filesDir
+            for (dirName in listOf("wallet_photos", "tpp_sheets")) {
+                val dir = File(appFilesDir, dirName)
+                if (dir.exists()) {
+                    dir.listFiles()?.forEach { file ->
+                        if (file.isFile) runCatching { file.delete() }
+                    }
                 }
             }
 
@@ -1241,6 +1275,28 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         private const val KEY_TPP_START_DATE_ISO = "tpp_start_date_iso"
         private const val KEY_HOME_SUMMARY_PERIOD = "home_summary_period"
 
+        fun filterTppShiftsForList(
+            shifts: List<ShiftWithDetails>,
+            startDateIso: String
+        ): List<ShiftWithDetails> {
+            val startFilter = startDateIso.takeIf { it.isNotBlank() }?.let {
+                runCatching { LocalDate.parse(it) }.getOrNull()
+            }
+            return shifts
+                .filter { bundle ->
+                    if (bundle.isAssistenza) return@filter false
+                    if (VolontarioRole.fromCode(bundle.shift.role) != VolontarioRole.TPP) return@filter false
+                    val d = runCatching { LocalDate.parse(bundle.shift.dateIso) }.getOrNull() ?: return@filter false
+                    if (startFilter != null && d.isBefore(startFilter)) return@filter false
+                    true
+                }
+                .sortedWith(
+                    compareByDescending<ShiftWithDetails> { it.shift.dateIso }
+                        .thenByDescending { it.shift.startTime }
+                        .thenByDescending { it.shift.id }
+                )
+        }
+
         fun filterTppCountedShifts(
             shifts: List<ShiftWithDetails>,
             startDateIso: String,
@@ -1253,6 +1309,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             val timeFmt = ShiftScheduleEngine.timeFormatter
             return shifts.filter { bundle ->
                 if (bundle.isAssistenza || bundle.shift.status == ShiftStatus.SALTATA.code) return@filter false
+                if (VolontarioRole.fromCode(bundle.shift.role) != VolontarioRole.TPP) return@filter false
                 val d = runCatching { LocalDate.parse(bundle.shift.dateIso) }.getOrNull() ?: return@filter false
                 if (d.isAfter(today)) return@filter false
                 if (startFilter != null && d.isBefore(startFilter)) return@filter false

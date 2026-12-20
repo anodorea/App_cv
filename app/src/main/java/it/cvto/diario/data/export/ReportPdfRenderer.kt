@@ -8,6 +8,8 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.data.tpp.TppArea
+import it.cvto.diario.data.tpp.TppGrade
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -49,6 +51,7 @@ object ReportPdfRenderer {
                 } else if (data.scope == ReportScope.Training) {
                     drawTrainingSummary(p, data)
                     drawTrainingShiftsTable(p, data)
+                    drawTrainingEvaluationsSection(p, data)
                 } else {
                     drawOperationalSummary(p, data)
                     val showTpp = data.role == VolontarioRole.TPP
@@ -651,8 +654,13 @@ object ReportPdfRenderer {
                         rowRect.top + 11.5f,
                         boldDatePaint
                     )
+                    val kindWithEval = if (row.tppEvaluationSummary.isNotBlank()) {
+                        "${row.kindLabel} • Valut. ${row.tppEvaluationSummary}"
+                    } else {
+                        row.kindLabel
+                    }
                     c.drawText(
-                        WrappedPngRenderer.ellipsizeText(row.kindLabel, kindPaint, colWidths[0] - 6f),
+                        WrappedPngRenderer.ellipsizeText(kindWithEval, kindPaint, colWidths[0] - 6f),
                         col0X + 3f,
                         rowRect.top + 21.5f,
                         kindPaint
@@ -774,6 +782,165 @@ object ReportPdfRenderer {
             legendPaint
         )
         p.y += 10f
+    }
+
+    private fun drawTrainingEvaluationsSection(p: PdfPaginator, data: ReportExportData) {
+        val overview = data.tppEvaluationOverview ?: return
+        val evaluatedRows = data.shiftRows.filter { (it.tppEvaluation?.filledCount ?: 0) > 0 }
+        if (evaluatedRows.isEmpty()) return
+
+        if (p.y > TOP_Y) p.y += 6f
+        p.ensureSpace(120f)
+        drawSectionTitle(p, "Riepilogo Valutazioni TPP")
+
+        val c0 = p.canvas
+        val summaryRect = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 22f)
+        drawBox(c0, summaryRect, 5f, colorLightBg, colorBorder, 0.8f)
+        val sumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorDark
+            textSize = 8.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val avgText = overview.overallAverage?.let {
+            String.format(Locale.ITALIAN, "%.1f", it)
+        } ?: "—"
+        val distText = buildList {
+            if (overview.countO > 0) add("${overview.countO} O")
+            if (overview.countB > 0) add("${overview.countB} B")
+            if (overview.countA > 0) add("${overview.countA} A")
+            if (overview.countI > 0) add("${overview.countI} I")
+        }.joinToString(" · ")
+        val leftSummary = "${overview.evaluatedShifts} / ${overview.totalShifts} guardie valutate  •  Media: $avgText"
+        c0.drawText(leftSummary, summaryRect.left + 8f, summaryRect.top + 14f, sumPaint)
+        if (distText.isNotBlank()) {
+            val dw = sumPaint.measureText(distText)
+            c0.drawText(distText, summaryRect.right - 8f - dw, summaryRect.top + 14f, sumPaint)
+        }
+        p.y = summaryRect.bottom + 8f
+
+        val gap = 7f
+        val boxW = (CONTENT_W - gap * 3f) / 4f
+        val boxH = 38f
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorMuted
+            textSize = 7.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorPrimary
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        TppArea.entries.forEachIndexed { idx, area ->
+            val left = MARGIN_X + idx * (boxW + gap)
+            val rect = RectF(left, p.y, left + boxW, p.y + boxH)
+            drawBox(c0, rect, 5f, Color.WHITE, colorBorder, 0.8f)
+            val areaAvg = overview.areaAverages[area]
+            val valStr = if (areaAvg != null) {
+                "${TppGrade.fromScore(areaAvg).code} (${String.format(Locale.ITALIAN, "%.1f", areaAvg)})"
+            } else {
+                "—"
+            }
+            c0.drawText(
+                WrappedPngRenderer.ellipsizeText(area.shortLabel, labelPaint, boxW - 10f),
+                left + 6f,
+                rect.top + 13f,
+                labelPaint
+            )
+            c0.drawText(
+                WrappedPngRenderer.ellipsizeText(valStr, valPaint, boxW - 10f),
+                left + 6f,
+                rect.top + 29f,
+                valPaint
+            )
+        }
+        p.y += boxH + 10f
+
+        val colW = floatArrayOf(82f, 95f, 95f, 95f, 95f, 61f)
+        val headers = arrayOf("Data", "Valut. sogg.", "Manovre", "Gestione", "Coord.", "Media")
+        val drawEvalHeader: () -> Unit = {
+            val c = p.canvas
+            val hr = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + 18f)
+            drawBox(c, hr, 3f, colorTableHeadBg, colorBorder, 0.6f)
+            val hp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = colorDark
+                textSize = 7.6f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            var x = MARGIN_X
+            headers.forEachIndexed { i, h ->
+                c.drawText(h, x + 3f, hr.top + 12f, hp)
+                x += colW[i]
+            }
+            p.y = hr.bottom
+        }
+
+        p.ensureSpace(40f)
+        drawEvalHeader()
+
+        val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorDark
+            textSize = 7.8f
+        }
+        val boldRowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorDark
+            textSize = 7.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorBorder
+            strokeWidth = 0.5f
+        }
+
+        evaluatedRows.forEachIndexed { idx, row ->
+            val eval = row.tppEvaluation ?: return@forEachIndexed
+            val rowH = 18f
+            p.ensureSpace(rowH, onNewPage = drawEvalHeader)
+            val c = p.canvas
+            val rr = RectF(MARGIN_X, p.y, PAGE_WIDTH - MARGIN_X, p.y + rowH)
+            if (idx % 2 == 1) {
+                drawBox(c, rr, 0f, colorStripeBg, Color.TRANSPARENT, 0f)
+            }
+            var x = MARGIN_X
+            c.drawText(
+                WrappedPngRenderer.ellipsizeText(row.dateFormatted, boldRowPaint, colW[0] - 4f),
+                x + 3f,
+                rr.top + 12f,
+                boldRowPaint
+            )
+            x += colW[0]
+            TppArea.entries.forEachIndexed { aIdx, area ->
+                c.drawText(
+                    WrappedPngRenderer.ellipsizeText(eval.areaTupleLabel(area), rowPaint, colW[aIdx + 1] - 4f),
+                    x + 3f,
+                    rr.top + 12f,
+                    rowPaint
+                )
+                x += colW[aIdx + 1]
+            }
+            c.drawText(
+                WrappedPngRenderer.ellipsizeText(row.tppEvaluationSummary, boldRowPaint, colW[5] - 4f),
+                x + 3f,
+                rr.top + 12f,
+                boldRowPaint
+            )
+            c.drawLine(MARGIN_X, rr.bottom, PAGE_WIDTH - MARGIN_X, rr.bottom, divPaint)
+            p.y = rr.bottom
+        }
+
+        p.ensureSpace(18f)
+        p.y += 7f
+        val legPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorMuted
+            textSize = 7.4f
+        }
+        p.canvas.drawText(
+            "Legenda voti: I = Insufficiente • A = Accettabile • B = Buono • O = Ottimo (ordine: Comp. / Auton. / Punt. / Relaz.)",
+            MARGIN_X,
+            p.y,
+            legPaint
+        )
+        p.y += 8f
     }
 
     private fun drawSingleShiftSummary(

@@ -238,6 +238,11 @@ export function ExportReportDialog({
                     Tabella guardie conteggiate ({data.shiftRows.length}) con orario e ore per turno
                   </li>
                   <li>Elenco servizi per guardia con postazione e codici di andata e rientro</li>
+                  {data.tppEvaluationOverview && (
+                    <li>
+                      Riepilogo valutazioni TPP (media, distribuzione O/B/A/I e tabella guardie)
+                    </li>
+                  )}
                 </ul>
               ) : (
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>

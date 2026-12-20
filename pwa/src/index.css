@@ -124,6 +124,11 @@ textarea {
   user-select: text;
 }
 
+select option {
+  background-color: var(--cv-surface);
+  color: var(--cv-on-surface);
+}
+
 @layer utilities {
   .safe-top {
     padding-top: env(safe-area-inset-top);

@@ -16,6 +16,9 @@ import it.cvto.diario.data.db.ShiftWithDetails
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
+import it.cvto.diario.data.tpp.TppEvaluation
+import it.cvto.diario.data.tpp.TppEvaluationOverview
+import it.cvto.diario.data.tpp.computeTppEvaluationOverview
 import it.cvto.diario.ui.viewmodel.AppSettings
 import it.cvto.diario.ui.viewmodel.DetailedStatsUi
 import it.cvto.diario.ui.viewmodel.DiarioViewModel
@@ -65,7 +68,9 @@ data class ShiftReportRow(
     val summaryLabel: String,
     val isAssistenza: Boolean,
     val isSkipped: Boolean,
-    val services: List<ShiftServiceReportRow> = emptyList()
+    val services: List<ShiftServiceReportRow> = emptyList(),
+    val tppEvaluationSummary: String = "",
+    val tppEvaluation: TppEvaluation? = null
 )
 
 data class SingleShiftInterventionRow(
@@ -119,6 +124,7 @@ data class ReportExportData(
     val secondaryTripsCount: Int,
     val tppProgress: TppProgressUi,
     val tppStartDateIso: String = "",
+    val tppEvaluationOverview: TppEvaluationOverview? = null,
     val shiftRows: List<ShiftReportRow>,
     val singleShift: SingleShiftReportDetails?
 ) {
@@ -240,6 +246,11 @@ object ReportExportBuilder {
         }
 
         val shiftRows = buildShiftRows(scopedShifts)
+        val tppEvalOverview = if (scope == ReportScope.Training) {
+            computeTppEvaluationOverview(scopedShifts).takeIf { it.evaluatedShifts > 0 }
+        } else {
+            null
+        }
         val singleShiftDetails = (scope as? ReportScope.SingleShift)?.let {
             buildSingleShiftDetails(it.shift)
         }
@@ -268,6 +279,7 @@ object ReportExportBuilder {
             secondaryTripsCount = secondaryTripsCount,
             tppProgress = effectiveTppProgress,
             tppStartDateIso = validTppStartDateIso,
+            tppEvaluationOverview = tppEvalOverview,
             shiftRows = shiftRows,
             singleShift = singleShiftDetails
         )
@@ -494,6 +506,19 @@ object ReportExportBuilder {
                     else -> "0 servizi"
                 }
 
+                val eval = bundle.tppEvaluation
+                val evalSummary = if (eval != null && eval.filledCount > 0) {
+                    val avg = eval.averageScore
+                    val sg = eval.summaryGrade
+                    if (avg != null && sg != null) {
+                        "${sg.code} (${String.format(Locale.ITALIAN, "%.1f", avg)})"
+                    } else {
+                        "${eval.filledCount}/16"
+                    }
+                } else {
+                    ""
+                }
+
                 ShiftReportRow(
                     dateIso = shift.dateIso,
                     dateFormatted = dateFmt,
@@ -507,7 +532,9 @@ object ReportExportBuilder {
                     summaryLabel = summaryLabel,
                     isAssistenza = bundle.isAssistenza,
                     isSkipped = isSkipped,
-                    services = buildShiftServiceRows(bundle)
+                    services = buildShiftServiceRows(bundle),
+                    tppEvaluationSummary = evalSummary,
+                    tppEvaluation = eval
                 )
             }
     }

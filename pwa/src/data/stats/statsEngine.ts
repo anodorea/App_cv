@@ -1,5 +1,9 @@
 import { findClass, findProcedure, returnOutcomeFromCode, severityFromCode } from '../catalog/codici118Catalog.ts';
-import { equipmentNameForKey, isAdvancedEquipmentKey } from '../catalog/cvTorinoCatalog.ts';
+import {
+  equipmentNameForKey,
+  isAdvancedEquipmentKey,
+  volontarioRoleFromCode,
+} from '../catalog/cvTorinoCatalog.ts';
 import {
   getEmergencyInterventions,
   getEventLocation,
@@ -30,6 +34,31 @@ import {
   shiftStartEpochMs,
 } from '../schedule/nextShiftResolver.ts';
 
+export function filterTppShiftsForList(
+  shifts: ShiftWithDetails[],
+  startDateIso: string
+): ShiftWithDetails[] {
+  const startFilter =
+    startDateIso.trim() && isValidIsoDate(startDateIso.trim()) ? startDateIso.trim() : null;
+
+  return shifts
+    .filter((bundle) => {
+      if (isAssistenzaShift(bundle)) return false;
+      if (volontarioRoleFromCode(bundle.shift.role).code !== 'TPP') return false;
+      const d = bundle.shift.dateIso;
+      if (!isValidIsoDate(d)) return false;
+      if (startFilter && d < startFilter) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const dc = b.shift.dateIso.localeCompare(a.shift.dateIso);
+      if (dc !== 0) return dc;
+      const tc = b.shift.startTime.localeCompare(a.shift.startTime);
+      if (tc !== 0) return tc;
+      return (b.shift.id ?? 0) - (a.shift.id ?? 0);
+    });
+}
+
 export function filterTppCountedShifts(
   shifts: ShiftWithDetails[],
   startDateIso: string,
@@ -42,6 +71,7 @@ export function filterTppCountedShifts(
 
   return shifts.filter((bundle) => {
     if (isAssistenzaShift(bundle) || bundle.shift.status === 'SALTATA') return false;
+    if (volontarioRoleFromCode(bundle.shift.role).code !== 'TPP') return false;
     const d = bundle.shift.dateIso;
     if (!isValidIsoDate(d)) return false;
     if (d > todayIso) return false;

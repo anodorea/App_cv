@@ -3,6 +3,9 @@
     <files-path
         name="wallet_photos"
         path="wallet_photos/" />
+    <files-path
+        name="tpp_sheets"
+        path="tpp_sheets/" />
     <cache-path
         name="exports"
         path="exports/" />

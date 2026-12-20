@@ -74,6 +74,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.ui.viewmodel.DiarioViewModel
 import it.cvto.diario.data.export.ReportExportBuilder
 import it.cvto.diario.data.export.ReportExportData
 import it.cvto.diario.data.export.ReportScope
@@ -110,6 +111,7 @@ fun SettingsScreen(
     onUpdatePreShiftNotifications: (Boolean, Int) -> Unit,
     onUpdateExpiryNotifications: (Boolean, Int) -> Unit,
     onOpenTessere: () -> Unit,
+    onOpenTpp: () -> Unit = {},
     onOpenGearTracker: () -> Unit,
     onOpenInfo: () -> Unit,
     onExportBackup: suspend () -> String,
@@ -439,7 +441,9 @@ fun SettingsScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onOpenTpp)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(12.dp),
@@ -497,11 +501,59 @@ fun SettingsScreen(
                                             Text("Esporta PDF")
                                         }
                                         TextButton(
+                                            onClick = onOpenTpp,
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("Apri")
+                                        }
+                                        TextButton(
                                             onClick = { showTppConfigDialog = true },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Text("Imposta")
                                         }
+                                    }
+                                }
+                            }
+                        } else {
+                            val tppHistoryCount = remember(state.allShifts, state.settings.tppStartDateIso) {
+                                DiarioViewModel.filterTppShiftsForList(
+                                    state.allShifts,
+                                    state.settings.tppStartDateIso
+                                ).size
+                            }
+                            if (tppHistoryCount > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(onClick = onOpenTpp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Storico Tirocinio TPP",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = "$tppHistoryCount guardie • ${state.tppProgress.totalHoursFormatted}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                             }
@@ -954,79 +1006,4 @@ fun SettingsScreen(
             onDismiss = { exportTrainingData = null }
         )
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TppConfigDialog(
-    initialExtraHours: Int,
-    initialStartDateIso: String,
-    today: LocalDate,
-    onDismiss: () -> Unit,
-    onConfirm: (extraHours: Int, startDateIso: String) -> Unit
-) {
-    var extraHoursText by remember { mutableStateOf(initialExtraHours.toString()) }
-    var startDateText by remember { mutableStateOf(initialStartDateIso) }
-
-    val parsedHours = extraHoursText.toIntOrNull()
-    val dateValid = startDateText.isBlank() ||
-        runCatching { LocalDate.parse(startDateText.trim()) }.isSuccess
-    val isValid = parsedHours != null && parsedHours in 0..200 && dateValid
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Contatore 100h TPP") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = extraHoursText,
-                    onValueChange = { input ->
-                        extraHoursText = input.filter { it.isDigit() }.take(3)
-                    },
-                    label = { Text("Ore già svolte fuori app") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = startDateText,
-                    onValueChange = { startDateText = it },
-                    label = { Text("Data inizio TPP (AAAA-MM-GG, opzionale)") },
-                    placeholder = { Text("Vuoto = conta tutte le guardie") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = startDateText.isBlank(),
-                        onClick = { startDateText = "" },
-                        label = { Text("Tutte") }
-                    )
-                    val todayIso = today.toString()
-                    FilterChip(
-                        selected = startDateText == todayIso,
-                        onClick = { startDateText = todayIso },
-                        label = { Text("Da oggi") }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (parsedHours != null && dateValid && parsedHours in 0..200) {
-                        onConfirm(parsedHours, startDateText.trim())
-                    }
-                },
-                enabled = isValid
-            ) {
-                Text("Salva")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Annulla")
-            }
-        }
-    )
 }

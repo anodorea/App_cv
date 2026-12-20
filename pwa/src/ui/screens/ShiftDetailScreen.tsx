@@ -27,6 +27,8 @@ import {
   equipmentNameForKey,
   STATIONS_CATALOG,
   VEHICLE_TYPES,
+  VOLONTARIO_ROLES,
+  volontarioRoleFromCode,
   type StationPreset,
 } from '../../data/catalog/cvTorinoCatalog.ts';
 import {
@@ -37,6 +39,7 @@ import {
   hasSecondariStation,
   isAssistenzaShift,
   isOnlySecondari,
+  isTppShift,
   SHIFT_STATUS_OPTIONS,
   shiftStatusFromCode,
   type AppSettings,
@@ -48,6 +51,7 @@ import {
   type ShiftWithDetails,
   type TppProgressUi,
 } from '../../data/models.ts';
+import { sanitizeTppEvaluation, type TppEvaluation } from '../../data/tpp/tppEvaluation.ts';
 import {
   formatHmTime,
   formatShortDayIt,
@@ -58,6 +62,13 @@ import { SHIFT_KIND_LABELS, shiftKindFromCode } from '../../data/schedule/shiftS
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import { CvCollapsible, CvCompactTopBar } from '../components/CvComponents.tsx';
 import { ExportReportDialog } from '../components/ExportReportDialog.tsx';
+import {
+  TppEvaluationEditorModal,
+  TppEvaluationMatrixPreview,
+  TppEvaluationSummaryChip,
+  TppSheetPhotoViewerModal,
+  TppSheetScannerModal,
+} from '../components/TppEvaluationComponents.tsx';
 import {
   COLOR_ASSISTENZA_VIOLET,
   COLOR_SECONDARI_GREEN,
@@ -86,6 +97,7 @@ export function ShiftDetailScreen({
   onAddSecondaryTrip,
   onEditIntervention,
   onDeleteIntervention,
+  onSaveTppEvaluation,
 }: {
   bundle: ShiftWithDetails | null;
   settings: AppSettings;
@@ -111,10 +123,18 @@ export function ShiftDetailScreen({
   onAddSecondaryTrip: () => void;
   onEditIntervention: (interventionId: number) => void;
   onDeleteIntervention: (interventionId: number) => void;
+  onSaveTppEvaluation: (
+    shiftId: number,
+    evaluation: TppEvaluation | null,
+    photoDataUrl?: string | null
+  ) => Promise<void>;
 }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showStationPicker, setShowStationPicker] = useState(false);
+  const [showTppEditor, setShowTppEditor] = useState(false);
+  const [showTppScanner, setShowTppScanner] = useState(false);
+  const [showTppPhotoViewer, setShowTppPhotoViewer] = useState(false);
   const [exportData, setExportData] = useState<ReportExportData | null>(null);
 
   const shift = bundle?.shift;
@@ -455,9 +475,39 @@ export function ShiftDetailScreen({
                   ))}
                 </select>
               </div>
-              <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Orario: {shift.startTime} – {shift.endTime}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                  Orario: {shift.startTime} – {shift.endTime}
+                </p>
+                <select
+                  value={volontarioRoleFromCode(shift.role).code}
+                  onChange={(e) =>
+                    onUpdateShift({
+                      ...shift,
+                      role: e.target.value,
+                    })
+                  }
+                  aria-label="Qualifica guardia"
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold border"
+                  style={{
+                    backgroundColor:
+                      volontarioRoleFromCode(shift.role).code === 'TPP'
+                        ? 'rgba(4, 120, 87, 0.16)'
+                        : 'var(--cv-surface-variant)',
+                    color:
+                      volontarioRoleFromCode(shift.role).code === 'TPP'
+                        ? 'var(--cv-primary)'
+                        : 'var(--cv-on-surface-variant)',
+                    borderColor: 'var(--cv-border)',
+                  }}
+                >
+                  {VOLONTARIO_ROLES.map((r) => (
+                    <option key={r.code} value={r.code}>
+                      Qualifica: {r.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </section>
 
             <section
@@ -671,6 +721,64 @@ export function ShiftDetailScreen({
                 )}
               </div>
             )}
+            {isTppShift(bundle) && (() => {
+              const evalData = sanitizeTppEvaluation(shift.tppEvaluation);
+              const hasPhoto = Boolean(shift.tppSheetPhotoDataUrl);
+              return (
+                <section
+                  className="rounded-2xl p-4 border space-y-3"
+                  style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold">Valutazione TPP</h3>
+                    <TppEvaluationSummaryChip evaluation={evalData} />
+                  </div>
+
+                  {evalData ? (
+                    <TppEvaluationMatrixPreview
+                      evaluation={evalData}
+                      hasPhoto={hasPhoto}
+                      onViewPhoto={() => setShowTppPhotoViewer(true)}
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                        Nessuna valutazione inserita per questa guardia.
+                      </p>
+                      {hasPhoto && (
+                        <button
+                          type="button"
+                          onClick={() => setShowTppPhotoViewer(true)}
+                          className="px-3 py-1.5 rounded-lg border text-xs font-semibold"
+                          style={{ borderColor: 'var(--cv-border)' }}
+                        >
+                          Vedi scheda
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowTppScanner(true)}
+                      className="px-3 py-2 rounded-xl border text-xs font-semibold"
+                      style={{ borderColor: 'var(--cv-border)' }}
+                    >
+                      Scansiona
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowTppEditor(true)}
+                      className="px-3 py-2 rounded-xl text-xs font-bold text-white"
+                      style={{ backgroundColor: CV_GREEN_SELECTED }}
+                    >
+                      {evalData ? 'Modifica' : 'Compila'}
+                    </button>
+                  </div>
+                </section>
+              );
+            })()}
           </>
         )}
       </div>
@@ -716,6 +824,56 @@ export function ShiftDetailScreen({
             </div>
           </div>
         </div>
+      )}
+
+      {showTppEditor && shift.id !== undefined && (
+        <TppEvaluationEditorModal
+          initialEvaluation={sanitizeTppEvaluation(shift.tppEvaluation)}
+          shiftLabel={`${formatShortDayIt(shift.dateIso)} • ${SHIFT_KIND_LABELS[shiftKindFromCode(shift.kind)]}`}
+          onDismiss={() => setShowTppEditor(false)}
+          onSave={(updated) => {
+            if (shift.id !== undefined) {
+              void onSaveTppEvaluation(shift.id, updated, undefined);
+            }
+            setShowTppEditor(false);
+          }}
+          onDelete={() => {
+            if (shift.id !== undefined) {
+              void onSaveTppEvaluation(shift.id, null, undefined);
+            }
+            setShowTppEditor(false);
+          }}
+        />
+      )}
+
+      {showTppScanner && bundle && shift.id !== undefined && (
+        <TppSheetScannerModal
+          fixedShift={bundle}
+          onDismiss={() => setShowTppScanner(false)}
+          onConfirm={(target, evaluation, photoDataUrl) => {
+            if (target.shift.id !== undefined) {
+              void onSaveTppEvaluation(target.shift.id, evaluation, photoDataUrl ?? undefined);
+            }
+            setShowTppScanner(false);
+          }}
+        />
+      )}
+
+      {showTppPhotoViewer && shift.tppSheetPhotoDataUrl && shift.id !== undefined && (
+        <TppSheetPhotoViewerModal
+          photoDataUrl={shift.tppSheetPhotoDataUrl}
+          onDismiss={() => setShowTppPhotoViewer(false)}
+          onDeletePhoto={() => {
+            if (shift.id !== undefined) {
+              void onSaveTppEvaluation(
+                shift.id,
+                sanitizeTppEvaluation(shift.tppEvaluation),
+                null
+              );
+            }
+            setShowTppPhotoViewer(false);
+          }}
+        />
       )}
 
       {exportData && (

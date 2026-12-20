@@ -1,5 +1,6 @@
 import { minusMonthsPlusOneDay, minusYearsPlusOneDay, type HmTime, type IsoDate } from './schedule/dateUtils.ts';
-import type { VehicleType } from './catalog/cvTorinoCatalog.ts';
+import { volontarioRoleFromCode, type VehicleType } from './catalog/cvTorinoCatalog.ts';
+import type { TppEvaluation } from './tpp/tppEvaluation.ts';
 
 export const SECONDARY_TRIP_SEVERITY = 'SECONDARIO';
 
@@ -126,6 +127,9 @@ export interface ShiftEntity {
   status: string;
   supportSquad: string;
   notes: string;
+  tppEvaluation?: TppEvaluation | null;
+  // local only not in json backup
+  tppSheetPhotoDataUrl?: string;
 }
 
 export interface ShiftStationEntity {
@@ -202,6 +206,10 @@ export function getOrderedInterventions(bundle: ShiftWithDetails): InterventionE
 
 export function isAssistenzaShift(bundle: ShiftWithDetails): boolean {
   return bundle.shift.kind === 'ASSISTENZA';
+}
+
+export function isTppShift(bundle: ShiftWithDetails): boolean {
+  return !isAssistenzaShift(bundle) && volontarioRoleFromCode(bundle.shift.role).code === 'TPP';
 }
 
 export function getEventName(bundle: ShiftWithDetails): string {

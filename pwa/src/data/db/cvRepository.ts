@@ -30,6 +30,7 @@ import {
   type ShiftWithDetails,
   type WalletCardEntity,
 } from '../models.ts';
+import { sanitizeTppEvaluation, type TppEvaluation } from '../tpp/tppEvaluation.ts';
 import {
   formatHmTime,
   isValidIsoDate,
@@ -376,10 +377,38 @@ export async function createShift(params: {
 
 export async function updateShift(shift: ShiftEntity): Promise<void> {
   if (shift.id === undefined) return;
+  const current = await db.shifts.get(shift.id);
   await db.shifts.put({
     ...shift,
     startTime: normalizeHmOrKeep(shift.startTime),
     endTime: normalizeHmOrKeep(shift.endTime),
+    tppEvaluation:
+      shift.tppEvaluation !== undefined ? shift.tppEvaluation : (current?.tppEvaluation ?? null),
+    tppSheetPhotoDataUrl:
+      shift.tppSheetPhotoDataUrl !== undefined
+        ? shift.tppSheetPhotoDataUrl
+        : current?.tppSheetPhotoDataUrl,
+  });
+}
+
+export async function saveShiftTppEvaluation(
+  shiftId: number,
+  evaluation: TppEvaluation | null,
+  photoDataUrl?: string | null
+): Promise<void> {
+  await db.transaction('rw', db.shifts, async () => {
+    const existing = await db.shifts.get(shiftId);
+    if (!existing) return;
+    const cleanEval = sanitizeTppEvaluation(evaluation);
+    const nextPhoto =
+      photoDataUrl === undefined
+        ? existing.tppSheetPhotoDataUrl
+        : photoDataUrl || undefined;
+    await db.shifts.put({
+      ...existing,
+      tppEvaluation: cleanEval,
+      tppSheetPhotoDataUrl: nextPhoto,
+    });
   });
 }
 

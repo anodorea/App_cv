@@ -22,6 +22,17 @@ const stubUnusedJsPdfDeps: Plugin = {
 
 export default defineConfig({
   base: './',
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-dexie': ['dexie', 'dexie-react-hooks'],
+          'vendor-icons': ['lucide-react'],
+        },
+      },
+    },
+  },
   plugins: [
     stubUnusedJsPdfDeps,
     react(),
@@ -36,7 +47,6 @@ export default defineConfig({
         theme_color: '#111412',
         background_color: '#111412',
         display: 'standalone',
-        orientation: 'portrait',
         start_url: './',
         scope: './',
         lang: 'it',

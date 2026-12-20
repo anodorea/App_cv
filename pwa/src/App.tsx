@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exportFullBackupJson, importFullBackupJson } from './data/backup/backupManager.ts';
-import { volontarioRoleFromCode } from './data/catalog/cvTorinoCatalog.ts';
 import {
   addPresetStation,
   addSecondaryTrip,
@@ -26,12 +25,14 @@ import {
   markScheduledNightSkipped,
   openOrCreateScheduledShift,
   saveIntervention,
+  saveShiftTppEvaluation,
   saveWalletCard,
   syncThemeToLocalStorage,
   toggleStationChecklist,
   updateAssistenzaStation,
   updateShift,
   updateThemeMode,
+  updateTppConfig,
 } from './data/db/cvRepository.ts';
 import { shareOrDownloadBlob } from './data/export/reportShareIO.ts';
 import { getEffectiveScrollY } from './hooks/useModalLock.ts';
@@ -69,6 +70,7 @@ import { OnboardingScreen } from './ui/screens/OnboardingScreen.tsx';
 import { SettingsScreen } from './ui/screens/SettingsScreen.tsx';
 import { ShiftDetailScreen } from './ui/screens/ShiftDetailScreen.tsx';
 import { StatsScreen } from './ui/screens/StatsScreen.tsx';
+import { TppScreen } from './ui/screens/TppScreen.tsx';
 import { WalletScreen } from './ui/screens/WalletScreen.tsx';
 
 type NavAnimKind = 'none' | 'push' | 'pop' | 'tab-right' | 'tab-left';
@@ -98,6 +100,7 @@ type AppRoute =
   | { name: 'tabs'; tab: MainTabKey }
   | { name: 'codici' }
   | { name: 'settings' }
+  | { name: 'tpp' }
   | { name: 'wallet' }
   | { name: 'gear' }
   | { name: 'info' }
@@ -112,6 +115,8 @@ function routeToHash(route: AppRoute): string {
       return '#codici';
     case 'settings':
       return '#settings';
+    case 'tpp':
+      return '#tpp';
     case 'wallet':
       return '#wallet';
     case 'gear':
@@ -134,6 +139,7 @@ function parseHashToRoute(hash: string): AppRoute {
   if (clean === 'stats') return { name: 'tabs', tab: 'stats' };
   if (clean === 'codici') return { name: 'codici' };
   if (clean === 'settings') return { name: 'settings' };
+  if (clean === 'tpp') return { name: 'tpp' };
   if (clean === 'wallet') return { name: 'wallet' };
   if (clean === 'gear') return { name: 'gear' };
   if (clean === 'info') return { name: 'info' };
@@ -409,14 +415,6 @@ export default function App() {
   );
 
   const tppProgress = useMemo(() => {
-    if (volontarioRoleFromCode(settings.defaultRole).code !== 'TPP') {
-      return {
-        completedMinutesFromShifts: 0,
-        countedShifts: 0,
-        extraHours: settings.tppExtraHours,
-        targetHours: 100,
-      };
-    }
     return computeTppProgress(
       shifts,
       settings.tppExtraHours,
@@ -426,7 +424,6 @@ export default function App() {
     );
   }, [
     shifts,
-    settings.defaultRole,
     settings.tppExtraHours,
     settings.tppStartDateIso,
     nowMs,
@@ -515,8 +512,33 @@ export default function App() {
           isDarkTheme={isDarkTheme}
           onBack={() => goBack({ name: 'tabs', tab: 'home' })}
           onOpenWallet={() => navigateTo({ name: 'wallet' })}
+          onOpenTpp={() => navigateTo({ name: 'tpp' })}
           onOpenGearTracker={() => navigateTo({ name: 'gear' })}
           onOpenInfo={() => navigateTo({ name: 'info' })}
+        />
+      </div>
+    );
+  }
+
+  if (route.name === 'tpp') {
+    return (
+      <div key={routeKey} className={routeAnimClass}>
+        <TppScreen
+          allShifts={shifts}
+          customEquipment={customEq}
+          settings={settings}
+          tppProgress={tppProgress}
+          todayIso={todayIso}
+          nowMs={nowMs}
+          isDarkTheme={isDarkTheme}
+          onBack={() => goBack({ name: 'tabs', tab: 'home' })}
+          onOpenShift={(shiftId) => navigateTo({ name: 'shift', shiftId })}
+          onUpdateTppConfig={async (extraHours, startDateIso) => {
+            await updateTppConfig(extraHours, startDateIso);
+          }}
+          onSaveTppEvaluation={async (shiftId, evaluation, photoDataUrl) => {
+            await saveShiftTppEvaluation(shiftId, evaluation, photoDataUrl);
+          }}
         />
       </div>
     );
@@ -628,6 +650,9 @@ export default function App() {
             navigateTo({ name: 'intervention', shiftId: route.shiftId, interventionId: ivId })
           }
           onDeleteIntervention={(ivId) => safeFire(deleteIntervention(ivId))}
+          onSaveTppEvaluation={async (shiftId, evaluation, photoDataUrl) => {
+            await saveShiftTppEvaluation(shiftId, evaluation, photoDataUrl);
+          }}
         />
       </div>
     );
@@ -773,6 +798,7 @@ export default function App() {
             onOpenCodiciReference={() => navigateTo({ name: 'codici' })}
             onOpenStats={() => navigateTo({ name: 'tabs', tab: 'stats' })}
             onOpenSettings={() => navigateTo({ name: 'settings' })}
+            onOpenTpp={() => navigateTo({ name: 'tpp' })}
           />
         )}
 

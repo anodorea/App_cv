@@ -49,6 +49,7 @@ import {
 import { formatDurationMinutes, formatLeadMinutes } from '../../data/schedule/nextShiftResolver.ts';
 import { ALL_SQUADS, squadLabel } from '../../data/schedule/shiftScheduleEngine.ts';
 import {
+  filterTppShiftsForList,
   tppFormattedTotal,
   tppOverTargetMinutes,
   tppProgressFraction,
@@ -74,6 +75,7 @@ export function SettingsScreen({
   isDarkTheme,
   onBack,
   onOpenWallet,
+  onOpenTpp,
   onOpenGearTracker,
   onOpenInfo,
 }: {
@@ -89,6 +91,7 @@ export function SettingsScreen({
   isDarkTheme: boolean;
   onBack: () => void;
   onOpenWallet: () => void;
+  onOpenTpp: () => void;
   onOpenGearTracker: () => void;
   onOpenInfo: () => void;
 }) {
@@ -461,28 +464,65 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setExportData(
-                    buildReportExportData({
-                      scope: { type: 'training' },
-                      allShifts,
-                      customEquipment,
-                      settings,
-                      tppProgress,
-                      todayIso,
-                      nowMs,
-                    })
-                  )
-                }
-                className="w-full py-2 rounded-xl text-xs font-bold text-white"
-                style={{ backgroundColor: CV_GREEN_SELECTED }}
-              >
-                Esporta PDF Tirocinio
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenTpp}
+                  className="flex-1 py-2 rounded-xl text-xs font-bold text-white"
+                  style={{ backgroundColor: CV_GREEN_SELECTED }}
+                >
+                  Apri scheda TPP
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExportData(
+                      buildReportExportData({
+                        scope: { type: 'training' },
+                        allShifts,
+                        customEquipment,
+                        settings,
+                        tppProgress,
+                        todayIso,
+                        nowMs,
+                      })
+                    )
+                  }
+                  className="px-3.5 py-2 rounded-xl border text-xs font-semibold shrink-0"
+                  style={{ borderColor: 'var(--cv-border)' }}
+                >
+                  Esporta PDF
+                </button>
+              </div>
             </div>
           )}
+
+          {!showTppBox && (() => {
+            const historyCount = filterTppShiftsForList(
+              allShifts,
+              settings.tppStartDateIso
+            ).length;
+            if (historyCount === 0) return null;
+            return (
+              <button
+                type="button"
+                onClick={onOpenTpp}
+                className="w-full text-left rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2"
+                style={{
+                  backgroundColor: 'var(--cv-surface-variant)',
+                  borderColor: 'var(--cv-border)',
+                }}
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">Storico Tirocinio TPP</p>
+                  <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                    {historyCount} guardie • {tppFormattedTotal(tppProgress)}
+                  </p>
+                </div>
+                <ChevronRight size={16} style={{ color: 'var(--cv-on-surface-variant)' }} />
+              </button>
+            );
+          })()}
         </section>
 
         <button
@@ -737,7 +777,8 @@ export function SettingsScreen({
                 {pendingImport.cardCount}{' '}
                 {pendingImport.cardCount === 1 ? 'tessera' : 'tessere'}
               </strong>
-              . L&apos;importazione sostituirà tutti i dati attuali e le foto locali delle tessere.
+              . L&apos;importazione sostituirà tutti i dati attuali e le foto locali di tessere e
+              schede TPP.
             </p>
             <div className="flex justify-end gap-2 pt-1">
               <button

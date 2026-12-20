@@ -7,6 +7,12 @@ import {
   tppOverTargetMinutes,
   tppRemainingMinutes,
 } from '../stats/statsEngine.ts';
+import {
+  formatScoreIt,
+  TPP_AREAS,
+  tppAreaTupleLabel,
+  tppGradeFromScore,
+} from '../tpp/tppEvaluation.ts';
 import type { ReportExportData } from './reportExportModels.ts';
 
 const PAGE_W = 210;
@@ -332,7 +338,13 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
           doc.setFontSize(6.9);
           doc.setTextColor(...COLOR_MUTED);
           doc.text(
-            ellipsizePdfText(doc, row.kindLabel, colWidths[0] - 2),
+            ellipsizePdfText(
+              doc,
+              row.tppEvaluationSummary
+                ? `${row.kindLabel} • Valut. ${row.tppEvaluationSummary}`
+                : row.kindLabel,
+              colWidths[0] - 2
+            ),
             colX[0] + 1.2,
             y + 7.6
           );
@@ -467,6 +479,160 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
     doc.text(
       sanitizePdfText(
         'Legenda codici: B = Bianco • V = Verde • G = Giallo • R = Rosso • N = Nero (esito)'
+      ),
+      MARGIN_X,
+      y
+    );
+    y += 6;
+  }
+
+  const overview = data.tppEvaluationOverview;
+  const evaluatedRows = data.shiftRows.filter(
+    (r) => r.tppEvaluation && Object.keys(r.tppEvaluation.grades).length > 0
+  );
+  if (overview && evaluatedRows.length > 0) {
+    ensureSpace(50);
+    if (y > TOP_Y) y += 2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.2);
+    doc.setTextColor(...COLOR_PRIMARY);
+    doc.text(sanitizePdfText('Riepilogo Valutazioni TPP'), MARGIN_X, y);
+    y += 1.6;
+    doc.setDrawColor(...COLOR_BORDER);
+    doc.setLineWidth(0.3);
+    doc.line(MARGIN_X, y, PAGE_W - MARGIN_X, y);
+    y += 4;
+
+    doc.setFillColor(...COLOR_LIGHT_BG);
+    doc.setDrawColor(...COLOR_BORDER);
+    doc.setLineWidth(0.28);
+    doc.roundedRect(MARGIN_X, y, CONTENT_W, 7.6, 1.8, 1.8, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...COLOR_DARK);
+    const avgText = overview.overallAverage !== null ? formatScoreIt(overview.overallAverage) : '—';
+    const distParts: string[] = [];
+    if (overview.countO > 0) distParts.push(`${overview.countO} O`);
+    if (overview.countB > 0) distParts.push(`${overview.countB} B`);
+    if (overview.countA > 0) distParts.push(`${overview.countA} A`);
+    if (overview.countI > 0) distParts.push(`${overview.countI} I`);
+    doc.text(
+      sanitizePdfText(
+        `${overview.evaluatedShifts} / ${overview.totalShifts} guardie valutate  •  Media: ${avgText}`
+      ),
+      MARGIN_X + 3,
+      y + 5
+    );
+    if (distParts.length > 0) {
+      doc.text(sanitizePdfText(distParts.join(' · ')), PAGE_W - MARGIN_X - 3, y + 5, {
+        align: 'right',
+      });
+    }
+    y += 10.2;
+
+    const gap = 2.6;
+    const boxW = (CONTENT_W - gap * 3) / 4;
+    const boxH = 13;
+    TPP_AREAS.forEach((area, idx) => {
+      const bx = MARGIN_X + idx * (boxW + gap);
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(...COLOR_BORDER);
+      doc.setLineWidth(0.28);
+      doc.roundedRect(bx, y, boxW, boxH, 1.6, 1.6, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.1);
+      doc.setTextColor(...COLOR_MUTED);
+      doc.text(ellipsizePdfText(doc, area.shortLabel, boxW - 4), bx + 2.2, y + 4.5);
+
+      const areaAvg = overview.areaAverages[area.code];
+      const valStr =
+        areaAvg !== undefined
+          ? `${tppGradeFromScore(areaAvg)} (${formatScoreIt(areaAvg)})`
+          : '—';
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(...COLOR_PRIMARY);
+      doc.text(ellipsizePdfText(doc, valStr, boxW - 4), bx + 2.2, y + 10.2);
+    });
+    y += boxH + 4;
+
+    const evalColW = [28, 32, 32, 32, 32, 22];
+    const evalColX: number[] = [];
+    let ex = MARGIN_X;
+    for (const w of evalColW) {
+      evalColX.push(ex);
+      ex += w;
+    }
+    const evalHeaders = ['Data', 'Valut. sogg.', 'Manovre', 'Gestione', 'Coord.', 'Media'];
+    const drawEvalHeader = () => {
+      doc.setFillColor(...COLOR_HEAD_BG);
+      doc.setDrawColor(...COLOR_BORDER);
+      doc.setLineWidth(0.25);
+      doc.rect(MARGIN_X, y, CONTENT_W, 6.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      doc.setTextColor(...COLOR_DARK);
+      evalHeaders.forEach((h, i) => {
+        doc.text(sanitizePdfText(h), evalColX[i] + 1.2, y + 4.2);
+      });
+      y += 6.2;
+    };
+
+    ensureSpace(16);
+    drawEvalHeader();
+
+    evaluatedRows.forEach((row, idx) => {
+      const ev = row.tppEvaluation;
+      if (!ev) return;
+      const rowH = 6.2;
+      if (y + rowH > BOTTOM_Y) {
+        doc.addPage();
+        y = TOP_Y;
+        drawEvalHeader();
+      }
+      if (idx % 2 === 1) {
+        doc.setFillColor(...COLOR_STRIPE_BG);
+        doc.rect(MARGIN_X, y, CONTENT_W, rowH, 'F');
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...COLOR_DARK);
+      doc.text(ellipsizePdfText(doc, row.dateFormatted, evalColW[0] - 2), evalColX[0] + 1.2, y + 4.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      TPP_AREAS.forEach((area, aIdx) => {
+        const tuple = tppAreaTupleLabel(ev, area.code);
+        doc.text(
+          ellipsizePdfText(doc, tuple, evalColW[aIdx + 1] - 2),
+          evalColX[aIdx + 1] + 1.2,
+          y + 4.2
+        );
+      });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.text(
+        ellipsizePdfText(doc, row.tppEvaluationSummary, evalColW[5] - 2),
+        evalColX[5] + 1.2,
+        y + 4.2
+      );
+
+      doc.setDrawColor(...COLOR_BORDER);
+      doc.setLineWidth(0.2);
+      doc.line(MARGIN_X, y + rowH, PAGE_W - MARGIN_X, y + rowH);
+      y += rowH;
+    });
+
+    ensureSpace(10);
+    y += 3.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.1);
+    doc.setTextColor(...COLOR_MUTED);
+    doc.text(
+      sanitizePdfText(
+        'Legenda voti: I = Insufficiente • A = Accettabile • B = Buono • O = Ottimo (ordine: Comp. / Auton. / Punt. / Relaz.)'
       ),
       MARGIN_X,
       y

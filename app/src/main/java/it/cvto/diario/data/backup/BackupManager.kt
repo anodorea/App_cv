@@ -16,6 +16,8 @@ import it.cvto.diario.data.db.WalletCardEntity
 import it.cvto.diario.data.db.WalletCategory
 import it.cvto.diario.data.gear.GearTrackerState
 import it.cvto.diario.data.schedule.ShiftKind
+import it.cvto.diario.data.tpp.TppEvaluation
+import it.cvto.diario.data.tpp.TppEvaluationCodec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -58,6 +60,7 @@ data class ShiftBackup(
     val status: String,
     val supportSquad: String = "",
     val notes: String = "",
+    val tppEvaluation: TppEvaluation? = null,
     val stations: List<StationBackup> = emptyList(),
     val interventions: List<InterventionBackup> = emptyList()
 )
@@ -170,6 +173,7 @@ object BackupManager {
                     status = bundle.shift.status,
                     supportSquad = bundle.shift.supportSquad,
                     notes = bundle.shift.notes,
+                    tppEvaluation = TppEvaluationCodec.decodeFromJson(bundle.shift.tppEvaluationJson),
                     stations = bundle.orderedStations.map { s ->
                         StationBackup(
                             stationCode = s.stationCode,
@@ -325,7 +329,10 @@ object BackupManager {
                     role = VolontarioRole.fromCode(sb.role).code,
                     status = ShiftStatus.fromCode(sb.status.trim().uppercase()).code,
                     supportSquad = sb.supportSquad.trim(),
-                    notes = sb.notes.trim()
+                    notes = sb.notes.trim(),
+                    tppEvaluationJson = TppEvaluationCodec.encodeToJson(
+                        TppEvaluationCodec.sanitize(sb.tppEvaluation)
+                    )
                 ),
                 stations = cleanStations,
                 interventions = cleanInterventions

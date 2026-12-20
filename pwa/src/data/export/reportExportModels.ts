@@ -49,6 +49,14 @@ import {
   computeStatsFromFilteredShifts,
   filterTppCountedShifts,
 } from '../stats/statsEngine.ts';
+import {
+  computeTppEvaluationOverview,
+  formatScoreIt,
+  sanitizeTppEvaluation,
+  tppEvaluationStats,
+  type TppEvaluation,
+  type TppEvaluationOverview,
+} from '../tpp/tppEvaluation.ts';
 
 export type ReportScope =
   | { type: 'total' }
@@ -86,6 +94,8 @@ export interface ShiftReportRow {
   isAssistenza: boolean;
   isSkipped: boolean;
   services: ShiftServiceReportRow[];
+  tppEvaluationSummary: string;
+  tppEvaluation: TppEvaluation | null;
 }
 
 export interface SingleShiftInterventionRow {
@@ -141,6 +151,7 @@ export interface ReportExportData {
   secondaryTripsCount: number;
   tppProgress: TppProgressUi;
   tppStartDateIso: string;
+  tppEvaluationOverview: TppEvaluationOverview | null;
   shiftRows: ShiftReportRow[];
   singleShift: SingleShiftReportDetails | null;
 }
@@ -400,6 +411,15 @@ function buildShiftRows(shifts: ShiftWithDetails[]): ShiftReportRow[] {
                   : `${secCount} secondari`
                 : '0 servizi';
 
+      const evalData = sanitizeTppEvaluation(shift.tppEvaluation);
+      const evalStats = tppEvaluationStats(evalData);
+      const tppEvaluationSummary =
+        evalData && evalStats.filledCount > 0
+          ? evalStats.averageScore !== null && evalStats.summaryGrade !== null
+            ? `${evalStats.summaryGrade} (${formatScoreIt(evalStats.averageScore)})`
+            : `${evalStats.filledCount}/16`
+          : '';
+
       return {
         dateIso: shift.dateIso,
         dateFormatted: formatShortDayIt(shift.dateIso),
@@ -414,6 +434,8 @@ function buildShiftRows(shifts: ShiftWithDetails[]): ShiftReportRow[] {
         isAssistenza: isAssistenzaShift(bundle),
         isSkipped,
         services: buildShiftServiceRows(bundle),
+        tppEvaluationSummary,
+        tppEvaluation: evalData,
       };
     });
 }
@@ -662,6 +684,10 @@ export function buildReportExportData(params: {
       : params.tppProgress;
 
   const shiftRows = buildShiftRows(scopedShifts);
+  const rawOverview =
+    params.scope.type === 'training' ? computeTppEvaluationOverview(scopedShifts) : null;
+  const tppEvaluationOverview =
+    rawOverview && rawOverview.evaluatedShifts > 0 ? rawOverview : null;
   const singleShift =
     params.scope.type === 'singleShift' ? buildSingleShiftDetails(params.scope.shift) : null;
   const [headerTitle, heroTitle, periodLabel, fileSlug] = buildTitles(
@@ -690,6 +716,7 @@ export function buildReportExportData(params: {
     secondaryTripsCount,
     tppProgress: effectiveTppProgress,
     tppStartDateIso: validTppStartDateIso,
+    tppEvaluationOverview,
     shiftRows,
     singleShift,
   };
