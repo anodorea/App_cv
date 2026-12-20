@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Badge
@@ -70,14 +69,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.ui.viewmodel.DiarioViewModel
-import it.cvto.diario.data.export.ReportExportBuilder
-import it.cvto.diario.data.export.ReportExportData
-import it.cvto.diario.data.export.ReportScope
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.notifications.ShiftReminderManager
@@ -85,8 +80,6 @@ import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSegmentedTabs
-import it.cvto.diario.ui.components.ExportFormat
-import it.cvto.diario.ui.components.ExportReportDialog
 import it.cvto.diario.ui.components.cvSpring
 import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.viewmodel.AppThemeMode
@@ -132,7 +125,6 @@ fun SettingsScreen(
     var permissionDeniedNotice by remember { mutableStateOf(false) }
     var pendingNotifyTarget by remember { mutableStateOf<String?>(null) }
     var showTppConfigDialog by remember { mutableStateOf(false) }
-    var exportTrainingData by remember { mutableStateOf<ReportExportData?>(null) }
 
     val notifyPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -487,20 +479,6 @@ fun SettingsScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         TextButton(
-                                            onClick = {
-                                                exportTrainingData = ReportExportBuilder.build(
-                                                    scope = ReportScope.Training,
-                                                    allShifts = state.allShifts,
-                                                    customEquipment = state.customEquipment,
-                                                    settings = state.settings,
-                                                    tppProgress = state.tppProgress
-                                                )
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text("Esporta PDF")
-                                        }
-                                        TextButton(
                                             onClick = onOpenTpp,
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
@@ -515,46 +493,50 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                        } else {
-                            val tppHistoryCount = remember(state.allShifts, state.settings.tppStartDateIso) {
-                                DiarioViewModel.filterTppShiftsForList(
-                                    state.allShifts,
-                                    state.settings.tppStartDateIso
-                                ).size
-                            }
-                            if (tppHistoryCount > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        }
+
+                        val tppHistoryCount = remember(state.allShifts, state.settings.tppStartDateIso) {
+                            DiarioViewModel.filterTppShiftsForList(
+                                state.allShifts,
+                                state.settings.tppStartDateIso
+                            ).size
+                        }
+                        AnimatedVisibility(
+                            visible = currentRole != VolontarioRole.TPP && tppHistoryCount > 0,
+                            enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
+                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onOpenTpp)
+                            ) {
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable(onClick = onOpenTpp)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Storico Tirocinio TPP",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Text(
-                                                text = "$tppHistoryCount guardie • ${state.tppProgress.totalHoursFormatted}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Icon(
-                                            imageVector = Icons.Default.ChevronRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Storico Tirocinio TPP",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = "$tppHistoryCount guardie • ${state.tppProgress.totalHoursFormatted}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -995,15 +977,6 @@ fun SettingsScreen(
                 onUpdateTppConfig(extraHours, startDateIso)
                 showTppConfigDialog = false
             }
-        )
-    }
-
-    exportTrainingData?.let { data ->
-        ExportReportDialog(
-            data = data,
-            initialDarkTheme = isDarkTheme,
-            initialFormat = ExportFormat.PDF,
-            onDismiss = { exportTrainingData = null }
         )
     }
 }

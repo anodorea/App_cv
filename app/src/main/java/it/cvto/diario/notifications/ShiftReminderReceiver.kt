@@ -80,7 +80,6 @@ class ShiftReminderReceiver : BroadcastReceiver() {
                     }
                 }
             } catch (_: Throwable) {
-                // avoid crash on system or storage errors
             } finally {
                 pendingResult.finish()
             }

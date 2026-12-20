@@ -222,7 +222,6 @@ object TppEvaluationCodec {
                 cleanGrades[key] = grade.code
             }
         }
-        // ignore unknown keys defensively
         raw.grades.forEach { (key, value) ->
             if (key in validKeys && key !in cleanGrades) {
                 val grade = TppGrade.fromCode(value) ?: return@forEach

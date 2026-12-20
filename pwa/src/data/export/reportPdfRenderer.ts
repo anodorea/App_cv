@@ -172,7 +172,6 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
     doc.text(safeText, left + w / 2, top + 3.3, { align: 'center' });
   };
 
-  // top banner
   doc.setFillColor(...COLOR_PRIMARY);
   doc.rect(0, 0, PAGE_W, 2.2, 'F');
 
@@ -200,7 +199,6 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
   );
   y += bannerH + 5.5;
 
-  // section 1 tpp summary
   ensureSpace(32);
   drawSectionTitle('1. Riepilogo');
 
@@ -257,7 +255,6 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
   });
   y += kpiH + 5.5;
 
-  // section 2 table of counted shifts and services
   ensureSpace(24);
   drawSectionTitle(`2. Tabella Guardie e Servizi Conteggiati (${data.shiftRows.length})`);
 

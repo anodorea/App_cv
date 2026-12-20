@@ -22,9 +22,9 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
       title: '3. Architettura 100% offline e controllo dei dati',
       body:
         '• Nessun account, nessuna registrazione, nessun server esterno e nessun tracker.\n' +
-        '• Dopo il caricamento iniziale, la Web App (PWA) funziona interamente offline tramite Service Worker e database locale IndexedDB su iPhone.\n' +
+        '• Dopo il caricamento iniziale, la Web App (PWA) funziona interamente offline tramite Service Worker e database locale IndexedDB sul dispositivo.\n' +
         '• Tutti i dati (turni, statistiche, profilo, equipaggiamento e tessere) restano esclusivamente nella memoria privata del dispositivo. Anche il campionamento colore delle tessere avviene localmente su canvas.\n' +
-        "• L'eventuale file di backup (.json) esportato per il salvataggio o il trasferimento Android ↔ iPhone rimane sotto l'esclusiva custodia dell'utente.",
+        "• L'eventuale file di backup (.json) esportato per il salvataggio o il trasferimento tra dispositivi rimane sotto l'esclusiva custodia dell'utente.",
     },
     {
       Icon: BadgeCheck,

@@ -68,7 +68,6 @@ export function squadShortLabel(squadNumber: number): string {
   return `Sq. ${clamped}`;
 }
 
-// fixed italian holidays plus san giovanni
 const FIXED_HOLIDAYS = new Set<number>([
   101,
   106,
@@ -127,7 +126,7 @@ function isNightShiftDate(dateIso: IsoDate, anchorDateIso: IsoDate = DEFAULT_ANC
   return mod === 0;
 }
 
-// start 1900 on holidays else 2000 end 0800 before holiday 0700 before sat else 0600
+// 19:00 on holidays else 20:00; end 08:00 / 07:00 / 06:00
 export function calculateNightShiftHours(dateIso: IsoDate): [HmTime, HmTime] {
   const tomorrow = addDays(dateIso, 1);
   const todayFestivo = isFestivo(dateIso);

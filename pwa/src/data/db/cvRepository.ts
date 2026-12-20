@@ -94,7 +94,6 @@ export function syncThemeToLocalStorage(mode: AppThemeMode): void {
       }
     }
   } catch {
-    // ignore storage errors
   }
 }
 

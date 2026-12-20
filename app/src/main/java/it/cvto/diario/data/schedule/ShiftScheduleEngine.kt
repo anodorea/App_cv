@@ -33,7 +33,6 @@ data class ScheduledShiftCandidate(
 
 object ShiftScheduleEngine {
 
-    // default anchor for 9 squad cycle
     const val DEFAULT_SQUAD_NUMBER: Int = 9
     const val SATURDAY_SQUAD_NUMBER: Int = 10
     val ALL_SQUADS: List<Int> = (1..9).toList() + SATURDAY_SQUAD_NUMBER
@@ -58,7 +57,6 @@ object ShiftScheduleEngine {
     val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     val dateFormatterIt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
-    // fixed italian holidays plus san giovanni
     private val FIXED_HOLIDAYS: Set<Int> = setOf(
         101,
         106,
@@ -92,7 +90,7 @@ object ShiftScheduleEngine {
         return mod == 0L
     }
 
-    // start 1900 on holidays else 2000 end 0800 before holiday 0700 before sat else 0600
+    // 19:00 on holidays else 20:00; end 08:00 / 07:00 / 06:00
     fun calculateNightShiftHours(date: LocalDate): Pair<LocalTime, LocalTime> {
         val tomorrow = date.plusDays(1)
         val todayFestivo = isFestivo(date)

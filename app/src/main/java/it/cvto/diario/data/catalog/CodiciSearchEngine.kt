@@ -22,7 +22,6 @@ object CodiciSearchEngine {
         "e", "ed", "o", "od", "ad", "d", "l"
     )
 
-    // synonym groups
     private val CONCEPT_GROUPS: List<List<String>> = listOf(
         listOf("febbre", "febbrile", "ipertermia", "iperpiressia", "piressia", "temperatura", "febbricola", "brividi", "infettiva"),
         listOf("svenimento", "sincope", "lipotimia", "mancamento", "collasso", "coscienza", "svenuto", "sviene"),
@@ -88,7 +87,6 @@ object CodiciSearchEngine {
         listOf("vertigini", "capogiro", "confusione", "decadimento", "demenza", "alzheimer")
     )
 
-    // multi word phrases
     private val PHRASE_ALIASES: List<Pair<String, List<String>>> = listOf(
         "perdita di coscienza" to listOf("coscienza", "sincope", "lipotimia", "svenimento"),
         "dolore al petto" to listOf("toracico", "coronarica", "infarto", "angina"),
@@ -137,7 +135,7 @@ object CodiciSearchEngine {
         "a terra" to listOf("strada", "caduta", "coscienza")
     ).sortedByDescending { it.first.length }
 
-    // extra keywords per table to avoid code collisions
+    // per-table keywords
     private val EXTRA_CLASS_KEYWORDS: Map<String, String> = mapOf(
         "01" to "trauma incidente caduta botte ferita taglio frattura ustione emorragia schiena",
         "02" to "cuore cardiaco infarto ima sca aritmia battito pressione arresto acc petto torace",
@@ -467,7 +465,6 @@ object CodiciSearchEngine {
 
             if (best > 0) return best
 
-            // typo fallback
             if (unit.maxFuzzyDist > 0) {
                 var minDist = Int.MAX_VALUE
                 var isPrimaryHit = false
@@ -639,7 +636,6 @@ object CodiciSearchEngine {
         }
     }
 
-    // bounded damerau levenshtein distance
     private fun damerauLevenshtein(a: String, b: String, maxDist: Int): Int {
         val m = a.length
         val n = b.length

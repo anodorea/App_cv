@@ -474,7 +474,7 @@ object TppSheetScanner {
         mergedRows.add((clusterStart + clusterEnd) / 2)
         if (mergedRows.size < 5) return null
 
-        // bottom 5 horizontal lines correspond to the 4 data rows of allegato a
+        // last 5 lines = 4 data rows
         val gridLines = mergedRows.takeLast(5)
         val topY = gridLines.first()
         val bottomY = gridLines.last()
@@ -625,7 +625,7 @@ object TppSheetScanner {
         for (r in 0 until 4) {
             val y0Full = gTop + r * rowH
             for (c in 0 until 4) {
-                // local paper white reference across the 4 sub-cells
+                // local white reference
                 val lumas = ArrayList<Int>(256)
                 for (g in 0 until 4) {
                     val subIdx = c * 4 + g

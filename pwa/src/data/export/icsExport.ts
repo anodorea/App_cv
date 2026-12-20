@@ -224,9 +224,7 @@ export function downloadIcsFile(filename: string, icsContent: string): void {
     filename: safeName,
     mimeType: 'text/calendar',
     title: safeName.replace(/\.ics$/, ''),
-  }).catch(() => {
-    // ignore cancel errors
-  });
+  }).catch(() => {});
 }
 
 export function tryExportShiftIcs(

@@ -180,7 +180,7 @@ select option {
   display: none;
 }
 
-/* ios gpu transitions ending at none to preserve sticky headers and fixed modals */
+/* end at transform: none so sticky/fixed keep working on ios */
 @keyframes cv-page-push {
   0% {
     opacity: 0;

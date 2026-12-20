@@ -844,7 +844,7 @@ private fun rgbDistSq(r1: Int, g1: Int, b1: Int, r2: Int, g2: Int, b2: Int): Int
     return dr * dr + dg * dg + db * db
 }
 
-// sample center saturated pixels ignoring edge background
+// dominant card color ignoring border background
 private suspend fun extractDominantColorHex(filePath: String): String? =
     withContext(Dispatchers.IO) {
         runCatching {
@@ -858,7 +858,6 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                 val pixels = IntArray(w * h)
                 bmp.getPixels(pixels, 0, w, 0, 0, w, h)
 
-                // sample border bg colors
                 val borderCounts = HashMap<Int, Int>()
                 val borderR = HashMap<Int, Long>()
                 val borderG = HashMap<Int, Long>()
@@ -894,7 +893,6 @@ private suspend fun extractDominantColorHex(filePath: String): String? =
                         )
                     }
 
-                // pick saturated center colors
                 val xStart = (w * 0.2f).toInt()
                 val xEnd = (w * 0.8f).toInt().coerceAtLeast(xStart + 1)
                 val yStart = (h * 0.2f).toInt()

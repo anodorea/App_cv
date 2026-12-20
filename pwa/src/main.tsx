@@ -22,9 +22,7 @@ function isEditingSensitiveRoute(): boolean {
 }
 
 if (typeof navigator !== 'undefined') {
-  void navigator.storage?.persist?.().catch(() => {
-    // request persistent storage on ios
-  });
+  void navigator.storage?.persist?.().catch(() => {});
 }
 
 const updateSW = registerSW({
@@ -54,17 +52,13 @@ const updateSW = registerSW({
       const now = Date.now();
       if (now - lastSwCheckAt < SW_UPDATE_THROTTLE_MS) return;
       lastSwCheckAt = now;
-      void registration.update().catch(() => {
-        // ignore offline errors
-      });
+      void registration.update().catch(() => {});
     };
     document.addEventListener('visibilitychange', checkUpdate);
     window.addEventListener('hashchange', applyPendingIfSafe);
     window.addEventListener('cv-modals-empty', applyPendingIfSafe);
   },
-  onRegisterError() {
-    // skip sw in private mode
-  },
+  onRegisterError() {},
 });
 
 interface ErrorBoundaryState {

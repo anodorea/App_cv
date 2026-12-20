@@ -502,13 +502,11 @@ export default function App() {
         <SettingsScreen
           settings={settings}
           allShifts={shifts}
-          customEquipment={customEq}
           walletCards={walletCards}
           gearState={gearState}
           tppProgress={tppProgress}
           backupMeta={backupMeta}
           todayIso={todayIso}
-          nowMs={nowMs}
           isDarkTheme={isDarkTheme}
           onBack={() => goBack({ name: 'tabs', tab: 'home' })}
           onOpenWallet={() => navigateTo({ name: 'wallet' })}

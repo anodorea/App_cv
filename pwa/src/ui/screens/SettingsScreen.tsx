@@ -24,10 +24,6 @@ import {
 } from '../../data/db/cvRepository.ts';
 import { shareOrDownloadBlob } from '../../data/export/reportShareIO.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
-import {
-  buildReportExportData,
-  type ReportExportData,
-} from '../../data/export/reportExportModels.ts';
 import type { GearTrackerState } from '../../data/gear/gearTracker.ts';
 import {
   HOME_SUMMARY_PERIOD_OPTIONS,
@@ -35,7 +31,6 @@ import {
   type AppSettings,
   type AppThemeMode,
   type BackupReminderMeta,
-  type CustomEquipmentEntity,
   type ShiftWithDetails,
   type TppProgressUi,
   type WalletCardEntity,
@@ -56,7 +51,6 @@ import {
   tppRemainingMinutes,
 } from '../../data/stats/statsEngine.ts';
 import { CvCompactTopBar, CvSegmentedTabs } from '../components/CvComponents.tsx';
-import { ExportReportDialog } from '../components/ExportReportDialog.tsx';
 import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 const PRE_SHIFT_LEAD_OPTIONS = [30, 60, 120, 180] as const;
@@ -65,13 +59,11 @@ const EXPIRY_LEAD_OPTIONS = [7, 14, 30, 60] as const;
 export function SettingsScreen({
   settings,
   allShifts,
-  customEquipment,
   walletCards,
   gearState,
   tppProgress,
   backupMeta,
   todayIso: propTodayIso,
-  nowMs,
   isDarkTheme,
   onBack,
   onOpenWallet,
@@ -81,13 +73,11 @@ export function SettingsScreen({
 }: {
   settings: AppSettings;
   allShifts: ShiftWithDetails[];
-  customEquipment: CustomEquipmentEntity[];
   walletCards: WalletCardEntity[];
   gearState: GearTrackerState;
   tppProgress: TppProgressUi;
   backupMeta: BackupReminderMeta;
   todayIso?: IsoDate;
-  nowMs?: number;
   isDarkTheme: boolean;
   onBack: () => void;
   onOpenWallet: () => void;
@@ -111,7 +101,6 @@ export function SettingsScreen({
     shiftCount: number;
     cardCount: number;
   } | null>(null);
-  const [exportData, setExportData] = useState<ReportExportData | null>(null);
   const nameSaveTimerRef = useRef<number | null>(null);
 
   useModalLock(() => setPendingImport(null), pendingImport !== null);
@@ -464,36 +453,14 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenTpp}
-                  className="flex-1 py-2 rounded-xl text-xs font-bold text-white"
-                  style={{ backgroundColor: CV_GREEN_SELECTED }}
-                >
-                  Apri scheda TPP
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExportData(
-                      buildReportExportData({
-                        scope: { type: 'training' },
-                        allShifts,
-                        customEquipment,
-                        settings,
-                        tppProgress,
-                        todayIso,
-                        nowMs,
-                      })
-                    )
-                  }
-                  className="px-3.5 py-2 rounded-xl border text-xs font-semibold shrink-0"
-                  style={{ borderColor: 'var(--cv-border)' }}
-                >
-                  Esporta PDF
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onOpenTpp}
+                className="w-full py-2 rounded-xl text-xs font-bold text-white"
+                style={{ backgroundColor: CV_GREEN_SELECTED }}
+              >
+                Apri scheda TPP
+              </button>
             </div>
           )}
 
@@ -741,15 +708,6 @@ export function SettingsScreen({
           <ChevronRight size={18} style={{ color: 'var(--cv-on-surface-variant)' }} />
         </button>
       </div>
-
-      {exportData && (
-        <ExportReportDialog
-          data={exportData}
-          initialDarkTheme={isDarkTheme}
-          initialFormat="PDF"
-          onClose={() => setExportData(null)}
-        />
-      )}
 
       {pendingImport && (
         <div

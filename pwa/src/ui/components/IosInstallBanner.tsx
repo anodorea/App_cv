@@ -46,7 +46,6 @@ export function IosInstallBanner({ onDismiss }: { onDismiss: () => void }) {
     try {
       window.localStorage.setItem(DISMISS_KEY, '1');
     } catch {
-      // ignore storage errors
     }
     onDismiss();
   };

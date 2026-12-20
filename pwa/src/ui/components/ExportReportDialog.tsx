@@ -50,9 +50,7 @@ export function ExportReportDialog({
       .then((mod) => {
         if (!cancelled) pdfRendererRef.current = mod.renderReportPdfBlob;
       })
-      .catch(() => {
-        // handled on click
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

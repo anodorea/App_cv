@@ -21,7 +21,6 @@ data class ExtractedCardData(
     val expiryDateIso: String = ""
 )
 
-// offline mlkit ocr
 object WalletCardOcrParser {
 
     private val LABEL_NUMBER_REGEX = Regex(

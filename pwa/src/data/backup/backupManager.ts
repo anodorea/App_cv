@@ -248,7 +248,7 @@ function normalizeOptionalHexColor(raw: unknown): string {
   return /^#[0-9A-Fa-f]{6}$/.test(s) ? s.toUpperCase() : '';
 }
 
-export const MAX_BACKUP_JSON_CHARS = 25 * 1024 * 1024; // 25 mb limit
+export const MAX_BACKUP_JSON_CHARS = 25 * 1024 * 1024;
 
 export function decodeBackupPayload(rawJson: string): BackupPayload {
   if (typeof rawJson !== 'string' || rawJson.length === 0 || rawJson.length > MAX_BACKUP_JSON_CHARS) {
