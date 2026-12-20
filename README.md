@@ -159,7 +159,7 @@ App_cv/
 ├── dev-run.sh                 # Loop rapido build/install/scrcpy
 ├── Codici118CVTO.pdf          # Riferimento ufficiale codici 118
 ├── LICENSE                    # Licenza GNU AGPLv3 (AGPL-3.0-or-later)
-└── DOCUMENTAZIONE.md
+└── README.md
 ```
 
 ### 3.3 Cataloghi integrati
@@ -198,4 +198,4 @@ Poiché sul modulo **Allegato A 2026B** le lettere `I A B O` sono già stampate 
 
 Copyright (C) 2026 anodorea.
 
-Questo progetto è distribuito con licenza **GNU Affero General Public License v3.0** (`AGPL-3.0-or-later`): vedi il file [LICENSE](file:///home/anodo/Progetti/App_cv/LICENSE). Sia l'app Android sia la Web App / PWA devono rimanere open source con la stessa licenza anche in caso di modifiche ridistribuite o messe online su un server.
+Questo progetto è distribuito con licenza **GNU Affero General Public License v3.0** (`AGPL-3.0-or-later`): vedi il file [LICENSE](LICENSE). Sia l'app Android sia la Web App / PWA devono rimanere open source con la stessa licenza anche in caso di modifiche ridistribuite o messe online su un server.
