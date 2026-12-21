@@ -12,6 +12,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,12 +37,15 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -62,16 +67,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.data.profile.ProfilePhotoHelper
 import it.cvto.diario.ui.viewmodel.DiarioViewModel
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
@@ -98,6 +108,7 @@ fun SettingsScreen(
     onUpdateThemeMode: (AppThemeMode) -> Unit,
     onUpdateHomeSummaryPeriod: (HomeSummaryPeriod) -> Unit,
     onUpdateUserName: (String) -> Unit,
+    onUpdateProfilePhotoPath: (String) -> Unit = {},
     onUpdateSquadNumber: (Int) -> Unit,
     onUpdateUserRole: (VolontarioRole) -> Unit,
     onUpdateTppConfig: (Int, String) -> Unit,
@@ -125,6 +136,61 @@ fun SettingsScreen(
     var permissionDeniedNotice by remember { mutableStateOf(false) }
     var pendingNotifyTarget by remember { mutableStateOf<String?>(null) }
     var showTppConfigDialog by remember { mutableStateOf(false) }
+    var showAvatarDialog by remember { mutableStateOf(false) }
+    var avatarFeedback by remember { mutableStateOf<String?>(null) }
+    var pendingAvatarCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var avatarBitmap by remember(state.settings.profilePhotoPath) {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+
+    LaunchedEffect(state.settings.profilePhotoPath) {
+        val path = state.settings.profilePhotoPath
+        avatarBitmap = if (path.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                ProfilePhotoHelper.decodeAvatarBitmap(path, maxSize = 384)
+            }
+        }
+    }
+
+    val avatarCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val tempPath = pendingAvatarCameraPath
+        pendingAvatarCameraPath = null
+        if (success && !tempPath.isNullOrBlank()) {
+            scope.launch {
+                val saved = ProfilePhotoHelper.saveCroppedAvatarFromFile(context, tempPath)
+                if (saved != null) {
+                    avatarFeedback = null
+                    onUpdateProfilePhotoPath(saved)
+                } else {
+                    avatarFeedback = "Impossibile salvare la foto"
+                }
+            }
+        } else if (!tempPath.isNullOrBlank()) {
+            scope.launch(Dispatchers.IO) {
+                ProfilePhotoHelper.deleteAvatarFile(tempPath)
+            }
+        }
+    }
+
+    val avatarGalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val saved = ProfilePhotoHelper.saveCroppedAvatarFromUri(context, uri)
+                if (saved != null) {
+                    avatarFeedback = null
+                    onUpdateProfilePhotoPath(saved)
+                } else {
+                    avatarFeedback = "Impossibile leggere l'immagine selezionata"
+                }
+            }
+        }
+    }
 
     val notifyPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -236,18 +302,65 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(46.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clickable {
+                                        avatarFeedback = null
+                                        showAvatarDialog = true
+                                    }
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = initials,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .align(Alignment.Center)
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                            shape = CircleShape
+                                        )
+                                ) {
+                                    val bmp = avatarBitmap
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Foto profilo",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = initials,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = CvGreenSelected,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .align(Alignment.BottomEnd)
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = CircleShape
+                                        )
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.CameraAlt,
+                                            contentDescription = "Cambia foto profilo",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                    }
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -282,6 +395,14 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                        }
+
+                        avatarFeedback?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
 
                         OutlinedTextField(
@@ -964,6 +1085,94 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showAvatarDialog) {
+        AlertDialog(
+            onDismissRequest = { showAvatarDialog = false },
+            title = { Text("Foto profilo") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            showAvatarDialog = false
+                            avatarGalleryLauncher.launch(arrayOf("image/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Scegli dalla galleria")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showAvatarDialog = false
+                            val dest = ProfilePhotoHelper.createCameraTempFile(context)
+                            pendingAvatarCameraPath = dest.absolutePath
+                            val launch = runCatching {
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    dest
+                                )
+                                avatarCameraLauncher.launch(uri)
+                            }
+                            if (launch.isFailure) {
+                                pendingAvatarCameraPath = null
+                                scope.launch(Dispatchers.IO) {
+                                    ProfilePhotoHelper.deleteAvatarFile(dest.absolutePath)
+                                }
+                                avatarFeedback = "Fotocamera non disponibile"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Scatta foto")
+                    }
+                    if (state.settings.profilePhotoPath.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                showAvatarDialog = false
+                                avatarFeedback = null
+                                onUpdateProfilePhotoPath("")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Rimuovi foto", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAvatarDialog = false }) {
+                    Text("Chiudi")
+                }
+            }
+        )
+    }
+
+    avatarFeedback?.let { msg ->
+        LaunchedEffect(msg) {
+            kotlinx.coroutines.delay(3000)
+            avatarFeedback = null
         }
     }
 

@@ -69,7 +69,7 @@ Si può compilare a mano oppure dalla foto della scheda cartacea: l'app evidenzi
 
 - **PNG** (`1080px`, tema chiaro o scuro con anteprima): riepilogo rapido da salvare o condividere.
 - **PDF A4**: report per periodo, scheda della singola guardia, oppure **Registro TPP** con ore su 100h, tabella guardie/servizi con codici andata e rientro e riepilogo valutazioni (media, conteggio `O/B/A/I`, medie per area e tabella delle guardie valutate).
-- **Backup `.json`**: salva e ripristina tutto il profilo (turni, postazioni, interventi, valutazioni TPP, impostazioni, metadati tessere, equipaggiamento/DPI). Le foto di tessere e schede TPP non entrano nel `.json` e restano solo sul singolo dispositivo.
+- **Backup `.json`**: salva e ripristina tutto il profilo (turni, postazioni, interventi, valutazioni TPP, impostazioni, metadati tessere, equipaggiamento/DPI). Foto profilo, tessere e schede TPP non entrano nel `.json` e restano solo sul singolo dispositivo.
 
 ## Android e Web App a confronto
 
@@ -124,13 +124,14 @@ App_cv/
 │   └── deploy-pwa.yml         # Build e deploy PWA su GitHub Pages
 ├── app/src/main/
 │   ├── AndroidManifest.xml    # Nessun permesso di rete
-│   ├── res/                   # Icona adattiva, widget, FileProvider (wallet_photos, tpp_sheets, exports)
+│   ├── res/                   # Icona adattiva, widget, FileProvider (wallet_photos, tpp_sheets, profile, exports)
 │   └── java/it/cvto/diario/
 │       ├── data/catalog/      # Postazioni, presidi, Tab. A–D, CodiciSearchEngine, VitalSignsCatalog
 │       ├── data/db/           # Room v7 (Entities, CvDao, CvDatabase)
 │       ├── data/schedule/     # Turnazione 9 squadre + sabato, festivi, NextShiftResolver
 │       ├── data/tpp/          # Modello, codec JSON e statistiche valutazione TPP 4×4
 │       ├── data/ocr/          # WalletCardOcrParser e TppSheetScanner (OCR+OMR Allegato A)
+│       ├── data/profile/      # Salvataggio e ritaglio quadrato locale foto profilo
 │       ├── data/gear/         # Checklist guardia e manutenzione DPI
 │       ├── data/export/       # WrappedPngRenderer, ReportPdfRenderer, SAF/FileProvider
 │       ├── data/backup/       # BackupManager JSON v2/v3

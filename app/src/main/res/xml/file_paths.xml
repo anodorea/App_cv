@@ -6,6 +6,9 @@
     <files-path
         name="tpp_sheets"
         path="tpp_sheets/" />
+    <files-path
+        name="profile"
+        path="profile/" />
     <cache-path
         name="exports"
         path="exports/" />

@@ -111,7 +111,8 @@ data class AppSettings(
     val tppStartDateIso: String = "",
     val expiryNotifyEnabled: Boolean = false,
     val expiryNotifyDays: Int = WalletExpiryReminderManager.DEFAULT_LEAD_DAYS,
-    val homeSummaryPeriod: HomeSummaryPeriod = HomeSummaryPeriod.TOTAL
+    val homeSummaryPeriod: HomeSummaryPeriod = HomeSummaryPeriod.TOTAL,
+    val profilePhotoPath: String = ""
 )
 
 data class TppProgressUi(
@@ -739,6 +740,18 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         _settings.value = _settings.value.copy(userName = cleaned)
     }
 
+    fun updateProfilePhotoPath(newPath: String) {
+        val cleaned = newPath.trim()
+        val oldPath = _settings.value.profilePhotoPath.trim()
+        prefs.edit().putString(KEY_PROFILE_PHOTO_PATH, cleaned).apply()
+        _settings.value = _settings.value.copy(profilePhotoPath = cleaned)
+        if (oldPath.isNotEmpty() && oldPath != cleaned) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { File(oldPath).delete() }
+            }
+        }
+    }
+
     fun updateSquadNumber(squad: Int) {
         val normalized = ShiftScheduleEngine.normalizeSquadNumber(squad)
         val newAnchor = ShiftScheduleEngine.anchorDateForSquad(normalized)
@@ -1104,6 +1117,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
                 .putBoolean(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_ENABLED, restoredExpiryEnabled)
                 .putInt(WalletExpiryReminderManager.KEY_EXPIRY_NOTIFY_DAYS, restoredExpiryDays)
                 .putString(KEY_HOME_SUMMARY_PERIOD, restoredHomePeriod.code)
+                .putString(KEY_PROFILE_PHOTO_PATH, "")
                 .apply()
             _settings.value = AppSettings(
                 anchorDate = effectiveAnchor,
@@ -1119,7 +1133,8 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
                 tppStartDateIso = restoredTppStart,
                 expiryNotifyEnabled = restoredExpiryEnabled,
                 expiryNotifyDays = restoredExpiryDays,
-                homeSummaryPeriod = restoredHomePeriod
+                homeSummaryPeriod = restoredHomePeriod,
+                profilePhotoPath = ""
             )
             payload.gearTracker?.let { restoredGear ->
                 val normalized = GearTrackerStore.normalize(restoredGear)
@@ -1129,9 +1144,9 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
 
             dao.replaceAllFromBackup(models.shifts, models.customEquipment, models.walletCards)
 
-            // drop orphan wallet photos and tpp sheets
+            // drop orphan local photos
             val appFilesDir = getApplication<Application>().filesDir
-            for (dirName in listOf("wallet_photos", "tpp_sheets")) {
+            for (dirName in listOf("wallet_photos", "tpp_sheets", "profile")) {
                 val dir = File(appFilesDir, dirName)
                 if (dir.exists()) {
                     dir.listFiles()?.forEach { file ->
@@ -1181,6 +1196,12 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         val homeSummaryPeriod = HomeSummaryPeriod.fromCode(
             prefs.getString(KEY_HOME_SUMMARY_PERIOD, HomeSummaryPeriod.TOTAL.code)
         )
+        val rawProfilePhoto = prefs.getString(KEY_PROFILE_PHOTO_PATH, "")?.trim().orEmpty()
+        val profilePhotoPath = if (rawProfilePhoto.isNotEmpty() && File(rawProfilePhoto).exists()) {
+            rawProfilePhoto
+        } else {
+            ""
+        }
         return AppSettings(
             anchorDate = effectiveAnchor,
             showEarlyArrival = showEarly,
@@ -1195,7 +1216,8 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
             tppStartDateIso = tppStartDateIso,
             expiryNotifyEnabled = expiryEnabled,
             expiryNotifyDays = expiryDays,
-            homeSummaryPeriod = homeSummaryPeriod
+            homeSummaryPeriod = homeSummaryPeriod,
+            profilePhotoPath = profilePhotoPath
         )
     }
 
@@ -1274,6 +1296,7 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
         private const val KEY_TPP_EXTRA_HOURS = "tpp_extra_hours"
         private const val KEY_TPP_START_DATE_ISO = "tpp_start_date_iso"
         private const val KEY_HOME_SUMMARY_PERIOD = "home_summary_period"
+        private const val KEY_PROFILE_PHOTO_PATH = "profile_photo_path"
 
         fun filterTppShiftsForList(
             shifts: List<ShiftWithDetails>,

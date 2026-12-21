@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,8 +56,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -64,6 +67,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import it.cvto.diario.data.catalog.SeverityCode
 import it.cvto.diario.data.catalog.VolontarioRole
 import it.cvto.diario.data.export.ReportExportBuilder
+import it.cvto.diario.data.profile.ProfilePhotoHelper
 import it.cvto.diario.data.schedule.NextShiftResolver
 import it.cvto.diario.data.schedule.ShiftKind
 import it.cvto.diario.data.schedule.ShiftScheduleEngine
@@ -102,7 +108,9 @@ import it.cvto.diario.ui.viewmodel.DiarioUiState
 import it.cvto.diario.ui.viewmodel.NextAssistenzaUi
 import it.cvto.diario.ui.viewmodel.NextShiftUi
 import it.cvto.diario.ui.viewmodel.TppProgressUi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -126,6 +134,19 @@ fun HomeScreen(
 ) {
     val today = state.currentDate
     val pagerScope = rememberCoroutineScope()
+    var avatarBitmap by remember(state.settings.profilePhotoPath) {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+    LaunchedEffect(state.settings.profilePhotoPath) {
+        val path = state.settings.profilePhotoPath
+        avatarBitmap = if (path.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                ProfilePhotoHelper.decodeAvatarBitmap(path, maxSize = 160)
+            }
+        }
+    }
 
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
@@ -190,11 +211,34 @@ fun HomeScreen(
                             )
                         }
                     }
-                    FilledTonalIconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Impostazioni"
-                        )
+                    val currentAvatar = avatarBitmap
+                    if (currentAvatar != null) {
+                        Surface(
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .border(
+                                    width = 1.5.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                    shape = CircleShape
+                                )
+                                .clip(CircleShape)
+                                .clickable(onClick = onOpenSettings)
+                        ) {
+                            Image(
+                                bitmap = currentAvatar.asImageBitmap(),
+                                contentDescription = "Impostazioni",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    } else {
+                        FilledTonalIconButton(onClick = onOpenSettings) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Impostazioni"
+                            )
+                        }
                     }
                 }
             }

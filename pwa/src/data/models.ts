@@ -315,6 +315,8 @@ export interface AppSettings {
   expiryNotifyEnabled: boolean;
   expiryNotifyDays: number;
   homeSummaryPeriod: HomeSummaryPeriod;
+  // local only not in json backup
+  profilePhotoDataUrl?: string;
 }
 
 export interface BackupReminderMeta {

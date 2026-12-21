@@ -67,6 +67,7 @@ export function defaultAppSettings(): AppSettings {
     expiryNotifyEnabled: false,
     expiryNotifyDays: DEFAULT_EXPIRY_LEAD_DAYS,
     homeSummaryPeriod: 'TOTAL',
+    profilePhotoDataUrl: '',
   };
 }
 
@@ -136,6 +137,11 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
         ? Math.min(180, Math.max(1, Math.trunc(raw.expiryNotifyDays)))
         : DEFAULT_EXPIRY_LEAD_DAYS,
     homeSummaryPeriod,
+    profilePhotoDataUrl:
+      typeof raw.profilePhotoDataUrl === 'string' &&
+      raw.profilePhotoDataUrl.startsWith('data:image/')
+        ? raw.profilePhotoDataUrl
+        : '',
   };
 }
 
@@ -677,6 +683,11 @@ export async function updateThemeMode(mode: AppThemeMode): Promise<AppSettings> 
 
 export async function updateUserName(name: string): Promise<AppSettings> {
   return patchSettings({ userName: name.trim() });
+}
+
+export async function updateProfilePhotoDataUrl(dataUrl: string): Promise<AppSettings> {
+  const clean = dataUrl.startsWith('data:image/') ? dataUrl : '';
+  return patchSettings({ profilePhotoDataUrl: clean });
 }
 
 export async function updateSquadNumber(squad: number): Promise<AppSettings> {

@@ -386,14 +386,27 @@ export function HomeScreen({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90"
+            className={
+              settings.profilePhotoDataUrl
+                ? 'w-10 h-10 rounded-full overflow-hidden border transition-transform active:scale-90'
+                : 'w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-90'
+            }
             style={{
               backgroundColor: 'var(--cv-surface-variant)',
               color: 'var(--cv-on-surface)',
+              borderColor: 'var(--cv-border)',
             }}
             aria-label="Impostazioni"
           >
-            <Settings size={19} />
+            {settings.profilePhotoDataUrl ? (
+              <img
+                src={settings.profilePhotoDataUrl}
+                alt="Impostazioni"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Settings size={19} />
+            )}
           </button>
         </div>
       </header>

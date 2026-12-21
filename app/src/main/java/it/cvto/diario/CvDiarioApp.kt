@@ -382,6 +382,7 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 onUpdateThemeMode = ::switchThemeSmoothly,
                                 onUpdateHomeSummaryPeriod = viewModel::updateHomeSummaryPeriod,
                                 onUpdateUserName = viewModel::updateUserName,
+                                onUpdateProfilePhotoPath = viewModel::updateProfilePhotoPath,
                                 onUpdateSquadNumber = viewModel::updateSquadNumber,
                                 onUpdateUserRole = viewModel::updateUserRole,
                                 onUpdateTppConfig = viewModel::updateTppConfig,

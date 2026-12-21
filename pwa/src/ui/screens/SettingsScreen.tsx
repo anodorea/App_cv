@@ -1,4 +1,4 @@
-import { ChevronRight, Moon, Smartphone, Sun } from 'lucide-react';
+import { Camera, ChevronRight, Image as ImageIcon, Moon, Smartphone, Sun, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   decodeBackupPayload,
@@ -16,12 +16,14 @@ import {
   updateExpiryNotifications,
   updateHomeSummaryPeriod,
   updatePreShiftNotifications,
+  updateProfilePhotoDataUrl,
   updateSquadNumber,
   updateThemeMode,
   updateTppConfig,
   updateUserName,
   updateUserRole,
 } from '../../data/db/cvRepository.ts';
+import { processProfilePhotoFile } from '../../data/profile/profilePhoto.ts';
 import { shareOrDownloadBlob } from '../../data/export/reportShareIO.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import type { GearTrackerState } from '../../data/gear/gearTracker.ts';
@@ -86,6 +88,11 @@ export function SettingsScreen({
   onOpenInfo: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const avatarGalleryRef = useRef<HTMLInputElement | null>(null);
+  const avatarCameraRef = useRef<HTMLInputElement | null>(null);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [avatarFeedback, setAvatarFeedback] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [nameDraft, setNameDraft] = useState(settings.userName);
   const [nameFocused, setNameFocused] = useState(false);
   const [tppExtraDraft, setTppExtraDraft] = useState(String(settings.tppExtraHours));
@@ -104,6 +111,22 @@ export function SettingsScreen({
   const nameSaveTimerRef = useRef<number | null>(null);
 
   useModalLock(() => setPendingImport(null), pendingImport !== null);
+  useModalLock(() => setShowAvatarModal(false), showAvatarModal);
+
+  const handleAvatarFile = async (file: File | undefined) => {
+    if (!file || avatarBusy) return;
+    setAvatarBusy(true);
+    setAvatarFeedback(null);
+    try {
+      const dataUrl = await processProfilePhotoFile(file);
+      await updateProfilePhotoDataUrl(dataUrl);
+      setShowAvatarModal(false);
+    } catch (err) {
+      setAvatarFeedback(err instanceof Error ? err.message : 'Impossibile salvare la foto');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -268,15 +291,64 @@ export function SettingsScreen({
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
         >
           <div className="flex items-center gap-3">
-            <div
-              className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-              style={{
-                backgroundColor: 'var(--cv-primary-container)',
-                color: 'var(--cv-on-primary-container)',
+            <input
+              ref={avatarGalleryRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void handleAvatarFile(e.target.files?.[0]);
+                e.target.value = '';
               }}
+            />
+            <input
+              ref={avatarCameraRef}
+              type="file"
+              accept="image/*"
+              capture="user"
+              className="hidden"
+              onChange={(e) => {
+                void handleAvatarFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarFeedback(null);
+                setShowAvatarModal(true);
+              }}
+              className="relative w-13 h-13 shrink-0 rounded-full focus:outline-none"
+              aria-label="Cambia foto profilo"
             >
-              {initials}
-            </div>
+              <div
+                className="w-full h-full rounded-full overflow-hidden flex items-center justify-center text-sm font-bold border"
+                style={{
+                  backgroundColor: 'var(--cv-primary-container)',
+                  color: 'var(--cv-on-primary-container)',
+                  borderColor: 'var(--cv-border)',
+                }}
+              >
+                {settings.profilePhotoDataUrl ? (
+                  <img
+                    src={settings.profilePhotoDataUrl}
+                    alt="Foto profilo"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
+              </div>
+              <span
+                className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full flex items-center justify-center text-white border-2"
+                style={{
+                  backgroundColor: CV_GREEN_SELECTED,
+                  borderColor: 'var(--cv-surface)',
+                }}
+              >
+                <Camera size={10} />
+              </span>
+            </button>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate">
                 {settings.userName.trim() || 'Volontario CV Torino'}
@@ -286,6 +358,12 @@ export function SettingsScreen({
               </p>
             </div>
           </div>
+
+          {avatarFeedback && (
+            <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+              {avatarFeedback}
+            </p>
+          )}
 
           <div>
             <label className="text-[11px] font-medium block mb-1">Nome (opzionale)</label>
@@ -709,6 +787,78 @@ export function SettingsScreen({
         </button>
       </div>
 
+      {showAvatarModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 cv-backdrop-fade"
+          style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+          onClick={() => !avatarBusy && setShowAvatarModal(false)}
+        >
+          <div
+            className="w-full max-w-xs rounded-2xl p-4 border space-y-3 cv-dialog-pop"
+            style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Foto profilo"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Foto profilo</h3>
+              <button
+                type="button"
+                disabled={avatarBusy}
+                onClick={() => setShowAvatarModal(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center"
+                aria-label="Chiudi"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={avatarBusy}
+                onClick={() => avatarGalleryRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold disabled:opacity-50"
+                style={{ borderColor: 'var(--cv-border)' }}
+              >
+                <ImageIcon size={15} />
+                Scegli dalla galleria
+              </button>
+              <button
+                type="button"
+                disabled={avatarBusy}
+                onClick={() => avatarCameraRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold disabled:opacity-50"
+                style={{ borderColor: 'var(--cv-border)' }}
+              >
+                <Camera size={15} />
+                Scatta foto
+              </button>
+              {settings.profilePhotoDataUrl && (
+                <button
+                  type="button"
+                  disabled={avatarBusy}
+                  onClick={() => {
+                    setAvatarBusy(true);
+                    void updateProfilePhotoDataUrl('')
+                      .then(() => {
+                        setAvatarFeedback(null);
+                        setShowAvatarModal(false);
+                      })
+                      .finally(() => setAvatarBusy(false));
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+                  style={{ color: 'var(--cv-error)' }}
+                >
+                  <Trash2 size={15} />
+                  Rimuovi foto
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {pendingImport && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -735,8 +885,8 @@ export function SettingsScreen({
                 {pendingImport.cardCount}{' '}
                 {pendingImport.cardCount === 1 ? 'tessera' : 'tessere'}
               </strong>
-              . L&apos;importazione sostituirà tutti i dati attuali e le foto locali di tessere e
-              schede TPP.
+              . L&apos;importazione sostituirà tutti i dati attuali e le foto locali (profilo,
+              tessere e schede TPP).
             </p>
             <div className="flex justify-end gap-2 pt-1">
               <button
