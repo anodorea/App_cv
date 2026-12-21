@@ -67,6 +67,7 @@ import { HomeScreen } from './ui/screens/HomeScreen.tsx';
 import { InfoScreen } from './ui/screens/InfoScreen.tsx';
 import { InterventionFormScreen } from './ui/screens/InterventionFormScreen.tsx';
 import { OnboardingScreen } from './ui/screens/OnboardingScreen.tsx';
+import { ProfileScreen } from './ui/screens/ProfileScreen.tsx';
 import { SettingsScreen } from './ui/screens/SettingsScreen.tsx';
 import { ShiftDetailScreen } from './ui/screens/ShiftDetailScreen.tsx';
 import { StatsScreen } from './ui/screens/StatsScreen.tsx';
@@ -100,6 +101,7 @@ type AppRoute =
   | { name: 'tabs'; tab: MainTabKey }
   | { name: 'codici' }
   | { name: 'settings' }
+  | { name: 'profile' }
   | { name: 'tpp' }
   | { name: 'wallet' }
   | { name: 'gear' }
@@ -115,6 +117,8 @@ function routeToHash(route: AppRoute): string {
       return '#codici';
     case 'settings':
       return '#settings';
+    case 'profile':
+      return '#profile';
     case 'tpp':
       return '#tpp';
     case 'wallet':
@@ -139,6 +143,7 @@ function parseHashToRoute(hash: string): AppRoute {
   if (clean === 'stats') return { name: 'tabs', tab: 'stats' };
   if (clean === 'codici') return { name: 'codici' };
   if (clean === 'settings') return { name: 'settings' };
+  if (clean === 'profile') return { name: 'profile' };
   if (clean === 'tpp') return { name: 'tpp' };
   if (clean === 'wallet') return { name: 'wallet' };
   if (clean === 'gear') return { name: 'gear' };
@@ -504,15 +509,28 @@ export default function App() {
           allShifts={shifts}
           walletCards={walletCards}
           gearState={gearState}
-          tppProgress={tppProgress}
           backupMeta={backupMeta}
           todayIso={todayIso}
           isDarkTheme={isDarkTheme}
           onBack={() => goBack({ name: 'tabs', tab: 'home' })}
+          onOpenProfile={() => navigateTo({ name: 'profile' })}
           onOpenWallet={() => navigateTo({ name: 'wallet' })}
-          onOpenTpp={() => navigateTo({ name: 'tpp' })}
           onOpenGearTracker={() => navigateTo({ name: 'gear' })}
           onOpenInfo={() => navigateTo({ name: 'info' })}
+        />
+      </div>
+    );
+  }
+
+  if (route.name === 'profile') {
+    return (
+      <div key={routeKey} className={routeAnimClass}>
+        <ProfileScreen
+          settings={settings}
+          allShifts={shifts}
+          tppProgress={tppProgress}
+          onBack={() => goBack({ name: 'settings' })}
+          onOpenTpp={() => navigateTo({ name: 'tpp' })}
         />
       </div>
     );

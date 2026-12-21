@@ -1,7 +1,41 @@
 import { BadgeCheck, Gavel, Info, Lock, ShieldCheck } from 'lucide-react';
+import { formatDateIt } from '../../data/schedule/dateUtils.ts';
 import { CvCompactTopBar } from '../components/CvComponents.tsx';
+import { CV_GREEN_SELECTED } from '../themeColors.ts';
+
+function detectPlatformLabel(): string {
+  if (typeof navigator === 'undefined') return 'Web';
+  const ua = navigator.userAgent || '';
+  if (/iPhone/i.test(ua)) return 'iPhone / iOS';
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) {
+    return 'iPad / iPadOS';
+  }
+  if (/Android/i.test(ua)) return 'Android';
+  if (/Windows/i.test(ua)) return 'Windows';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'macOS';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return 'Web';
+}
+
+function detectStandaloneMode(): string {
+  if (typeof window === 'undefined') return 'Browser web';
+  const isMediaStandalone = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
+  const isIosStandalone =
+    'standalone' in window.navigator &&
+    Boolean((window.navigator as { standalone?: boolean }).standalone);
+  return isMediaStandalone || isIosStandalone ? 'App installata (standalone)' : 'Browser web';
+}
 
 export function InfoScreen({ onBack }: { onBack: () => void }) {
+  const versionRows = [
+    { label: 'Versione', value: `v${__APP_VERSION__} (${formatDateIt(__APP_BUILD_DATE__)})` },
+    { label: 'Edizione', value: 'Web App (PWA)' },
+    { label: 'Modalità', value: detectStandaloneMode() },
+    { label: 'Piattaforma', value: detectPlatformLabel() },
+    { label: 'Archivio locale', value: 'IndexedDB + Service Worker' },
+    { label: 'Licenza', value: 'GNU AGPLv3 (open source)' },
+  ];
+
   const sections = [
     {
       Icon: Info,
@@ -42,6 +76,29 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
     <div className="min-h-dvh safe-bottom-pad max-w-lg mx-auto">
       <CvCompactTopBar backLabel="Impostazioni" title="Info e Privacy" onBack={onBack} />
       <div className="px-4 pt-3 space-y-3">
+        <section
+          className="rounded-2xl p-4 border space-y-2.5"
+          style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--cv-border)' }}>
+            <h2 className="text-base font-bold">Diario CV Torino</h2>
+            <span
+              className="px-2 py-0.5 rounded-lg text-xs font-bold text-white shrink-0"
+              style={{ backgroundColor: CV_GREEN_SELECTED }}
+            >
+              v{__APP_VERSION__}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {versionRows.map((row) => (
+              <div key={row.label} className="flex items-center justify-between gap-3 text-xs">
+                <span style={{ color: 'var(--cv-on-surface-variant)' }}>{row.label}</span>
+                <span className="font-semibold text-right">{row.value}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {sections.map(({ Icon, title, body }) => (
           <section
             key={title}

@@ -138,7 +138,7 @@ App_cv/
 │       ├── notifications/     # AlarmManager locale
 │       ├── widget/            # NextShiftWidgetProvider
 │       ├── ui/components/     # Componenti comuni, griglia, dialoghi export e TPP
-│       ├── ui/screens/        # Schermate Compose
+│       ├── ui/screens/        # Schermate Compose (incl. Profile, Settings, Tpp, Info)
 │       └── ui/viewmodel/      # DiarioViewModel
 ├── pwa/
 │   ├── vite.config.ts         # Vite, chunking vendor e Workbox
@@ -169,6 +169,14 @@ Sul modulo Allegato A 2026B le lettere `I A B O` sono già stampate in tutte le 
 Su Android ML Kit legge anche la data vicino a `TURNO DEL:` / `DATA` per proporre la guardia TPP giusta (tolleranza ±1 giorno per le notturne). I pixel vengono letti in un solo `IntArray` e la regolazione dei cursori rianalizza in memoria con debounce; sulla Web App la griglia è disegnata con un `<svg>` sopra l'immagine senza ridisegnare il `<canvas>`.
 
 Le foto allegate restano in `filesDir/tpp_sheets/` (Android) o come JPEG ridimensionato (`<= 1200px`) in IndexedDB (Web App), e vengono cancellate quando elimini la guardia o sostituisci la foto.
+
+### Versionamento
+
+Le due piattaforme condividono la versione semantica (`MAJOR.MINOR.PATCH`, attualmente **`v1.1.0`**):
+- Android: `versionCode` e `versionName` in `app/build.gradle.kts` (con `BuildConfig`).
+- Web App: `version` in `pwa/package.json` (iniettata in build via Vite come `__APP_VERSION__` e `__APP_BUILD_DATE__`).
+
+La schermata **Info e Privacy** mostra versione, edizione (*App nativa Android* o *Web App (PWA)*), modalità di esecuzione/sistema, archivio locale e licenza.
 
 ### Backup e verifica locale
 

@@ -17,7 +17,8 @@ function isEditingSensitiveRoute(): boolean {
     h.startsWith('#shift') ||
     h.startsWith('#wallet') ||
     h.startsWith('#gear') ||
-    h.startsWith('#tpp')
+    h.startsWith('#tpp') ||
+    h.startsWith('#profile')
   );
 }
 

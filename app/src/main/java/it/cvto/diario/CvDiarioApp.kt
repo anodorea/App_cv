@@ -68,6 +68,7 @@ import it.cvto.diario.ui.screens.HomeScreen
 import it.cvto.diario.ui.screens.InfoScreen
 import it.cvto.diario.ui.screens.InterventionFormScreen
 import it.cvto.diario.ui.screens.OnboardingScreen
+import it.cvto.diario.ui.screens.ProfileScreen
 import it.cvto.diario.ui.screens.SettingsScreen
 import it.cvto.diario.ui.screens.ShiftDetailScreen
 import it.cvto.diario.ui.screens.StatsScreen
@@ -381,20 +382,30 @@ fun CvDiarioApp(viewModel: DiarioViewModel = viewModel()) {
                                 onBack = { safePopBackStack(entry) },
                                 onUpdateThemeMode = ::switchThemeSmoothly,
                                 onUpdateHomeSummaryPeriod = viewModel::updateHomeSummaryPeriod,
-                                onUpdateUserName = viewModel::updateUserName,
-                                onUpdateProfilePhotoPath = viewModel::updateProfilePhotoPath,
-                                onUpdateSquadNumber = viewModel::updateSquadNumber,
-                                onUpdateUserRole = viewModel::updateUserRole,
-                                onUpdateTppConfig = viewModel::updateTppConfig,
                                 onUpdatePreShiftNotifications = viewModel::updatePreShiftNotifications,
                                 onUpdateExpiryNotifications = viewModel::updateExpiryNotifications,
+                                onOpenProfile = { navController.navigate(AppRoute.Profile.route) },
                                 onOpenTessere = { navController.navigate(AppRoute.Wallet.route) },
-                                onOpenTpp = { navController.navigate(AppRoute.Tpp.route) },
                                 onOpenGearTracker = { navController.navigate(AppRoute.GearTracker.route) },
                                 onOpenInfo = { navController.navigate(AppRoute.Info.route) },
                                 onExportBackup = viewModel::exportBackupJson,
                                 onImportBackup = viewModel::importBackupJson,
                                 isDarkTheme = isDarkTheme
+                            )
+                        }
+                    }
+
+                    composable(route = AppRoute.Profile.route) { entry ->
+                        ScreenContainer(reserveBottomBar = false) {
+                            ProfileScreen(
+                                state = uiState,
+                                onBack = { safePopBackStack(entry) },
+                                onUpdateUserName = viewModel::updateUserName,
+                                onUpdateProfilePhotoPath = viewModel::updateProfilePhotoPath,
+                                onUpdateSquadNumber = viewModel::updateSquadNumber,
+                                onUpdateUserRole = viewModel::updateUserRole,
+                                onUpdateTppConfig = viewModel::updateTppConfig,
+                                onOpenTpp = { navController.navigate(AppRoute.Tpp.route) }
                             )
                         }
                     }

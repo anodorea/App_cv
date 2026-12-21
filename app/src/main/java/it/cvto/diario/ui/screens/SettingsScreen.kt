@@ -33,41 +33,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,26 +68,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
-import it.cvto.diario.data.catalog.VolontarioRole
+import it.cvto.diario.BuildConfig
 import it.cvto.diario.data.profile.ProfilePhotoHelper
-import it.cvto.diario.ui.viewmodel.DiarioViewModel
 import it.cvto.diario.data.schedule.NextShiftResolver
-import it.cvto.diario.data.schedule.ShiftScheduleEngine
 import it.cvto.diario.notifications.ShiftReminderManager
 import it.cvto.diario.notifications.WalletExpiryReminderManager
 import it.cvto.diario.ui.components.CvCompactTopBar
 import it.cvto.diario.ui.components.CvMotionEasing
 import it.cvto.diario.ui.components.CvSegmentedTabs
 import it.cvto.diario.ui.components.cvSpring
-import it.cvto.diario.ui.theme.CvGreenSelected
 import it.cvto.diario.ui.viewmodel.AppThemeMode
 import it.cvto.diario.ui.viewmodel.DiarioUiState
 import it.cvto.diario.ui.viewmodel.HomeSummaryPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -107,15 +91,10 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onUpdateThemeMode: (AppThemeMode) -> Unit,
     onUpdateHomeSummaryPeriod: (HomeSummaryPeriod) -> Unit,
-    onUpdateUserName: (String) -> Unit,
-    onUpdateProfilePhotoPath: (String) -> Unit = {},
-    onUpdateSquadNumber: (Int) -> Unit,
-    onUpdateUserRole: (VolontarioRole) -> Unit,
-    onUpdateTppConfig: (Int, String) -> Unit,
     onUpdatePreShiftNotifications: (Boolean, Int) -> Unit,
     onUpdateExpiryNotifications: (Boolean, Int) -> Unit,
+    onOpenProfile: () -> Unit = {},
     onOpenTessere: () -> Unit,
-    onOpenTpp: () -> Unit = {},
     onOpenGearTracker: () -> Unit,
     onOpenInfo: () -> Unit,
     onExportBackup: suspend () -> String,
@@ -127,18 +106,8 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     var backupFeedback by remember { mutableStateOf<String?>(null) }
-    var userNameInput by remember { mutableStateOf(state.settings.userName) }
-    LaunchedEffect(state.settings.userName) {
-        if (userNameInput.trim() != state.settings.userName) {
-            userNameInput = state.settings.userName
-        }
-    }
     var permissionDeniedNotice by remember { mutableStateOf(false) }
     var pendingNotifyTarget by remember { mutableStateOf<String?>(null) }
-    var showTppConfigDialog by remember { mutableStateOf(false) }
-    var showAvatarDialog by remember { mutableStateOf(false) }
-    var avatarFeedback by remember { mutableStateOf<String?>(null) }
-    var pendingAvatarCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
     var avatarBitmap by remember(state.settings.profilePhotoPath) {
         mutableStateOf<android.graphics.Bitmap?>(null)
     }
@@ -149,45 +118,7 @@ fun SettingsScreen(
             null
         } else {
             withContext(Dispatchers.IO) {
-                ProfilePhotoHelper.decodeAvatarBitmap(path, maxSize = 384)
-            }
-        }
-    }
-
-    val avatarCameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        val tempPath = pendingAvatarCameraPath
-        pendingAvatarCameraPath = null
-        if (success && !tempPath.isNullOrBlank()) {
-            scope.launch {
-                val saved = ProfilePhotoHelper.saveCroppedAvatarFromFile(context, tempPath)
-                if (saved != null) {
-                    avatarFeedback = null
-                    onUpdateProfilePhotoPath(saved)
-                } else {
-                    avatarFeedback = "Impossibile salvare la foto"
-                }
-            }
-        } else if (!tempPath.isNullOrBlank()) {
-            scope.launch(Dispatchers.IO) {
-                ProfilePhotoHelper.deleteAvatarFile(tempPath)
-            }
-        }
-    }
-
-    val avatarGalleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val saved = ProfilePhotoHelper.saveCroppedAvatarFromUri(context, uri)
-                if (saved != null) {
-                    avatarFeedback = null
-                    onUpdateProfilePhotoPath(saved)
-                } else {
-                    avatarFeedback = "Impossibile leggere l'immagine selezionata"
-                }
+                ProfilePhotoHelper.decodeAvatarBitmap(path, maxSize = 256)
             }
         }
     }
@@ -274,11 +205,9 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                val currentRole = VolontarioRole.fromCode(state.settings.defaultRole)
-                var squadMenuExpanded by remember { mutableStateOf(false) }
-                var roleMenuExpanded by remember { mutableStateOf(false) }
-                val initials = remember(userNameInput) {
-                    val parts = userNameInput.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                val displayName = state.settings.userName.trim().ifBlank { "Volontario CV Torino" }
+                val initials = remember(state.settings.userName) {
+                    val parts = state.settings.userName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                     when {
                         parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}".uppercase()
                         parts.size == 1 && parts[0].length >= 2 -> parts[0].take(2).uppercase()
@@ -292,375 +221,58 @@ fun SettingsScreen(
                     tonalElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateContentSize(cvSpring())
+                        .clickable(onClick = onOpenProfile)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clickable {
-                                        avatarFeedback = null
-                                        showAvatarDialog = true
-                                    }
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .align(Alignment.Center)
-                                        .border(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                                            shape = CircleShape
-                                        )
-                                ) {
-                                    val bmp = avatarBitmap
-                                    if (bmp != null) {
-                                        Image(
-                                            bitmap = bmp.asImageBitmap(),
-                                            contentDescription = "Foto profilo",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = initials,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        }
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = CvGreenSelected,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .align(Alignment.BottomEnd)
-                                        .border(
-                                            width = 1.5.dp,
-                                            color = MaterialTheme.colorScheme.surface,
-                                            shape = CircleShape
-                                        )
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.CameraAlt,
-                                            contentDescription = "Cambia foto profilo",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(11.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = userNameInput.trim().ifBlank { "Volontario CV Torino" },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    shape = CircleShape
                                 )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 3.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = CvGreenSelected
-                                    ) {
-                                        Text(
-                                            text = currentRole.shortLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
+                        ) {
+                            val bmp = avatarBitmap
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Foto profilo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = ShiftScheduleEngine.squadLabel(state.settings.squadNumber),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
                             }
                         }
-
-                        avatarFeedback?.let { msg ->
-                            Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = userNameInput,
-                            onValueChange = {
-                                userNameInput = it
-                                onUpdateUserName(it)
-                            },
-                            label = { Text("Nome (opzionale)") },
-                            placeholder = { Text("Lascia vuoto per mostrare solo Ciao") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Squadra",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Box {
-                                    OutlinedButton(
-                                        onClick = { squadMenuExpanded = true },
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = ShiftScheduleEngine.squadLabel(state.settings.squadNumber),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                                    }
-                                    DropdownMenu(
-                                        expanded = squadMenuExpanded,
-                                        onDismissRequest = { squadMenuExpanded = false }
-                                    ) {
-                                        ShiftScheduleEngine.ALL_SQUADS.forEach { sq ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = ShiftScheduleEngine.squadLabel(sq),
-                                                        fontWeight = if (state.settings.squadNumber == sq) {
-                                                            FontWeight.Bold
-                                                        } else {
-                                                            FontWeight.Normal
-                                                        }
-                                                    )
-                                                },
-                                                onClick = {
-                                                    squadMenuExpanded = false
-                                                    onUpdateSquadNumber(sq)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Qualifica / Ruolo",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Box {
-                                    OutlinedButton(
-                                        onClick = { roleMenuExpanded = true },
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = currentRole.shortLabel,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                                    }
-                                    DropdownMenu(
-                                        expanded = roleMenuExpanded,
-                                        onDismissRequest = { roleMenuExpanded = false }
-                                    ) {
-                                        VolontarioRole.entries.forEach { role ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Column {
-                                                        Text(
-                                                            text = role.label,
-                                                            fontWeight = if (role == currentRole) {
-                                                                FontWeight.Bold
-                                                            } else {
-                                                                FontWeight.Normal
-                                                            }
-                                                        )
-                                                        Text(
-                                                            text = role.subtitle,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                },
-                                                onClick = {
-                                                    roleMenuExpanded = false
-                                                    onUpdateUserRole(role)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = currentRole == VolontarioRole.TPP,
-                            enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
-                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
-                        ) {
-                            val tpp = state.tppProgress
-                            val remH = tpp.remainingMinutes / 60L
-                            val remM = tpp.remainingMinutes % 60L
-                            val overH = tpp.overTargetMinutes / 60L
-                            val overM = tpp.overTargetMinutes % 60L
-                            val remText = when {
-                                tpp.overTargetMinutes > 0L -> if (overM > 0L) {
-                                    "Minimo 100h superato (+${overH}h ${overM}m)"
-                                } else {
-                                    "Minimo 100h superato (+${overH}h)"
-                                }
-                                tpp.isCompleted -> "Minimo 100h raggiunto ✓"
-                                remM > 0L -> "Mancano ${remH}h ${remM}m"
-                                else -> "Mancano ${remH}h"
-                            }
-                            val extraNote = if (tpp.extraHours > 0) " + ${tpp.extraHours}h pregresse" else ""
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(onClick = onOpenTpp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Progresso TPP — 100 ore",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "${tpp.totalHoursFormatted} / ${tpp.targetHours}h",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    LinearProgressIndicator(
-                                        progress = { tpp.progressFraction },
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(RoundedCornerShape(4.dp))
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "${tpp.countedShifts} guardie$extraNote • $remText",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        TextButton(
-                                            onClick = onOpenTpp,
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text("Apri")
-                                        }
-                                        TextButton(
-                                            onClick = { showTppConfigDialog = true },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text("Imposta")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        val tppHistoryCount = remember(state.allShifts, state.settings.tppStartDateIso) {
-                            DiarioViewModel.filterTppShiftsForList(
-                                state.allShifts,
-                                state.settings.tppStartDateIso
-                            ).size
-                        }
-                        AnimatedVisibility(
-                            visible = currentRole != VolontarioRole.TPP && tppHistoryCount > 0,
-                            enter = expandVertically(cvSpring()) + fadeIn(tween(220, easing = CvMotionEasing)),
-                            exit = shrinkVertically(cvSpring()) + fadeOut(tween(140))
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(onClick = onOpenTpp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Storico Tirocinio TPP",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "$tppHistoryCount guardie • ${state.tppProgress.totalHoursFormatted}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -1077,7 +689,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Conformità GDPR, architettura 100% offline e disclaimer →",
+                                text = "v${BuildConfig.VERSION_NAME} • Privacy, GDPR e dettagli app",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1086,106 +698,5 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    if (showAvatarDialog) {
-        AlertDialog(
-            onDismissRequest = { showAvatarDialog = false },
-            title = { Text("Foto profilo") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            showAvatarDialog = false
-                            avatarGalleryLauncher.launch(arrayOf("image/*"))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PhotoLibrary,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Scegli dalla galleria")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            showAvatarDialog = false
-                            val dest = ProfilePhotoHelper.createCameraTempFile(context)
-                            pendingAvatarCameraPath = dest.absolutePath
-                            val launch = runCatching {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    dest
-                                )
-                                avatarCameraLauncher.launch(uri)
-                            }
-                            if (launch.isFailure) {
-                                pendingAvatarCameraPath = null
-                                scope.launch(Dispatchers.IO) {
-                                    ProfilePhotoHelper.deleteAvatarFile(dest.absolutePath)
-                                }
-                                avatarFeedback = "Fotocamera non disponibile"
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CameraAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Scatta foto")
-                    }
-                    if (state.settings.profilePhotoPath.isNotBlank()) {
-                        TextButton(
-                            onClick = {
-                                showAvatarDialog = false
-                                avatarFeedback = null
-                                onUpdateProfilePhotoPath("")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Rimuovi foto", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAvatarDialog = false }) {
-                    Text("Chiudi")
-                }
-            }
-        )
-    }
-
-    avatarFeedback?.let { msg ->
-        LaunchedEffect(msg) {
-            kotlinx.coroutines.delay(3000)
-            avatarFeedback = null
-        }
-    }
-
-    if (showTppConfigDialog) {
-        TppConfigDialog(
-            initialExtraHours = state.settings.tppExtraHours,
-            initialStartDateIso = state.settings.tppStartDateIso,
-            today = state.currentDate,
-            onDismiss = { showTppConfigDialog = false },
-            onConfirm = { extraHours, startDateIso ->
-                onUpdateTppConfig(extraHours, startDateIso)
-                showTppConfigDialog = false
-            }
-        )
     }
 }
