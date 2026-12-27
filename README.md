@@ -17,7 +17,7 @@ Le funzioni operative sono le stesse su Android e su Web App.
 
 La rotazione notturna è sul ciclo fisso di 9 giorni (1 notte di guardia, 8 di riposo; ancoraggio di default: Squadra 9 domenica 06/12/2026). La notte compare come una sola guardia anche se scavalca la mezzanotte.
 
-La Squadra del sabato copre il turno diurno ogni sabato (`07:00–20:00`, oppure `08:00–19:00` se cade in un festivo). Festivi diurni, supporti ad altre squadre e assistenze sanitarie ad eventi si aggiungono direttamente dal calendario. Domeniche, festività nazionali (Pasqua e Pasquetta comprese) e San Giovanni (24 giugno) sono calcolati in automatico.
+La Squadra del sabato copre il turno diurno ogni sabato (`07:00–20:00`, oppure `08:00–19:00` se cade in un festivo). Nella PWA i **62 turni festivi diurni del 2027** per tutte le squadre (incluse le festività di sabato coperte dalla Squadra del sabato e San Francesco d'Assisi il 4 ottobre, dal 2026) sono già precaricati in automatico e compaiono in Home, Calendario e Onboarding. Ulteriori festivi diurni, supporti ad altre squadre e assistenze sanitarie ad eventi si aggiungono direttamente dal calendario. Domeniche, festività nazionali (Pasqua e Pasquetta comprese), San Giovanni (24 giugno) e San Francesco d'Assisi (4 ottobre, dal 2026) sono calcolati in automatico.
 
 | Tipologia | Giorno | Orario | Durata |
 | :--- | :--- | :---: | :---: |

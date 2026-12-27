@@ -32,6 +32,7 @@ import {
   ALL_SQUADS,
   calculateNightShiftHours,
   calculateSaturdayShiftHours,
+  festiveDaySquadOnDate,
   isFestivo,
   isSaturdaySquad,
   nightSquadOnDate,
@@ -585,9 +586,16 @@ export function CalendarScreen({
 
         {savedForSelected.length === 0 && !autoForSelected && (
           <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-            {dayOfWeek(selectedDate) === 6
-              ? `In turno: Squadra del sabato (diurna) • Squadra ${nightSquadOnDate(selectedDate)} (notturna)`
-              : `In turno: Squadra ${nightSquadOnDate(selectedDate)}`}
+            {(() => {
+              const festSq = festiveDaySquadOnDate(selectedDate);
+              if (festSq !== null) {
+                return `In turno: ${squadLabel(festSq)} (festiva diurna) • Squadra ${nightSquadOnDate(selectedDate)} (notturna)`;
+              }
+              if (dayOfWeek(selectedDate) === 6) {
+                return `In turno: Squadra del sabato (diurna) • Squadra ${nightSquadOnDate(selectedDate)} (notturna)`;
+              }
+              return `In turno: Squadra ${nightSquadOnDate(selectedDate)}`;
+            })()}
           </p>
         )}
 

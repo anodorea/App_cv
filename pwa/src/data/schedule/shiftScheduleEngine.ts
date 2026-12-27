@@ -46,6 +46,87 @@ export const DEFAULT_ANCHOR_DATE: IsoDate = '2026-12-06';
 export const FESTIVO_DIURNO_START: HmTime = '08:00';
 export const FESTIVO_DIURNO_END: HmTime = '19:00';
 
+export const FESTIVE_DAY_SQUAD_BY_DATE: Readonly<Record<IsoDate, number>> = {
+  // 2027 - Gennaio
+  '2027-01-01': 4,
+  '2027-01-03': 6,
+  '2027-01-06': 9,
+  '2027-01-10': 3,
+  '2027-01-17': 2,
+  '2027-01-24': 8,
+  '2027-01-31': 5,
+  // 2027 - Febbraio
+  '2027-02-07': 4,
+  '2027-02-14': 1,
+  '2027-02-21': 7,
+  '2027-02-28': 6,
+  // 2027 - Marzo
+  '2027-03-07': 3,
+  '2027-03-14': 1,
+  '2027-03-21': 2,
+  '2027-03-28': 8,
+  '2027-03-29': 9,
+  // 2027 - Aprile
+  '2027-04-04': 4,
+  '2027-04-11': 5,
+  '2027-04-18': 1,
+  '2027-04-25': 7,
+  // 2027 - Maggio
+  '2027-05-01': SATURDAY_SQUAD_NUMBER,
+  '2027-05-02': 6,
+  '2027-05-09': 4,
+  '2027-05-16': 3,
+  '2027-05-23': 8,
+  '2027-05-30': 7,
+  // 2027 - Giugno
+  '2027-06-02': 1,
+  '2027-06-06': 5,
+  '2027-06-13': 2,
+  '2027-06-20': 4,
+  '2027-06-24': 6,
+  '2027-06-27': 8,
+  // 2027 - Luglio
+  '2027-07-04': 9,
+  '2027-07-11': 7,
+  '2027-07-18': 3,
+  '2027-07-25': 1,
+  // 2027 - Agosto
+  '2027-08-01': 8,
+  '2027-08-08': 5,
+  '2027-08-15': 2,
+  '2027-08-22': 4,
+  '2027-08-29': 7,
+  // 2027 - Settembre
+  '2027-09-05': 6,
+  '2027-09-12': 3,
+  '2027-09-19': 1,
+  '2027-09-26': 2,
+  // 2027 - Ottobre
+  '2027-10-03': 8,
+  '2027-10-04': 9,
+  '2027-10-10': 5,
+  '2027-10-17': 6,
+  '2027-10-24': 4,
+  '2027-10-31': 7,
+  // 2027 - Novembre
+  '2027-11-01': 8,
+  '2027-11-07': 9,
+  '2027-11-14': 3,
+  '2027-11-21': 1,
+  '2027-11-28': 2,
+  // 2027 - Dicembre
+  '2027-12-05': 6,
+  '2027-12-08': 9,
+  '2027-12-12': 7,
+  '2027-12-19': 5,
+  '2027-12-25': SATURDAY_SQUAD_NUMBER,
+  '2027-12-26': 2,
+};
+
+export function festiveDaySquadOnDate(dateIso: IsoDate): number | null {
+  return FESTIVE_DAY_SQUAD_BY_DATE[dateIso] ?? null;
+}
+
 export function normalizeSquadNumber(squadNumber: number): number {
   if (squadNumber === SATURDAY_SQUAD_NUMBER) return SATURDAY_SQUAD_NUMBER;
   if (!Number.isFinite(squadNumber)) return DEFAULT_SQUAD_NUMBER;
@@ -114,6 +195,7 @@ export function isFestivo(dateIso: IsoDate): boolean {
 
   const monthDay = parts.month * 100 + parts.day;
   if (FIXED_HOLIDAYS.has(monthDay)) return true;
+  if (parts.year >= 2026 && monthDay === 1004) return true;
 
   const easter = easterSunday(parts.year);
   const easterMonday = addDays(easter, 1);
@@ -180,6 +262,14 @@ export function scheduledShiftForDate(
       kind: 'DIURNA_SABATO',
       startTime,
       endTime,
+    };
+  }
+  if (festiveDaySquadOnDate(dateIso) === squadNumber) {
+    return {
+      dateIso,
+      kind: 'FESTIVA_DIURNA',
+      startTime: FESTIVO_DIURNO_START,
+      endTime: FESTIVO_DIURNO_END,
     };
   }
   const anchor = anchorDateForSquad(squadNumber);

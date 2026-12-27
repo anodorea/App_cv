@@ -181,15 +181,16 @@ export function OnboardingScreen({
           <p className="text-xs font-semibold" style={{ color: 'var(--cv-primary)' }}>
             {isSaturdaySquad(selectedSquad)
               ? 'Prossime guardie (Squadra del sabato):'
-              : `Prossime guardie notturne (Squadra ${selectedSquad}):`}
+              : `Prossime guardie (Squadra ${selectedSquad}):`}
           </p>
           {previewShifts.map((n) => (
             <p
-              key={n.dateIso}
+              key={`${n.dateIso}-${n.kind}`}
               className="text-xs"
               style={{ color: 'var(--cv-on-surface-variant)' }}
             >
               • {formatDateIt(n.dateIso)} ({n.startTime}–{n.endTime})
+              {n.kind === 'FESTIVA_DIURNA' ? ' • Festivo diurno' : ''}
             </p>
           ))}
         </div>
