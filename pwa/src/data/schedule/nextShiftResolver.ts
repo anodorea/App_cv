@@ -134,14 +134,6 @@ export function formatRemainingMinutes(remainingMinutes: number): string {
   return `Mancano ${remM}m`;
 }
 
-export function formatLeadMinutes(minutes: number): string {
-  if (minutes === 30) return '30 min';
-  if (minutes === 60) return '1 ora';
-  if (minutes === 120) return '2 ore';
-  if (minutes === 180) return '3 ore';
-  return `${minutes} min`;
-}
-
 export function formatDurationMinutes(minutes: number): string {
   const safe = Math.max(0, Math.round(minutes));
   const h = Math.floor(safe / 60);

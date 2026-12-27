@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  CalendarPlus,
   CheckCircle2,
   Clock,
   MapPin,
@@ -12,7 +11,6 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SEVERITY_CODES, severityFromCode } from '../../data/catalog/codici118Catalog.ts';
 import { volontarioRoleFromCode } from '../../data/catalog/cvTorinoCatalog.ts';
-import { tryExportShiftIcs } from '../../data/export/icsExport.ts';
 import {
   getEmergencyInterventions,
   getOrderedStations,
@@ -150,66 +148,6 @@ export function HomeScreen({
 
   const greeting = settings.userName.trim() ? `Ciao ${settings.userName.trim()}` : 'Ciao';
   const isInGuardiaNow = nextShift?.isInProgress === true;
-
-  const exportNextShiftIcs = () => {
-    if (!nextShift) return;
-    const bundle: ShiftWithDetails = nextShift.savedShift ?? {
-      shift: {
-        dateIso: nextShift.dateIso,
-        kind: nextShift.kind,
-        startTime: nextShift.startTime,
-        endTime: nextShift.endTime,
-        role: settings.defaultRole,
-        status: 'PROGRAMMATA',
-        supportSquad: '',
-        notes: '',
-      },
-      stations: [],
-      interventions: [],
-    };
-    tryExportShiftIcs(bundle, settings.preShiftNotifyMinutes, `guardia_${nextShift.dateIso}.ics`);
-  };
-
-  const exportNextAssistenzaIcs = () => {
-    if (!nextAssistenza) return;
-    const saved =
-      (shiftsByDate.get(nextAssistenza.dateIso) ?? []).find(
-        (s) => s.shift.id === nextAssistenza.shiftId
-      ) ?? null;
-    const bundle: ShiftWithDetails = saved ?? {
-      shift: {
-        id: nextAssistenza.shiftId,
-        dateIso: nextAssistenza.dateIso,
-        kind: 'ASSISTENZA',
-        startTime: nextAssistenza.startTime,
-        endTime: nextAssistenza.endTime,
-        role: settings.defaultRole,
-        status: 'PROGRAMMATA',
-        supportSquad: nextAssistenza.eventName,
-        notes: '',
-      },
-      stations: nextAssistenza.stationCode
-        ? [
-            {
-              shiftId: nextAssistenza.shiftId,
-              stationCode: nextAssistenza.stationCode,
-              vehicleType: 'ASSISTENZA',
-              location: nextAssistenza.location,
-              startTime: '',
-              endTime: '',
-              checklistDone: false,
-              sortOrder: 0,
-            },
-          ]
-        : [],
-      interventions: [],
-    };
-    tryExportShiftIcs(
-      bundle,
-      settings.preShiftNotifyMinutes,
-      `assistenza_${nextAssistenza.dateIso}.ics`
-    );
-  };
 
   const handleOpenNextShift = () => {
     if (!nextShift) return;
@@ -441,7 +379,6 @@ export function HomeScreen({
                 nextShift={nextShift}
                 todayIso={todayIso}
                 onClickOpen={handleOpenNextShift}
-                onExportIcs={exportNextShiftIcs}
                 onClickQuickAdd={() => {
                   const id = nextShift.savedShift?.shift.id;
                   if (id !== undefined) onQuickAddIntervention(id);
@@ -458,7 +395,6 @@ export function HomeScreen({
                 todayIso={todayIso}
                 isDarkTheme={isDarkTheme}
                 onClickOpen={() => onOpenSavedShift(nextAssistenza.shiftId)}
-                onExportIcs={exportNextAssistenzaIcs}
               />
             </div>
           </div>
@@ -500,7 +436,6 @@ export function HomeScreen({
           nextShift={nextShift}
           todayIso={todayIso}
           onClickOpen={handleOpenNextShift}
-          onExportIcs={exportNextShiftIcs}
           onClickQuickAdd={() => {
             const id = nextShift.savedShift?.shift.id;
             if (id !== undefined) onQuickAddIntervention(id);
@@ -517,7 +452,6 @@ export function HomeScreen({
             todayIso={todayIso}
             isDarkTheme={isDarkTheme}
             onClickOpen={() => onOpenSavedShift(nextAssistenza.shiftId)}
-            onExportIcs={exportNextAssistenzaIcs}
           />
         )
       )}
@@ -548,14 +482,12 @@ function NextShiftCard({
   nextShift,
   todayIso,
   onClickOpen,
-  onExportIcs,
   onClickQuickAdd,
   onClickQuickAddSecondary,
 }: {
   nextShift: NextShiftUi;
   todayIso: IsoDate;
   onClickOpen: () => void;
-  onExportIcs: () => void;
   onClickQuickAdd: () => void;
   onClickQuickAddSecondary: () => void;
 }) {
@@ -598,31 +530,15 @@ function NextShiftCard({
           <span className="text-xs font-bold tracking-wide">
             {nextShift.isInProgress ? 'IN GUARDIA' : 'PROSSIMA GUARDIA'}
           </span>
-          <div className="flex items-center gap-1.5">
-            {!nextShift.isInProgress && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onExportIcs();
-                }}
-                className="min-w-[40px] min-h-[40px] -my-2 flex items-center justify-center rounded-full bg-black/10 active:opacity-60"
-                title="Aggiungi al Calendario (.ics)"
-                aria-label="Aggiungi guardia al Calendario (.ics)"
-              >
-                <CalendarPlus size={16} />
-              </button>
-            )}
-            <span
-              className="px-2.5 py-1 rounded-full text-[11px] font-bold"
-              style={{
-                backgroundColor: nextShift.isInProgress ? COLOR_SECONDARI_GREEN : 'var(--cv-primary)',
-                color: nextShift.isInProgress ? '#FFFFFF' : 'var(--cv-on-primary)',
-              }}
-            >
-              {countdownText}
-            </span>
-          </div>
+          <span
+            className="px-2.5 py-1 rounded-full text-[11px] font-bold"
+            style={{
+              backgroundColor: nextShift.isInProgress ? COLOR_SECONDARI_GREEN : 'var(--cv-primary)',
+              color: nextShift.isInProgress ? '#FFFFFF' : 'var(--cv-on-primary)',
+            }}
+          >
+            {countdownText}
+          </span>
         </div>
 
         <p className="text-xl font-bold mt-2.5 leading-snug">{formatLongDateIt(nextShift.dateIso)}</p>
@@ -743,13 +659,11 @@ function NextAssistenzaCard({
   todayIso,
   isDarkTheme,
   onClickOpen,
-  onExportIcs,
 }: {
   nextAssistenza: NextAssistenzaUi;
   todayIso: IsoDate;
   isDarkTheme: boolean;
   onClickOpen: () => void;
-  onExportIcs: () => void;
 }) {
   const daysDiff = diffDays(todayIso, nextAssistenza.dateIso);
   const countdownText = nextAssistenza.isInProgress
@@ -796,28 +710,12 @@ function NextAssistenzaCard({
           <span className="text-xs font-bold tracking-wide">
             {nextAssistenza.isInProgress ? 'IN ASSISTENZA' : 'PROSSIMA ASSISTENZA'}
           </span>
-          <div className="flex items-center gap-1.5">
-            {!nextAssistenza.isInProgress && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onExportIcs();
-                }}
-                className="min-w-[40px] min-h-[40px] -my-2 flex items-center justify-center rounded-full bg-black/10 active:opacity-60"
-                title="Aggiungi al Calendario (.ics)"
-                aria-label="Aggiungi assistenza al Calendario (.ics)"
-              >
-                <CalendarPlus size={16} />
-              </button>
-            )}
-            <span
-              className="px-2.5 py-1 rounded-full text-[11px] font-bold"
-              style={{ backgroundColor: badgeBg, color: badgeFg }}
-            >
-              {countdownText}
-            </span>
-          </div>
+          <span
+            className="px-2.5 py-1 rounded-full text-[11px] font-bold"
+            style={{ backgroundColor: badgeBg, color: badgeFg }}
+          >
+            {countdownText}
+          </span>
         </div>
 
         <p className="text-xl font-bold mt-2.5 leading-snug">

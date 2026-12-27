@@ -2,10 +2,10 @@
 
 Un diario personale per volontari della Croce Verde di Torino (sede Via Tommaso Dorè, 4). Serve a segnare guardie, postazioni, interventi 118, ore e valutazioni del TPP, tessere e divisa. Funziona tutto in locale sul dispositivo, senza account e senza server.
 
-Ci sono due versioni che usano lo stesso backup `.json`:
+La versione principale del progetto è la **Web App / PWA** (`pwa/`), pensata per distribuire facilmente l'app a tutti tramite un unico link su Android, iPhone, iPad, Windows, macOS e Linux, con aggiornamenti automatici senza dover rigirare file APK.
 
-- **App Android** (`app/`): nativa, pensata per telefono Android (provata su Samsung S21, pronta per GrapheneOS).
-- **Web App / PWA** (`pwa/`): gira nel browser e si installa su iPhone, Windows, macOS, Linux e Android.
+- **Web App / PWA** (`pwa/`): versione ufficiale multi-piattaforma, installabile direttamente dal browser su telefono e PC.
+- **App Android nativa** (`app/`): mantenuta nel repository come versione legacy congelata (stesso formato di backup `.json`).
 
 > Progetto personale non ufficiale, non collegato ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV. Per il GDPR non vanno mai inseriti nomi, cognomi, codici fiscali, indirizzi o targhe dei pazienti: solo i codici anonimi di servizio.
 
@@ -45,7 +45,7 @@ Nello stesso turno si possono aggiungere più postazioni (senza duplicati), ognu
 
 ### Schermate e uso quotidiano
 
-- **Primo avvio (Onboarding)**: nome (facoltativo), qualifica (Aggregato, TPP, Milite Soccorritore, Autista Soccorritore) e squadra, oppure importazione subito di un `.json`.
+- **Primo avvio (Onboarding)**: nome, qualifica (Aggregato, TPP, Milite Soccorritore, Autista Soccorritore) e squadra, oppure importazione subito di un `.json`.
 - **Home**: fuori guardia mostra la prossima guardia con conto alla rovescia (e un carosello viola se c'è un'assistenza sanitaria programmata). Durante il turno mostra il tempo rimasto, il tasto rapido per un nuovo intervento (o uscita secondaria), i codici già registrati e la postazione. Sotto ci sono l'accesso rapido ai codici 118, la griglia annuale *Ultime guardie* e i totali sul periodo scelto (*Totale*, *Ultimo anno*, *Ultimo mese*). Quando la qualifica è `TPP` in fondo compare la barra *Tirocinio TPP*.
 - **Calendario**: vista mensile con gli stessi colori della Home, dettaglio separato per guardia, assistenza e squadra di turno, più pulsanti per aggiungere festivi, supporti e assistenze.
 - **Scheda guardia**: cambio stato (`Presente`, `Assente`, `Programmata`), pillola *Qualifica* per correggere il ruolo di una singola guardia se serve, postazioni, servizi (118 e secondari) con riga espandibile ed export rapido PNG/PDF.
@@ -71,42 +71,42 @@ Si può compilare a mano oppure dalla foto della scheda cartacea: l'app evidenzi
 - **PDF A4**: report per periodo, scheda della singola guardia, oppure **Registro TPP** con ore su 100h, tabella guardie/servizi con codici andata e rientro e riepilogo valutazioni (media, conteggio `O/B/A/I`, medie per area e tabella delle guardie valutate).
 - **Backup `.json`**: salva e ripristina tutto il profilo (turni, postazioni, interventi, valutazioni TPP, impostazioni, metadati tessere, equipaggiamento/DPI). Foto profilo, tessere e schede TPP non entrano nel `.json` e restano solo sul singolo dispositivo.
 
-## Android e Web App a confronto
+## Web App / PWA e Android legacy a confronto
 
-| | App Android (`app/`) | Web App / PWA (`pwa/`) |
+| | Web App / PWA (`pwa/`) — principale | App Android (`app/`) — legacy |
 | :--- | :--- | :--- |
-| Dispositivi | Android 8.0+ | iPhone, iPad, Windows, macOS, Linux, Android |
-| Offline | Completo (zero permessi di rete) | Completo dopo la prima apertura (Service Worker) |
-| Promemoria | Notifiche locali (`AlarmManager`) | File `.ics` con allarme per il calendario |
-| Widget Home | 4 layout ridimensionabili (`2×1` – `4×2+`) | No |
-| Scansione tessere | OCR offline ML Kit + colore HSV | Colore HSV da foto locale |
-| Scansione scheda TPP | OCR data (`TURNO DEL:`) + lettura caselle OMR | Lettura caselle OMR su `<canvas>` + scelta guardia |
-| Salvataggio / condivisione | SAF e condivisione Android | Web Share API (mobile) e download (PC) |
-| Backup `.json` | Compatibile con Web App | Compatibile con Android |
+| Dispositivi | Android, iPhone, iPad, Windows, macOS, Linux | Android 8.0+ |
+| Aggiornamenti | Automatici (Service Worker) | Manuali (nuovo `.apk`) |
+| Offline | Completo dopo la prima apertura | Completo (zero permessi di rete) |
+| Promemoria / notifiche | Non previsti | Notifiche locali (`AlarmManager`) |
+| Widget Home | No | 4 layout ridimensionabili (`2×1` – `4×2+`) |
+| Scansione tessere | Colore HSV da foto locale | OCR offline ML Kit + colore HSV |
+| Scansione scheda TPP | Lettura caselle OMR su `<canvas>` + scelta guardia | OCR data (`TURNO DEL:`) + lettura caselle OMR |
+| Salvataggio / condivisione | Web Share API (mobile) e download (PC) | SAF e condivisione Android |
+| Backup `.json` | Compatibile con Android legacy | Compatibile con Web App |
 
-### App Android (`app/`)
+### Web App / PWA (`pwa/`)
 
-Non usa Google Play Services e nel manifest non dichiara il permesso `INTERNET`. Include notifiche locali pre-guardia (`30 min`, `1h`, `2h`, `3h`), avvisi scadenza tessere (`7`, `14`, `30`, `60` giorni) e il widget Home responsive.
+Pubblicata automaticamente su GitHub Pages dal workflow `deploy-pwa.yml`. Funziona da telefono e da PC con un solo indirizzo:
 
-Per installarla da GitHub senza Android Studio:
+- **Android (Chrome / Edge)**: apri il link e tocca **Installa app** dal banner in Home, dalla voce dedicata in *Impostazioni* o dal menu del browser. Viene aggiunta al drawer come app offline a schermo intero.
+- **iPhone / iPad (Safari)**: apri l'URL in Safari, tocca **Condividi → Aggiungi alla schermata Home** (guida disponibile anche in app dal banner o da *Impostazioni → Installa app*) e aprila sempre dalla nuova icona.
+- **PC Windows / macOS / Linux**: aprila in Chrome o Edge (o Safari su Mac), direttamente nel browser o installandola come finestra separata. L'interfaccia non è bloccata in verticale e i menu a tendina rispettano il tema scuro.
+- **Aggiornamenti**: il Service Worker scarica le nuove versioni in background e aggiorna solo quando sei sui tab principali senza finestre o moduli aperti.
+- **Backup**: i dati stanno in IndexedDB del browser. L'app richiede lo storage persistente, mostra lo stato in *Impostazioni* e ogni 30 giorni (o 10 nuove guardie) ricorda di scaricare un `.json` (posticipabile di 7 giorni).
+
+### App Android (`app/` — legacy congelata)
+
+Resta nel repository come riferimento storico e non riceve più sviluppi attivi. Non usa Google Play Services e nel manifest non dichiara il permesso `INTERNET`. Include notifiche locali pre-guardia (`30 min`, `1h`, `2h`, `3h`), avvisi scadenza tessere (`7`, `14`, `30`, `60` giorni) e il widget Home responsive.
+
+Per compilarla da GitHub Actions senza Android Studio:
 1. Apri **Actions → Build Android APK** nel repository (se non c'è una build recente, usa *Run workflow*).
 2. Scarica l'artifact `Diario-CV-Torino-APK` dall'ultima run verde.
 3. Estrai lo `.zip` e apri `app-debug.apk` (alla prima installazione abilita *Installa app sconosciute*).
-4. Le versioni successive si installano sopra la precedente senza perdere i dati.
 
 In locale su Arch Linux senza Android Studio:
 - Setup iniziale (JDK 17, Android SDK CLI API 35, Gradle 8.9, `scrcpy`): `./setup-android-cli.sh`
 - Compila, installa e apre `scrcpy`: `./dev-run.sh` (opzioni: `--release`, `--wifi IP:PORTA`, `--stop-daemon`, `--clean`, `--no-scrcpy`, `--build-only`). Cache e output Gradle vanno in `~/.cache/app_cv_gradle` per evitare rallentamenti su cartelle di rete.
-
-### Web App / PWA (`pwa/`)
-
-Pubblicata automaticamente su GitHub Pages dal workflow `deploy-pwa.yml`. Funziona sia da telefono sia da PC:
-
-- **iPhone (Safari)**: apri l'URL in Safari, tocca **Condividi → Aggiungi alla schermata Home** e aprila sempre dalla nuova icona. Funziona a schermo intero anche in modalità aereo.
-- **PC Windows / macOS / Linux**: aprila in Chrome o Edge (o Safari su Mac), direttamente nel browser o installandola dalla barra indirizzi come finestra separata. L'interfaccia non è bloccata in verticale e i menu a tendina rispettano anche il tema scuro.
-- **Aggiornamenti**: il Service Worker scarica le nuove versioni in background e aggiorna solo quando sei sui tab principali senza finestre o moduli aperti.
-- **Backup**: i dati stanno in IndexedDB del browser. L'app richiede lo storage persistente e ogni 30 giorni (o 10 nuove guardie) ricorda di scaricare un `.json`, utile anche per spostare i dati dal telefono al PC.
-- **Promemoria**: tramite i pulsanti `.ics` in Home, Scheda Guardia e Tessere puoi creare eventi con allarme direttamente nel calendario di sistema.
 
 ## Note tecniche
 
@@ -144,8 +144,8 @@ App_cv/
 │   ├── vite.config.ts         # Vite, chunking vendor e Workbox
 │   └── src/
 │       ├── data/              # Porting TS di cataloghi, turnazione, stats, TPP, OMR, Dexie, backup, export
-│       ├── hooks/             # useLiveClock, useModalLock
-│       └── ui/                # Schermate e componenti React
+│       ├── hooks/             # useLiveClock, useModalLock, usePwaInstall
+│       └── ui/                # Schermate e componenti React (incl. InstallAppBanner, BackupReminderBanner)
 ├── setup-android-cli.sh       # Setup locale Arch Linux
 ├── dev-run.sh                 # Loop rapido build/install/scrcpy
 ├── Codici118CVTO.pdf          # Tabella di riferimento 118

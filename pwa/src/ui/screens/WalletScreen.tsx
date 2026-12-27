@@ -1,6 +1,5 @@
-import { CalendarPlus, Camera, Edit2, Plus, Trash2, X } from 'lucide-react';
+import { Camera, Edit2, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { tryExportWalletExpiryIcs } from '../../data/export/icsExport.ts';
 import {
   WALLET_CATEGORIES,
   walletCategoryFromCode,
@@ -60,17 +59,6 @@ export function WalletScreen({
 
   useModalLock(() => setPendingDelete(null), pendingDelete !== null);
 
-  const handleExportCardIcs = (card: WalletCardEntity) => {
-    const expiry = card.expiryDateIso.trim();
-    if (!isValidIsoDate(expiry)) return;
-    const slug = (card.title || 'tessera').replace(/[^a-zA-Z0-9_-]+/g, '_');
-    tryExportWalletExpiryIcs(
-      { ...card, expiryDateIso: expiry },
-      expiryLeadDays,
-      `scadenza_${slug}_${expiry}.ics`
-    );
-  };
-
   return (
     <div className="min-h-dvh safe-bottom-pad max-w-lg mx-auto">
       <CvCompactTopBar
@@ -101,8 +89,8 @@ export function WalletScreen({
           >
             <p className="text-sm font-semibold">Nessuna tessera salvata</p>
             <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-              Aggiungi tessere sociali, autorizzazione DAE, BLSD, LUCAS, PHTLS-FR o patente con
-              scadenza e promemoria calendario (.ics).
+              Aggiungi tessere sociali, autorizzazione DAE, BLSD, LUCAS, PHTLS-FR o patente per
+              avere sempre scadenze e dettagli a portata di mano.
             </p>
             <button
               type="button"
@@ -171,18 +159,6 @@ export function WalletScreen({
                   </div>
 
                   <div className="flex items-center gap-0.5 shrink-0">
-                    {hasExpiry && (
-                      <button
-                        type="button"
-                        onClick={() => handleExportCardIcs(card)}
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg"
-                        style={{ color: 'var(--cv-primary)' }}
-                        title="Aggiungi scadenza al Calendario (.ics)"
-                        aria-label="Aggiungi scadenza al Calendario (.ics)"
-                      >
-                        <CalendarPlus size={17} />
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => {

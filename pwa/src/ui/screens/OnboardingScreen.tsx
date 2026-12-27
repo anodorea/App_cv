@@ -89,7 +89,7 @@ export function OnboardingScreen({
         <h1 className="text-2xl font-bold tracking-tight">Configurazione iniziale</h1>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
           Imposta il tuo profilo locale oppure carica una configurazione salvata in precedenza
-          (.json). Tutti i dati restano esclusivamente sul tuo iPhone.
+          (.json). Tutti i dati restano esclusivamente sul tuo dispositivo.
         </p>
       </header>
 
@@ -105,7 +105,7 @@ export function OnboardingScreen({
             className="text-xs font-semibold block"
             style={{ color: 'var(--cv-on-surface-variant)' }}
           >
-            Nome (opzionale)
+            Nome
           </label>
           <input
             id="onboarding-name"
@@ -214,7 +214,7 @@ export function OnboardingScreen({
       >
         <h2 className="text-base font-semibold">Carica configurazione esistente</h2>
         <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
-          Hai già un file di backup esportato da Android o da un altro dispositivo?
+          Hai già un file di backup esportato da un altro dispositivo?
         </p>
         <button
           type="button"

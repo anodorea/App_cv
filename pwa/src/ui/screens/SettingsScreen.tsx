@@ -1,4 +1,4 @@
-import { ChevronRight, Moon, Smartphone, Sun } from 'lucide-react';
+import { ChevronRight, Download, Moon, Smartphone, Sun } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   decodeBackupPayload,
@@ -8,13 +8,12 @@ import {
 } from '../../data/backup/backupManager.ts';
 import {
   markBackupCompletedNow,
-  updateExpiryNotifications,
   updateHomeSummaryPeriod,
-  updatePreShiftNotifications,
   updateThemeMode,
 } from '../../data/db/cvRepository.ts';
 import { shareOrDownloadBlob } from '../../data/export/reportShareIO.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
+import type { PwaInstallState } from '../../hooks/usePwaInstall.ts';
 import type { GearTrackerState } from '../../data/gear/gearTracker.ts';
 import {
   HOME_SUMMARY_PERIOD_OPTIONS,
@@ -31,12 +30,10 @@ import {
   todayIsoDate,
   type IsoDate,
 } from '../../data/schedule/dateUtils.ts';
-import { formatLeadMinutes } from '../../data/schedule/nextShiftResolver.ts';
+import { clearBackupReminderSnooze } from '../components/BackupReminderBanner.tsx';
 import { CvCompactTopBar, CvSegmentedTabs } from '../components/CvComponents.tsx';
+import { IosInstallGuideModal } from '../components/InstallAppBanner.tsx';
 import { CV_GREEN_SELECTED } from '../themeColors.ts';
-
-const PRE_SHIFT_LEAD_OPTIONS = [30, 60, 120, 180] as const;
-const EXPIRY_LEAD_OPTIONS = [7, 14, 30, 60] as const;
 
 export function SettingsScreen({
   settings,
@@ -44,6 +41,7 @@ export function SettingsScreen({
   walletCards,
   gearState,
   backupMeta,
+  pwaInstall,
   todayIso: propTodayIso,
   isDarkTheme,
   onBack,
@@ -57,6 +55,7 @@ export function SettingsScreen({
   walletCards: WalletCardEntity[];
   gearState: GearTrackerState;
   backupMeta: BackupReminderMeta;
+  pwaInstall: PwaInstallState;
   todayIso?: IsoDate;
   isDarkTheme: boolean;
   onBack: () => void;
@@ -67,6 +66,8 @@ export function SettingsScreen({
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [installBusy, setInstallBusy] = useState(false);
+  const [showIosGuide, setShowIosGuide] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<{ text: string; isError: boolean } | null>(
     null
   );
@@ -127,6 +128,7 @@ export function SettingsScreen({
         setBackupFeedback({ text: 'Esportazione annullata.', isError: false });
       } else {
         await markBackupCompletedNow();
+        clearBackupReminderSnooze();
         setBackupFeedback({ text: 'Profilo esportato in .json', isError: false });
       }
     } catch (err) {
@@ -178,6 +180,22 @@ export function SettingsScreen({
         text: err instanceof Error ? err.message : 'File non valido',
         isError: true,
       });
+    }
+  };
+
+  const handleInstallClick = async () => {
+    if (pwaInstall.canNativeInstall) {
+      if (installBusy) return;
+      setInstallBusy(true);
+      try {
+        await pwaInstall.triggerNativeInstall();
+      } finally {
+        setInstallBusy(false);
+      }
+      return;
+    }
+    if (pwaInstall.isIosInstallable) {
+      setShowIosGuide(true);
     }
   };
 
@@ -283,6 +301,36 @@ export function SettingsScreen({
           <ChevronRight size={18} style={{ color: 'var(--cv-on-surface-variant)' }} />
         </button>
 
+        {pwaInstall.canOfferInstall && (
+          <button
+            type="button"
+            disabled={installBusy}
+            onClick={() => void handleInstallClick()}
+            className="w-full text-left rounded-2xl p-4 border flex items-center justify-between gap-3 disabled:opacity-60"
+            style={{
+              backgroundColor: 'var(--cv-surface)',
+              borderColor: 'color-mix(in srgb, var(--cv-primary) 40%, transparent)',
+            }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              {pwaInstall.canNativeInstall ? (
+                <Download size={18} style={{ color: 'var(--cv-primary)' }} className="shrink-0" />
+              ) : (
+                <Smartphone size={18} style={{ color: 'var(--cv-primary)' }} className="shrink-0" />
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold">Installa app</p>
+                <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                  {pwaInstall.canNativeInstall
+                    ? 'Aggiungi alla schermata Home per uso offline'
+                    : 'Guida per aggiungerla alla Home di iPhone/iPad'}
+                </p>
+              </div>
+            </div>
+            <ChevronRight size={18} style={{ color: 'var(--cv-on-surface-variant)' }} className="shrink-0" />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={cycleTheme}
@@ -312,76 +360,20 @@ export function SettingsScreen({
         </section>
 
         <section
-          className="rounded-2xl p-4 border space-y-3"
-          style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
-        >
-          <div>
-            <h2 className="text-sm font-bold">Promemoria Calendario (.ics)</h2>
-            <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
-              Anticipo predefinito per gli allarmi VALARM nei file .ics esportati verso Calendario iOS
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold">Pre-guardia</p>
-            <div className="flex flex-wrap gap-1.5">
-              {PRE_SHIFT_LEAD_OPTIONS.map((mins) => {
-                const active = settings.preShiftNotifyMinutes === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => void updatePreShiftNotifications(settings.preShiftNotifyEnabled, mins)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
-                    style={{
-                      backgroundColor: active ? CV_GREEN_SELECTED : 'var(--cv-surface-variant)',
-                      color: active ? '#FFFFFF' : 'var(--cv-on-surface)',
-                      borderColor: 'var(--cv-border)',
-                    }}
-                  >
-                    {formatLeadMinutes(mins)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold">Scadenza brevetti e tessere</p>
-            <div className="flex flex-wrap gap-1.5">
-              {EXPIRY_LEAD_OPTIONS.map((days) => {
-                const active = settings.expiryNotifyDays === days;
-                return (
-                  <button
-                    key={days}
-                    type="button"
-                    onClick={() => void updateExpiryNotifications(settings.expiryNotifyEnabled, days)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
-                    style={{
-                      backgroundColor: active ? CV_GREEN_SELECTED : 'var(--cv-surface-variant)',
-                      color: active ? '#FFFFFF' : 'var(--cv-on-surface)',
-                      borderColor: 'var(--cv-border)',
-                    }}
-                  >
-                    {days} giorni
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section
           className="rounded-2xl p-4 border space-y-2.5"
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold">Caricamento dati</h2>
-            {backupMeta.lastBackupAtIso && (
+            {backupMeta.lastBackupAtIso ? (
               <span className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
                 Ultimo: {formatDateIt(backupMeta.lastBackupAtIso.slice(0, 10))}
               </span>
-            )}
+            ) : allShifts.length > 0 ? (
+              <span className="text-[11px]" style={{ color: '#F9A825' }}>
+                Nessun backup salvato
+              </span>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -492,6 +484,11 @@ export function SettingsScreen({
           </div>
         </div>
       )}
+      <IosInstallGuideModal
+        open={showIosGuide}
+        isSafari={pwaInstall.isIosSafari}
+        onClose={() => setShowIosGuide(false)}
+      />
     </div>
   );
 }

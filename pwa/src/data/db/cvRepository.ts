@@ -702,44 +702,12 @@ export async function updateHomeSummaryPeriod(period: HomeSummaryPeriod): Promis
   return patchSettings({ homeSummaryPeriod: period });
 }
 
-export async function updatePreShiftNotifications(
-  enabled: boolean,
-  minutesBefore?: number
-): Promise<AppSettings> {
-  return db.transaction('rw', db.meta, async () => {
-    const current = await getSettings();
-    const next = normalizeSettings({
-      ...current,
-      preShiftNotifyEnabled: enabled,
-      preShiftNotifyMinutes: minutesBefore ?? current.preShiftNotifyMinutes,
-    });
-    await db.meta.put({ key: 'settings', value: next });
-    return next;
-  });
-}
-
 export async function updateUserRole(role: VolontarioRoleCode): Promise<AppSettings> {
   return patchSettings({ defaultRole: role });
 }
 
 export async function updateTppConfig(extraHours: number, startDateIso: string): Promise<AppSettings> {
   return patchSettings({ tppExtraHours: extraHours, tppStartDateIso: startDateIso });
-}
-
-export async function updateExpiryNotifications(
-  enabled: boolean,
-  daysBefore?: number
-): Promise<AppSettings> {
-  return db.transaction('rw', db.meta, async () => {
-    const current = await getSettings();
-    const next = normalizeSettings({
-      ...current,
-      expiryNotifyEnabled: enabled,
-      expiryNotifyDays: daysBefore ?? current.expiryNotifyDays,
-    });
-    await db.meta.put({ key: 'settings', value: next });
-    return next;
-  });
 }
 
 export async function completeOnboarding(

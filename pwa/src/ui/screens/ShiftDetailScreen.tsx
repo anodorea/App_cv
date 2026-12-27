@@ -1,5 +1,4 @@
 import {
-  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -8,7 +7,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { tryExportShiftIcs } from '../../data/export/icsExport.ts';
 import {
   buildReportExportData,
   type ReportExportData,
@@ -240,22 +238,6 @@ export function ShiftDetailScreen({
         onBack={onBack}
         trailing={
           <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                tryExportShiftIcs(
-                  bundle,
-                  settings.preShiftNotifyMinutes,
-                  `${bundle.shift.kind === 'ASSISTENZA' ? 'assistenza' : 'guardia'}_${shift.dateIso}.ics`
-                );
-              }}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg active:opacity-60"
-              style={{ color: 'var(--cv-primary)' }}
-              title="Aggiungi al Calendario (.ics)"
-              aria-label="Aggiungi al Calendario (.ics)"
-            >
-              <CalendarPlus size={18} />
-            </button>
             <button
               type="button"
               onClick={() =>

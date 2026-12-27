@@ -1,7 +1,34 @@
 import { ShieldAlert, X } from 'lucide-react';
 import type { BackupReminderMeta } from '../../data/models.ts';
-import { diffDays, type IsoDate } from '../../data/schedule/dateUtils.ts';
+import { addDays, diffDays, isValidIsoDate, type IsoDate } from '../../data/schedule/dateUtils.ts';
 import { CV_GREEN_SELECTED } from '../themeColors.ts';
+
+const SNOOZE_UNTIL_KEY = 'cv_diario_backup_snooze_until';
+const SNOOZE_DAYS = 7;
+
+export function snoozeBackupReminder(todayIso: IsoDate): void {
+  try {
+    window.localStorage.setItem(SNOOZE_UNTIL_KEY, addDays(todayIso, SNOOZE_DAYS));
+  } catch {
+  }
+}
+
+export function clearBackupReminderSnooze(): void {
+  try {
+    window.localStorage.removeItem(SNOOZE_UNTIL_KEY);
+  } catch {
+  }
+}
+
+function isBackupReminderSnoozed(todayIso: IsoDate): boolean {
+  try {
+    const snoozeUntil = window.localStorage.getItem(SNOOZE_UNTIL_KEY);
+    if (!snoozeUntil || !isValidIsoDate(snoozeUntil)) return false;
+    return todayIso < snoozeUntil;
+  } catch {
+    return false;
+  }
+}
 
 export function shouldShowBackupReminder(
   shiftsCount: number,
@@ -9,6 +36,7 @@ export function shouldShowBackupReminder(
   todayIso: IsoDate
 ): boolean {
   if (shiftsCount === 0) return false;
+  if (isBackupReminderSnoozed(todayIso)) return false;
   if (meta.shiftsSinceLastBackup >= 10) return true;
   if (!meta.lastBackupAtIso) return shiftsCount >= 10;
   const lastDate = meta.lastBackupAtIso.slice(0, 10);
@@ -36,7 +64,7 @@ export function BackupReminderBanner({
       <ShieldAlert size={18} style={{ color: '#F9A825' }} className="shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0 space-y-2">
         <p className="text-xs font-semibold leading-snug">
-          Salva una copia di sicurezza su iPhone/iCloud (
+          Salva una copia di sicurezza del diario (
           {shiftsSinceLastBackup > 0
             ? `${shiftsSinceLastBackup} nuove guardie senza backup`
             : 'più di 30 giorni dall’ultimo backup'}

@@ -51,15 +51,18 @@ import {
   computeTppProgress,
 } from './data/stats/statsEngine.ts';
 import { useLiveClock } from './hooks/useLiveClock.ts';
+import { usePwaInstall } from './hooks/usePwaInstall.ts';
 import {
   BackupReminderBanner,
+  clearBackupReminderSnooze,
   shouldShowBackupReminder,
+  snoozeBackupReminder,
 } from './ui/components/BackupReminderBanner.tsx';
 import { CvBottomBar, CvCompactTopBar, type MainTabKey } from './ui/components/CvComponents.tsx';
 import {
-  IosInstallBanner,
-  shouldShowIosInstallBanner,
-} from './ui/components/IosInstallBanner.tsx';
+  InstallAppBanner,
+  isInstallBannerDismissed,
+} from './ui/components/InstallAppBanner.tsx';
 import { CalendarScreen } from './ui/screens/CalendarScreen.tsx';
 import { CodiciReferenceScreen } from './ui/screens/CodiciReferenceScreen.tsx';
 import { GearTrackerScreen } from './ui/screens/GearTrackerScreen.tsx';
@@ -236,10 +239,9 @@ export default function App() {
     });
   };
 
+  const pwaInstall = usePwaInstall();
   const [backupBannerDismissed, setBackupBannerDismissed] = useState(false);
-  const [iosBannerDismissed, setIosBannerDismissed] = useState(
-    () => !shouldShowIosInstallBanner()
-  );
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(isInstallBannerDismissed);
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -510,6 +512,7 @@ export default function App() {
           walletCards={walletCards}
           gearState={gearState}
           backupMeta={backupMeta}
+          pwaInstall={pwaInstall}
           todayIso={todayIso}
           isDarkTheme={isDarkTheme}
           onBack={() => goBack({ name: 'tabs', tab: 'home' })}
@@ -740,7 +743,7 @@ export default function App() {
   const activeTab = route.tab;
   const showBackupReminder =
     !backupBannerDismissed && shouldShowBackupReminder(shifts.length, backupMeta, todayIso);
-  const showIosInstall = !iosBannerDismissed;
+  const showInstallBanner = !installBannerDismissed && pwaInstall.canOfferInstall;
 
   const handleQuickBackupDownload = () => {
     if (backupDownloadingRef.current) return;
@@ -756,6 +759,7 @@ export default function App() {
         });
         if (status === 'shared' || status === 'downloaded') {
           await markBackupCompletedNow();
+          clearBackupReminderSnooze();
         }
       })
       .catch(() => {
@@ -766,14 +770,22 @@ export default function App() {
   };
 
   const homeTopNotice =
-    showIosInstall || showBackupReminder ? (
+    showInstallBanner || showBackupReminder ? (
       <div className="space-y-2.5">
-        {showIosInstall && <IosInstallBanner onDismiss={() => setIosBannerDismissed(true)} />}
+        {showInstallBanner && (
+          <InstallAppBanner
+            install={pwaInstall}
+            onDismiss={() => setInstallBannerDismissed(true)}
+          />
+        )}
         {showBackupReminder && (
           <BackupReminderBanner
             shiftsSinceLastBackup={backupMeta.shiftsSinceLastBackup}
             onDownloadNow={handleQuickBackupDownload}
-            onDismiss={() => setBackupBannerDismissed(true)}
+            onDismiss={() => {
+              snoozeBackupReminder(todayIso);
+              setBackupBannerDismissed(true);
+            }}
           />
         )}
       </div>
