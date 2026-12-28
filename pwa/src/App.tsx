@@ -355,16 +355,29 @@ export default function App() {
       setNavAnim(TAB_ORDER[next.tab] > TAB_ORDER[route.tab] ? 'tab-right' : 'tab-left');
       setRoute(next);
       window.scrollTo({ top: 0 });
+      window.dispatchEvent(new CustomEvent('cv-route-change'));
       return;
     }
 
     scrollPositionsRef.current.delete(targetHash);
+    if (direction === 'pop') {
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', targetHash);
+      }
+      routeStackRef.current = [targetHash];
+      setNavAnim('pop');
+      setRoute(next);
+      window.scrollTo({ top: 0 });
+      window.dispatchEvent(new CustomEvent('cv-route-change'));
+      return;
+    }
+
     if (window.location.hash !== targetHash) {
       const stack = routeStackRef.current;
       if (stack[stack.length - 1] !== targetHash) {
         stack.push(targetHash);
       }
-      pendingNavDirectionRef.current = direction === 'pop' ? 'back' : 'forward';
+      pendingNavDirectionRef.current = 'forward';
       pendingSkipHashRef.current += 1;
       window.location.hash = targetHash;
     }
@@ -466,10 +479,10 @@ export default function App() {
         todayIso={todayIso}
         onComplete={async (name, squad, role) => {
           await completeOnboarding(name, squad, role);
-          navigateTo({ name: 'tabs', tab: 'home' });
+          navigateTo({ name: 'tabs', tab: 'home' }, 'pop');
         }}
         onImportBackup={importFullBackupJson}
-        onImportedSuccess={() => navigateTo({ name: 'tabs', tab: 'home' })}
+        onImportedSuccess={() => navigateTo({ name: 'tabs', tab: 'home' }, 'pop')}
       />
     );
   }
@@ -633,12 +646,9 @@ export default function App() {
               location,
             });
           }}
-          onDeleteShift={(shiftId) => {
-            void deleteShift(shiftId)
-              .then(() => {
-                goBack({ name: 'tabs', tab: returnTab });
-              })
-              .catch(() => {});
+          onDeleteShift={async (shiftId) => {
+            await deleteShift(shiftId);
+            goBack({ name: 'tabs', tab: returnTab });
           }}
           onAddPresetStation={(preset) =>
             safeFire(

@@ -24,8 +24,6 @@ export function ExportReportDialog({
   initialFormat?: ExportFormatTab;
   onClose: () => void;
 }) {
-  useModalLock(onClose, true);
-
   const [format, setFormat] = useState<ExportFormatTab>(initialFormat);
   const [pngDarkTheme, setPngDarkTheme] = useState<boolean>(initialDarkTheme);
   const [busy, setBusy] = useState(false);
@@ -34,6 +32,11 @@ export function ExportReportDialog({
     url: null,
     failed: false,
   });
+
+  const safeClose = () => {
+    if (!busy) onClose();
+  };
+  useModalLock(safeClose, true);
 
   const pdfRendererRef = useRef<((d: ReportExportData) => Blob) | null>(null);
   const pngBlobCacheRef = useRef<{
@@ -143,7 +146,7 @@ export function ExportReportDialog({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClick={safeClose}
     >
       <div
         role="dialog"
@@ -160,8 +163,9 @@ export function ExportReportDialog({
           <h2 className="text-base font-bold">Esporta Report</h2>
           <button
             type="button"
-            onClick={onClose}
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full"
+            disabled={busy}
+            onClick={safeClose}
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full disabled:opacity-50"
             style={{ backgroundColor: 'var(--cv-surface-variant)' }}
             aria-label="Chiudi"
           >

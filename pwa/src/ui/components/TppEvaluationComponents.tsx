@@ -163,23 +163,52 @@ export function TppEvaluationEditorModal({
   initialEvaluation: TppEvaluation | null;
   shiftLabel: string;
   onDismiss: () => void;
-  onSave: (evaluation: TppEvaluation | null) => void;
-  onDelete?: () => void;
+  onSave: (evaluation: TppEvaluation | null) => void | Promise<void>;
+  onDelete?: () => void | Promise<void>;
 }) {
   const [draft, setDraft] = useState<TppEvaluation>(
     () => initialEvaluation ?? { grades: {}, notes: '' }
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  useModalLock(onDismiss, true);
+  const safeDismiss = () => {
+    if (!saving) onDismiss();
+  };
+  useModalLock(safeDismiss, true);
 
   const hasInitial = Boolean(initialEvaluation && !tppEvaluationStats(initialEvaluation).isEmpty);
+
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(sanitizeTppEvaluation(draft));
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Errore nel salvataggio valutazione.');
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!onDelete || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onDelete();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Errore eliminazione valutazione.');
+      setSaving(false);
+    }
+  };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 cv-backdrop-fade"
       style={{ backgroundColor: 'rgba(0,0,0,0.55)' }}
-      onClick={onDismiss}
+      onClick={safeDismiss}
     >
       <div
         className="w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-2xl border flex flex-col cv-sheet-up sm:cv-dialog-pop"
@@ -200,8 +229,9 @@ export function TppEvaluationEditorModal({
           </div>
           <button
             type="button"
-            onClick={onDismiss}
-            className="w-9 h-9 rounded-full flex items-center justify-center"
+            disabled={saving}
+            onClick={safeDismiss}
+            className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-50"
             aria-label="Chiudi"
           >
             <X size={18} />
@@ -298,18 +328,20 @@ export function TppEvaluationEditorModal({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => setConfirmDelete(false)}
-                  className="text-xs font-medium px-2 py-1"
+                  className="text-xs font-medium px-2 py-1 disabled:opacity-50"
                 >
                   Annulla
                 </button>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => {
                     setConfirmDelete(false);
-                    onDelete();
+                    void handleDelete();
                   }}
-                  className="text-xs font-bold px-2.5 py-1 rounded-lg text-white"
+                  className="text-xs font-bold px-2.5 py-1 rounded-lg text-white disabled:opacity-50"
                   style={{ backgroundColor: '#DC2626' }}
                 >
                   Elimina
@@ -320,24 +352,33 @@ export function TppEvaluationEditorModal({
         </div>
 
         <div
-          className="px-4 py-3 border-t flex items-center justify-end gap-2 shrink-0"
+          className="px-4 py-3 border-t space-y-2 shrink-0"
           style={{ borderColor: 'var(--cv-border)' }}
         >
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="px-4 py-2 rounded-xl text-xs font-semibold"
-          >
-            Annulla
-          </button>
-          <button
-            type="button"
-            onClick={() => onSave(sanitizeTppEvaluation(draft))}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white"
-            style={{ backgroundColor: CV_GREEN_SELECTED }}
-          >
-            Salva
-          </button>
+          {saveError && (
+            <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+              {saveError}
+            </p>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={safeDismiss}
+              className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+            >
+              Annulla
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave()}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50"
+              style={{ backgroundColor: CV_GREEN_SELECTED }}
+            >
+              {saving ? 'Salvataggio...' : 'Salva'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -351,16 +392,33 @@ export function TppSheetPhotoViewerModal({
 }: {
   photoDataUrl: string;
   onDismiss: () => void;
-  onDeletePhoto: () => void;
+  onDeletePhoto: () => void | Promise<void>;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  useModalLock(onDismiss, true);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const safeDismiss = () => {
+    if (!busy) onDismiss();
+  };
+  useModalLock(safeDismiss, true);
+
+  const handleDeletePhoto = async () => {
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await onDeletePhoto();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Errore rimozione foto.');
+      setBusy(false);
+    }
+  };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 cv-backdrop-fade"
       style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
-      onClick={onDismiss}
+      onClick={safeDismiss}
     >
       <div
         className="w-full max-w-lg rounded-2xl border p-4 space-y-3 cv-dialog-pop"
@@ -371,8 +429,9 @@ export function TppSheetPhotoViewerModal({
           <h3 className="text-sm font-bold">Scheda TPP allegata</h3>
           <button
             type="button"
-            onClick={onDismiss}
-            className="w-8 h-8 rounded-full flex items-center justify-center"
+            disabled={busy}
+            onClick={safeDismiss}
+            className="w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-50"
             aria-label="Chiudi"
           >
             <X size={18} />
@@ -384,12 +443,18 @@ export function TppSheetPhotoViewerModal({
           className="w-full max-h-[65dvh] object-contain rounded-xl border"
           style={{ borderColor: 'var(--cv-border)' }}
         />
+        {errorMsg && (
+          <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+            {errorMsg}
+          </p>
+        )}
         <div className="flex items-center justify-between">
           {!confirmDelete ? (
             <button
               type="button"
+              disabled={busy}
               onClick={() => setConfirmDelete(true)}
-              className="text-xs font-semibold"
+              className="text-xs font-semibold disabled:opacity-50"
               style={{ color: '#DC2626' }}
             >
               Rimuovi foto
@@ -398,18 +463,20 @@ export function TppSheetPhotoViewerModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => setConfirmDelete(false)}
-                className="text-xs font-medium"
+                className="text-xs font-medium disabled:opacity-50"
               >
                 Annulla
               </button>
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
                   setConfirmDelete(false);
-                  onDeletePhoto();
+                  void handleDeletePhoto();
                 }}
-                className="text-xs font-bold px-2.5 py-1 rounded-lg text-white"
+                className="text-xs font-bold px-2.5 py-1 rounded-lg text-white disabled:opacity-50"
                 style={{ backgroundColor: '#DC2626' }}
               >
                 Conferma
@@ -418,8 +485,9 @@ export function TppSheetPhotoViewerModal({
           )}
           <button
             type="button"
-            onClick={onDismiss}
-            className="px-4 py-1.5 rounded-xl text-xs font-semibold border"
+            disabled={busy}
+            onClick={safeDismiss}
+            className="px-4 py-1.5 rounded-xl text-xs font-semibold border disabled:opacity-50"
             style={{ borderColor: 'var(--cv-border)' }}
           >
             Chiudi
@@ -439,12 +507,18 @@ export function TppSheetScannerModal({
   fixedShift?: ShiftWithDetails | null;
   availableTppShifts?: ShiftWithDetails[];
   onDismiss: () => void;
-  onConfirm: (shift: ShiftWithDetails, evaluation: TppEvaluation, photoDataUrl: string | null) => void;
+  onConfirm: (
+    shift: ShiftWithDetails,
+    evaluation: TppEvaluation,
+    photoDataUrl: string | null
+  ) => void | Promise<void>;
 }) {
   const shiftsList = availableTppShifts ?? [];
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const reanalyzeTimerRef = useRef<number | null>(null);
+  const fileReqIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const [loaded, setLoaded] = useState<LoadedTppSheetImage | null>(null);
   const [gridRect, setGridRect] = useState<TppGridRect>(DEFAULT_TPP_GRID_RECT);
@@ -455,6 +529,7 @@ export function TppSheetScannerModal({
   const [selectedCellKey, setSelectedCellKey] = useState<string | null>(null);
   const [savePhotoLocally, setSavePhotoLocally] = useState(true);
   const [scanning, setScanning] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [selectedShiftId, setSelectedShiftId] = useState<number>(() => {
@@ -463,13 +538,18 @@ export function TppSheetScannerModal({
     return unevaluated?.shift.id ?? shiftsList[0]?.shift.id ?? -1;
   });
 
-  useModalLock(onDismiss, true);
+  const safeDismiss = () => {
+    if (!saving) onDismiss();
+  };
+  useModalLock(safeDismiss, true);
 
   const targetShift =
     fixedShift ?? shiftsList.find((s) => s.shift.id === selectedShiftId) ?? null;
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (reanalyzeTimerRef.current !== null) {
         window.clearTimeout(reanalyzeTimerRef.current);
       }
@@ -478,6 +558,7 @@ export function TppSheetScannerModal({
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    const reqId = ++fileReqIdRef.current;
     if (reanalyzeTimerRef.current !== null) {
       window.clearTimeout(reanalyzeTimerRef.current);
       reanalyzeTimerRef.current = null;
@@ -487,6 +568,7 @@ export function TppSheetScannerModal({
     setSelectedCellKey(null);
     try {
       const img = await loadTppSheetImage(file);
+      if (!mountedRef.current || reqId !== fileReqIdRef.current) return;
       const res = scanImageData(img.imageData);
       setLoaded(img);
       setGridRect(res.gridRect);
@@ -504,9 +586,12 @@ export function TppSheetScannerModal({
         setStatusMsg('Griglia riconosciuta — verifica i voti prima di salvare');
       }
     } catch (err) {
+      if (!mountedRef.current || reqId !== fileReqIdRef.current) return;
       setStatusMsg(err instanceof Error ? err.message : 'Errore lettura immagine');
     } finally {
-      setScanning(false);
+      if (mountedRef.current && reqId === fileReqIdRef.current) {
+        setScanning(false);
+      }
     }
   };
 
@@ -540,7 +625,7 @@ export function TppSheetScannerModal({
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 cv-backdrop-fade"
       style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
-      onClick={onDismiss}
+      onClick={safeDismiss}
     >
       <div
         className="w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-2xl border flex flex-col cv-sheet-up sm:cv-dialog-pop"
@@ -554,8 +639,9 @@ export function TppSheetScannerModal({
           <h3 className="text-base font-bold">Scansiona scheda TPP</h3>
           <button
             type="button"
-            onClick={onDismiss}
-            className="w-9 h-9 rounded-full flex items-center justify-center"
+            disabled={saving}
+            onClick={safeDismiss}
+            className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-50"
             aria-label="Chiudi"
           >
             <X size={18} />
@@ -881,27 +967,43 @@ export function TppSheetScannerModal({
         >
           <button
             type="button"
-            onClick={onDismiss}
-            className="px-4 py-2 rounded-xl text-xs font-semibold"
+            disabled={saving}
+            onClick={safeDismiss}
+            className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
           >
             Annulla
           </button>
           <button
             type="button"
-            disabled={!loaded || !targetShift || evalStats.isEmpty || scanning}
+            disabled={!loaded || !targetShift || evalStats.isEmpty || scanning || saving}
             onClick={() => {
-              if (!targetShift || !loaded) return;
+              if (!targetShift || !loaded || saving) return;
               const clean = sanitizeTppEvaluation(evaluation);
               if (!clean) return;
               const existingNotes =
                 sanitizeTppEvaluation(targetShift.shift.tppEvaluation)?.notes ?? '';
               const merged: TppEvaluation = { ...clean, notes: existingNotes };
-              onConfirm(targetShift, merged, savePhotoLocally ? loaded.dataUrl : null);
+              setSaving(true);
+              void Promise.resolve(
+                onConfirm(targetShift, merged, savePhotoLocally ? loaded.dataUrl : null)
+              )
+                .catch((err) => {
+                  const isQuota =
+                    err instanceof Error && err.name === 'QuotaExceededError';
+                  setStatusMsg(
+                    isQuota
+                      ? "Spazio di archiviazione insufficiente: deseleziona 'Salva anche foto della scheda' e riprova."
+                      : err instanceof Error
+                        ? err.message
+                        : 'Errore nel salvataggio della valutazione.'
+                  );
+                  setSaving(false);
+                });
             }}
             className="px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-45"
             style={{ backgroundColor: CV_GREEN_SELECTED }}
           >
-            Salva valutazione
+            {saving ? 'Salvataggio...' : 'Salva valutazione'}
           </button>
         </div>
       </div>

@@ -601,12 +601,12 @@ async function addCustomStation(params: {
     });
 
     const today = todayIsoDate();
-    if (
-      shift.kind !== 'ASSISTENZA' &&
-      shift.dateIso < today &&
-      shift.status !== 'COMPLETATA'
-    ) {
-      await db.shifts.put({ ...shift, status: 'COMPLETATA' });
+    if (shift.kind !== 'ASSISTENZA') {
+      if (shift.dateIso < today && shift.status !== 'COMPLETATA') {
+        await db.shifts.put({ ...shift, status: 'COMPLETATA' });
+      } else if (shift.dateIso >= today && shift.status === 'SALTATA') {
+        await db.shifts.put({ ...shift, status: 'PROGRAMMATA' });
+      }
     }
   });
 }
@@ -824,10 +824,10 @@ export async function replaceAllFromBackup(params: {
       const normalizedSettings = normalizeSettings(params.settings);
       await db.meta.put({ key: 'settings', value: normalizedSettings });
 
-      if (params.gearTracker) {
-        const normalizedGear = normalizeGearState(params.gearTracker);
-        await db.meta.put({ key: 'gearTracker', value: normalizedGear });
-      }
+      const normalizedGear = params.gearTracker
+        ? normalizeGearState(params.gearTracker)
+        : defaultGearState();
+      await db.meta.put({ key: 'gearTracker', value: normalizedGear });
 
       await db.meta.put({
         key: 'backupReminder',

@@ -583,11 +583,7 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
       const ev = row.tppEvaluation;
       if (!ev) return;
       const rowH = 6.2;
-      if (y + rowH > BOTTOM_Y) {
-        doc.addPage();
-        y = TOP_Y;
-        drawEvalHeader();
-      }
+      ensureSpace(rowH, drawEvalHeader);
       if (idx % 2 === 1) {
         doc.setFillColor(...COLOR_STRIPE_BG);
         doc.rect(MARGIN_X, y, CONTENT_W, rowH, 'F');

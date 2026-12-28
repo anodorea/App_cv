@@ -303,8 +303,6 @@ function WalletCardEditorModal({
   onClose: () => void;
   onSave: (card: WalletCardEntity) => Promise<void>;
 }) {
-  useModalLock(onClose, true);
-
   const fileRef = useRef<HTMLInputElement | null>(null);
   const photoReqIdRef = useRef(0);
   const mountedRef = useRef(true);
@@ -331,6 +329,11 @@ function WalletCardEditorModal({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [colorStatus, setColorStatus] = useState<{ text: string; isError: boolean } | null>(null);
+
+  const safeClose = () => {
+    if (!saving) onClose();
+  };
+  useModalLock(safeClose, true);
 
   const issueValid = !issueDateIso.trim() || isValidIsoDate(issueDateIso.trim());
   const expiryValid = !expiryDateIso.trim() || isValidIsoDate(expiryDateIso.trim());
@@ -365,7 +368,7 @@ function WalletCardEditorModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClick={safeClose}
     >
       <div
         role="dialog"
@@ -384,9 +387,10 @@ function WalletCardEditorModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            disabled={saving}
+            onClick={safeClose}
             aria-label="Chiudi editor tessera"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full disabled:opacity-50"
             style={{ backgroundColor: 'var(--cv-surface-variant)' }}
           >
             <X size={18} />

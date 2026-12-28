@@ -113,7 +113,7 @@ export function ShiftDetailScreen({
     eventName: string,
     location: string
   ) => Promise<void>;
-  onDeleteShift: (shiftId: number) => void;
+  onDeleteShift: (shiftId: number) => Promise<void>;
   onAddPresetStation: (preset: StationPreset) => void;
   onToggleStationChecklist: (station: ShiftStationEntity) => void;
   onDeleteStation: (station: ShiftStationEntity) => void;
@@ -129,6 +129,7 @@ export function ShiftDetailScreen({
 }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showStationPicker, setShowStationPicker] = useState(false);
   const [showTppEditor, setShowTppEditor] = useState(false);
   const [showTppScanner, setShowTppScanner] = useState(false);
@@ -273,6 +274,11 @@ export function ShiftDetailScreen({
       />
 
       <div className="px-4 pt-3 space-y-3.5">
+        {deleteError && (
+          <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+            {deleteError}
+          </p>
+        )}
         {isAssistenzaShift(bundle) ? (
           <section
             className="rounded-2xl p-4 border space-y-3"
@@ -796,7 +802,17 @@ export function ShiftDetailScreen({
                 onClick={() => {
                   setDeleting(true);
                   setShowDeleteConfirm(false);
-                  if (shift.id !== undefined) onDeleteShift(shift.id);
+                  setDeleteError(null);
+                  if (shift.id !== undefined) {
+                    void onDeleteShift(shift.id).catch((err) => {
+                      setDeleting(false);
+                      setDeleteError(
+                        err instanceof Error ? err.message : 'Errore eliminazione guardia.'
+                      );
+                    });
+                  } else {
+                    setDeleting(false);
+                  }
                 }}
                 className="px-3.5 py-2 rounded-xl text-xs font-bold"
                 style={{ backgroundColor: 'var(--cv-error)', color: 'var(--cv-on-error)' }}
@@ -813,15 +829,15 @@ export function ShiftDetailScreen({
           initialEvaluation={sanitizeTppEvaluation(shift.tppEvaluation)}
           shiftLabel={`${formatShortDayIt(shift.dateIso)} • ${SHIFT_KIND_LABELS[shiftKindFromCode(shift.kind)]}`}
           onDismiss={() => setShowTppEditor(false)}
-          onSave={(updated) => {
+          onSave={async (updated) => {
             if (shift.id !== undefined) {
-              void onSaveTppEvaluation(shift.id, updated, undefined);
+              await onSaveTppEvaluation(shift.id, updated, undefined);
             }
             setShowTppEditor(false);
           }}
-          onDelete={() => {
+          onDelete={async () => {
             if (shift.id !== undefined) {
-              void onSaveTppEvaluation(shift.id, null, undefined);
+              await onSaveTppEvaluation(shift.id, null, undefined);
             }
             setShowTppEditor(false);
           }}
@@ -832,9 +848,9 @@ export function ShiftDetailScreen({
         <TppSheetScannerModal
           fixedShift={bundle}
           onDismiss={() => setShowTppScanner(false)}
-          onConfirm={(target, evaluation, photoDataUrl) => {
+          onConfirm={async (target, evaluation, photoDataUrl) => {
             if (target.shift.id !== undefined) {
-              void onSaveTppEvaluation(target.shift.id, evaluation, photoDataUrl ?? undefined);
+              await onSaveTppEvaluation(target.shift.id, evaluation, photoDataUrl ?? undefined);
             }
             setShowTppScanner(false);
           }}
@@ -845,9 +861,9 @@ export function ShiftDetailScreen({
         <TppSheetPhotoViewerModal
           photoDataUrl={shift.tppSheetPhotoDataUrl}
           onDismiss={() => setShowTppPhotoViewer(false)}
-          onDeletePhoto={() => {
+          onDeletePhoto={async () => {
             if (shift.id !== undefined) {
-              void onSaveTppEvaluation(
+              await onSaveTppEvaluation(
                 shift.id,
                 sanitizeTppEvaluation(shift.tppEvaluation),
                 null

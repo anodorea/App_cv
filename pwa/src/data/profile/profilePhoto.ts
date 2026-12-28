@@ -30,16 +30,21 @@ export async function processProfilePhotoFile(file: File | Blob): Promise<string
   const sy = Math.floor((h - side) / 2);
 
   const canvas = document.createElement('canvas');
-  canvas.width = AVATAR_SIZE_PX;
-  canvas.height = AVATAR_SIZE_PX;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Canvas non disponibile');
+  try {
+    canvas.width = AVATAR_SIZE_PX;
+    canvas.height = AVATAR_SIZE_PX;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas non disponibile');
+    }
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, AVATAR_SIZE_PX, AVATAR_SIZE_PX);
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE_PX, AVATAR_SIZE_PX);
+
+    return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, AVATAR_SIZE_PX, AVATAR_SIZE_PX);
-  ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE_PX, AVATAR_SIZE_PX);
-
-  return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
 }

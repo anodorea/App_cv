@@ -306,16 +306,7 @@ export function CalendarScreen({
         </button>
       </header>
 
-      <div
-        key={`${currentMonth.year}-${currentMonth.month}`}
-        className={`grid grid-cols-7 gap-1.5 ${
-          monthAnim === 'next'
-            ? 'cv-anim-tab-right'
-            : monthAnim === 'prev'
-              ? 'cv-anim-tab-left'
-              : ''
-        }`}
-      >
+      <div className="grid grid-cols-7 gap-1.5">
         {DAY_HEADERS.map((d) => (
           <div
             key={d}
@@ -328,7 +319,7 @@ export function CalendarScreen({
       </div>
 
       <div
-        key={`${currentMonth.year}-${currentMonth.month}`}
+        key={`month-grid-${currentMonth.year}-${currentMonth.month}`}
         className={`grid grid-cols-7 gap-1.5 ${
           monthAnim === 'next'
             ? 'cv-anim-tab-right'

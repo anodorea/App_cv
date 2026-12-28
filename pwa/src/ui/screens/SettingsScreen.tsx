@@ -77,7 +77,9 @@ export function SettingsScreen({
     cardCount: number;
   } | null>(null);
 
-  useModalLock(() => setPendingImport(null), pendingImport !== null);
+  useModalLock(() => {
+    if (!backupBusy) setPendingImport(null);
+  }, pendingImport !== null);
 
   const todayIso = propTodayIso ?? todayIsoDate();
 
@@ -145,6 +147,7 @@ export function SettingsScreen({
     setBackupBusy(true);
     try {
       const count = await importFullBackupJson(raw);
+      clearBackupReminderSnooze();
       setPendingImport(null);
       setBackupFeedback({ text: `Caricate ${count} guardie dal backup.`, isError: false });
     } catch (err) {

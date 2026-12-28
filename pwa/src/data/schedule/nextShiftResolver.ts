@@ -70,7 +70,7 @@ function candidatesForDate(
     const end: HmTime = parseHmTime(saved.shift.endTime) ? saved.shift.endTime : '06:00';
     const active = isShiftActiveAt(dateIso, start, end, nowMs);
     const endMs = shiftEndEpochMs(dateIso, start, end);
-    const remaining = active ? Math.max(0, Math.floor((endMs - nowMs) / 60_000)) : 0;
+    const remaining = active ? Math.max(1, Math.ceil((endMs - nowMs) / 60_000)) : 0;
     candidates.push({
       dateIso,
       kind: shiftKindFromCode(saved.shift.kind),
@@ -90,7 +90,7 @@ function candidatesForDate(
     if (!alreadyHandled) {
       const active = isShiftActiveAt(dateIso, autoShift.startTime, autoShift.endTime, nowMs);
       const endMs = shiftEndEpochMs(dateIso, autoShift.startTime, autoShift.endTime);
-      const remaining = active ? Math.max(0, Math.floor((endMs - nowMs) / 60_000)) : 0;
+      const remaining = active ? Math.max(1, Math.ceil((endMs - nowMs) / 60_000)) : 0;
       candidates.push({
         dateIso,
         kind: autoShift.kind,

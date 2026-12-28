@@ -13,6 +13,7 @@ import {
   squadShortLabel,
   upcomingScheduledShifts,
 } from '../../data/schedule/shiftScheduleEngine.ts';
+import { clearBackupReminderSnooze } from '../components/BackupReminderBanner.tsx';
 
 export function OnboardingScreen({
   todayIso,
@@ -67,6 +68,7 @@ export function OnboardingScreen({
     try {
       const raw = await file.text();
       await onImportBackup(raw);
+      clearBackupReminderSnooze();
       onImportedSuccess();
     } catch (err) {
       setImportError(

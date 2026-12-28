@@ -153,7 +153,7 @@ export function computeNextAssistenza(
 
     if (bestStartMs === null || startMs < bestStartMs) {
       const active = isShiftActiveAt(d, start, end, nowMs);
-      const remaining = active ? Math.max(0, Math.floor((endMs - nowMs) / 60_000)) : 0;
+      const remaining = active ? Math.max(1, Math.ceil((endMs - nowMs) / 60_000)) : 0;
       bestStartMs = startMs;
       best = {
         shiftId: bundle.shift.id ?? 0,

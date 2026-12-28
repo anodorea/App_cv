@@ -57,6 +57,7 @@ const updateSW = registerSW({
     };
     document.addEventListener('visibilitychange', checkUpdate);
     window.addEventListener('hashchange', applyPendingIfSafe);
+    window.addEventListener('cv-route-change', applyPendingIfSafe);
     window.addEventListener('cv-modals-empty', applyPendingIfSafe);
   },
   onRegisterError() {},

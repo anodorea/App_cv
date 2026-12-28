@@ -326,9 +326,9 @@ export function TppScreen({
         <TppSheetScannerModal
           availableTppShifts={tppShifts}
           onDismiss={() => setShowScanner(false)}
-          onConfirm={(target, evaluation, photoDataUrl) => {
+          onConfirm={async (target, evaluation, photoDataUrl) => {
             if (target.shift.id !== undefined) {
-              void onSaveTppEvaluation(target.shift.id, evaluation, photoDataUrl ?? undefined);
+              await onSaveTppEvaluation(target.shift.id, evaluation, photoDataUrl ?? undefined);
             }
             setShowScanner(false);
           }}
@@ -362,19 +362,36 @@ function TppConfigModal({
 }) {
   const [extraText, setExtraText] = useState(String(initialExtraHours));
   const [startText, setStartText] = useState(initialStartDateIso);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useModalLock(onDismiss, true);
+  const safeDismiss = () => {
+    if (!saving) onDismiss();
+  };
+  useModalLock(safeDismiss, true);
 
   const parsed = Number(extraText);
   const hoursValid = extraText.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 && parsed <= 200;
   const dateValid = !startText.trim() || isValidIsoDate(startText.trim());
   const valid = hoursValid && dateValid;
 
+  const handleSave = async () => {
+    if (!valid || saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      await onSave(Math.trunc(parsed), startText.trim());
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Errore nel salvataggio.');
+      setSaving(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 cv-backdrop-fade"
       style={{ backgroundColor: 'rgba(0,0,0,0.55)' }}
-      onClick={onDismiss}
+      onClick={safeDismiss}
     >
       <div
         className="w-full max-w-sm rounded-2xl border p-4 space-y-3 cv-dialog-pop"
@@ -385,8 +402,9 @@ function TppConfigModal({
           <h3 className="text-base font-bold">Contatore 100h TPP</h3>
           <button
             type="button"
-            onClick={onDismiss}
-            className="w-8 h-8 rounded-full flex items-center justify-center"
+            disabled={saving}
+            onClick={safeDismiss}
+            className="w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-50"
             aria-label="Chiudi"
           >
             <X size={18} />
@@ -449,22 +467,29 @@ function TppConfigModal({
           </div>
         </div>
 
+        {errorMsg && (
+          <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+            {errorMsg}
+          </p>
+        )}
+
         <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"
-            onClick={onDismiss}
-            className="px-4 py-2 rounded-xl text-xs font-semibold"
+            disabled={saving}
+            onClick={safeDismiss}
+            className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
           >
             Annulla
           </button>
           <button
             type="button"
-            disabled={!valid}
-            onClick={() => void onSave(Math.trunc(parsed), startText.trim())}
+            disabled={!valid || saving}
+            onClick={() => void handleSave()}
             className="px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-45"
             style={{ backgroundColor: CV_GREEN_SELECTED }}
           >
-            Salva
+            {saving ? 'Salvataggio...' : 'Salva'}
           </button>
         </div>
       </div>

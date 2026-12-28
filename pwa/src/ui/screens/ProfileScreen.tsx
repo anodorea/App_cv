@@ -44,6 +44,7 @@ export function ProfileScreen({
   const avatarGalleryRef = useRef<HTMLInputElement | null>(null);
   const avatarCameraRef = useRef<HTMLInputElement | null>(null);
   const nameSaveTimerRef = useRef<number | null>(null);
+  const latestNameRef = useRef(settings.userName);
 
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [avatarFeedback, setAvatarFeedback] = useState<string | null>(null);
@@ -56,12 +57,16 @@ export function ProfileScreen({
   const [tppStartFocused, setTppStartFocused] = useState(false);
   const [tppBoxFocused, setTppBoxFocused] = useState(false);
 
-  useModalLock(() => setShowAvatarModal(false), showAvatarModal);
+  useModalLock(() => {
+    if (!avatarBusy) setShowAvatarModal(false);
+  }, showAvatarModal);
 
   useEffect(() => {
     return () => {
       if (nameSaveTimerRef.current !== null) {
         window.clearTimeout(nameSaveTimerRef.current);
+        nameSaveTimerRef.current = null;
+        void updateUserName(latestNameRef.current);
       }
     };
   }, []);
@@ -69,6 +74,7 @@ export function ProfileScreen({
   useEffect(() => {
     if (!nameFocused) {
       setNameDraft(settings.userName);
+      latestNameRef.current = settings.userName;
     }
   }, [settings.userName, nameFocused]);
 
@@ -228,11 +234,13 @@ export function ProfileScreen({
                   nameSaveTimerRef.current = null;
                 }
                 const trimmed = nameDraft.trim();
+                latestNameRef.current = trimmed;
                 setNameDraft(trimmed);
                 void updateUserName(trimmed);
               }}
               onChange={(e) => {
                 const nextVal = e.target.value;
+                latestNameRef.current = nextVal;
                 setNameDraft(nextVal);
                 if (nameSaveTimerRef.current !== null) {
                   window.clearTimeout(nameSaveTimerRef.current);

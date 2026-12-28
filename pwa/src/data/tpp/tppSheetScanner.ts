@@ -80,25 +80,36 @@ export async function loadTppSheetImage(file: File | Blob): Promise<LoadedTppShe
   const height = Math.max(1, Math.round(naturalH * scanScale));
 
   const scanCanvas = document.createElement('canvas');
-  scanCanvas.width = width;
-  scanCanvas.height = height;
-  const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
-  if (!scanCtx) throw new Error('Canvas non disponibile');
-  scanCtx.drawImage(img, 0, 0, width, height);
-  const imageData = scanCtx.getImageData(0, 0, width, height);
-
-  const storeScale = Math.min(1, MAX_STORED_DIMENSION / Math.max(naturalW, naturalH));
-  const storeW = Math.max(1, Math.round(naturalW * storeScale));
-  const storeH = Math.max(1, Math.round(naturalH * storeScale));
   const storeCanvas = document.createElement('canvas');
-  storeCanvas.width = storeW;
-  storeCanvas.height = storeH;
-  const storeCtx = storeCanvas.getContext('2d');
-  if (!storeCtx) throw new Error('Canvas non disponibile');
-  storeCtx.drawImage(img, 0, 0, storeW, storeH);
-  const dataUrl = storeCanvas.toDataURL('image/jpeg', 0.78);
+  try {
+    scanCanvas.width = width;
+    scanCanvas.height = height;
+    const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+    if (!scanCtx) throw new Error('Canvas non disponibile');
+    scanCtx.fillStyle = '#FFFFFF';
+    scanCtx.fillRect(0, 0, width, height);
+    scanCtx.drawImage(img, 0, 0, width, height);
+    const imageData = scanCtx.getImageData(0, 0, width, height);
 
-  return { imageData, width, height, dataUrl };
+    const storeScale = Math.min(1, MAX_STORED_DIMENSION / Math.max(naturalW, naturalH));
+    const storeW = Math.max(1, Math.round(naturalW * storeScale));
+    const storeH = Math.max(1, Math.round(naturalH * storeScale));
+    storeCanvas.width = storeW;
+    storeCanvas.height = storeH;
+    const storeCtx = storeCanvas.getContext('2d');
+    if (!storeCtx) throw new Error('Canvas non disponibile');
+    storeCtx.fillStyle = '#FFFFFF';
+    storeCtx.fillRect(0, 0, storeW, storeH);
+    storeCtx.drawImage(img, 0, 0, storeW, storeH);
+    const dataUrl = storeCanvas.toDataURL('image/jpeg', 0.78);
+
+    return { imageData, width, height, dataUrl };
+  } finally {
+    scanCanvas.width = 0;
+    scanCanvas.height = 0;
+    storeCanvas.width = 0;
+    storeCanvas.height = 0;
+  }
 }
 
 function lumaAt(data: Uint8ClampedArray, width: number, x: number, y: number): number {
