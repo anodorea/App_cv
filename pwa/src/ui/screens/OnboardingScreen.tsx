@@ -15,9 +15,10 @@ import {
   upcomingScheduledShifts,
 } from '../../data/schedule/shiftScheduleEngine.ts';
 import {
+  CROCE_ROSSA_NAME,
   DEFAULT_ORGANIZATION_NAME,
-  ORG_PRESETS,
   resolveOrgAccent,
+  type OrgChoiceMode,
 } from '../../data/theme/orgTheme.ts';
 import { clearBackupReminderSnooze } from '../components/BackupReminderBanner.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,14 +44,20 @@ export function OnboardingScreen({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const [userName, setUserName] = useState('');
-  const [orgName, setOrgName] = useState('');
+  const [orgMode, setOrgMode] = useState<OrgChoiceMode>('CV_TORINO');
+  const [customOrgName, setCustomOrgName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<VolontarioRoleCode>('MILITE');
   const [selectedSquad, setSelectedSquad] = useState<number>(DEFAULT_SQUAD_NUMBER);
   const [importError, setImportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const effectiveOrgName = orgName.trim() || DEFAULT_ORGANIZATION_NAME;
+  const effectiveOrgName =
+    orgMode === 'CV_TORINO'
+      ? DEFAULT_ORGANIZATION_NAME
+      : orgMode === 'CROCE_ROSSA'
+        ? CROCE_ROSSA_NAME
+        : customOrgName.trim() || DEFAULT_ORGANIZATION_NAME;
   const liveAccent = resolveOrgAccent(effectiveOrgName);
 
   useEffect(() => {
@@ -169,42 +176,23 @@ export function OnboardingScreen({
         </div>
 
         <div className="space-y-2">
-          <div className="space-y-1">
-            <label
-              htmlFor="onboarding-org"
-              className="text-xs font-semibold block"
-              style={{ color: 'var(--cv-on-surface-variant)' }}
-            >
-              Ente / Associazione
-            </label>
-            <input
-              id="onboarding-org"
-              type="text"
-              value={orgName}
-              onChange={(e) => setOrgName(e.target.value)}
-              placeholder={DEFAULT_ORGANIZATION_NAME}
-              className="w-full px-3.5 py-2.5 rounded-xl border outline-none text-[16px]"
-              style={{
-                backgroundColor: 'var(--cv-bg)',
-                borderColor: 'var(--cv-border)',
-                color: 'var(--cv-on-surface)',
-              }}
-            />
-            <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
-              Se lasciato vuoto, rimane {DEFAULT_ORGANIZATION_NAME}. I colori dell&apos;app si
-              adattano all&apos;ente.
-            </p>
-          </div>
-
+          <p className="text-xs font-semibold" style={{ color: 'var(--cv-on-surface)' }}>
+            Ente / Associazione
+          </p>
           <div className="flex flex-wrap gap-1.5">
-            {ORG_PRESETS.map((preset) => {
-              const active =
-                effectiveOrgName.toLowerCase() === preset.label.toLowerCase();
+            {(
+              [
+                { mode: 'CV_TORINO', label: DEFAULT_ORGANIZATION_NAME, swatch: '#047857' },
+                { mode: 'CROCE_ROSSA', label: CROCE_ROSSA_NAME, swatch: '#C62828' },
+                { mode: 'OTHER', label: 'Altra croce', swatch: '#047857' },
+              ] as const
+            ).map((opt) => {
+              const active = orgMode === opt.mode;
               return (
                 <button
-                  key={preset.label}
+                  key={opt.mode}
                   type="button"
-                  onClick={() => setOrgName(preset.label)}
+                  onClick={() => setOrgMode(opt.mode)}
                   className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--cv-selected)' : 'var(--cv-surface-variant)',
@@ -215,15 +203,36 @@ export function OnboardingScreen({
                   <span
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{
-                      backgroundColor: preset.swatch,
+                      backgroundColor: opt.swatch,
                       outline: active ? '1.5px solid rgba(255,255,255,0.85)' : 'none',
                     }}
                   />
-                  {preset.label}
+                  {opt.label}
                 </button>
               );
             })}
           </div>
+
+          {orgMode === 'OTHER' && (
+            <div className="space-y-1 pt-0.5">
+              <input
+                id="onboarding-org"
+                type="text"
+                value={customOrgName}
+                onChange={(e) => setCustomOrgName(e.target.value)}
+                placeholder="Nome dell'ente / associazione"
+                className="w-full px-3.5 py-2.5 rounded-xl border outline-none text-[16px]"
+                style={{
+                  backgroundColor: 'var(--cv-bg)',
+                  borderColor: 'var(--cv-border)',
+                  color: 'var(--cv-on-surface)',
+                }}
+              />
+              <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
+                Se lasciato vuoto, rimane {DEFAULT_ORGANIZATION_NAME}.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">

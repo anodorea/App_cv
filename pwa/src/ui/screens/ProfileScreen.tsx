@@ -25,7 +25,12 @@ import {
   tppProgressFraction,
   tppRemainingMinutes,
 } from '../../data/stats/statsEngine.ts';
-import { DEFAULT_ORGANIZATION_NAME, ORG_PRESETS } from '../../data/theme/orgTheme.ts';
+import {
+  CROCE_ROSSA_NAME,
+  DEFAULT_ORGANIZATION_NAME,
+  resolveOrgMode,
+  type OrgChoiceMode,
+} from '../../data/theme/orgTheme.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import { CvCompactTopBar } from '../components/CvComponents.tsx';
 
@@ -56,7 +61,12 @@ export function ProfileScreen({
   const [nameDraft, setNameDraft] = useState(settings.userName);
   const [nameFocused, setNameFocused] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
-  const [orgDraft, setOrgDraft] = useState(settings.organizationName);
+  const [orgMode, setOrgMode] = useState<OrgChoiceMode>(() =>
+    resolveOrgMode(settings.organizationName)
+  );
+  const [customOrgDraft, setCustomOrgDraft] = useState(() =>
+    resolveOrgMode(settings.organizationName) === 'OTHER' ? settings.organizationName : ''
+  );
   const [orgFocused, setOrgFocused] = useState(false);
   const [tppExtraDraft, setTppExtraDraft] = useState(String(settings.tppExtraHours));
   const [tppStartDraft, setTppStartDraft] = useState(settings.tppStartDateIso);
@@ -93,7 +103,9 @@ export function ProfileScreen({
 
   useEffect(() => {
     if (!orgFocused) {
-      setOrgDraft(settings.organizationName);
+      const nextMode = resolveOrgMode(settings.organizationName);
+      setOrgMode(nextMode);
+      setCustomOrgDraft(nextMode === 'OTHER' ? settings.organizationName : '');
       latestOrgRef.current = settings.organizationName;
     }
   }, [settings.organizationName, orgFocused]);
@@ -302,57 +314,35 @@ export function ProfileScreen({
           </div>
 
           <div className="space-y-2">
-            <div>
-              <label className="text-[11px] font-medium block mb-1">Ente / Associazione</label>
-              <input
-                type="text"
-                value={orgDraft}
-                onFocus={() => setOrgFocused(true)}
-                onBlur={() => {
-                  setOrgFocused(false);
-                  if (orgSaveTimerRef.current !== null) {
-                    window.clearTimeout(orgSaveTimerRef.current);
-                    orgSaveTimerRef.current = null;
-                  }
-                  const clean = orgDraft.trim() || DEFAULT_ORGANIZATION_NAME;
-                  latestOrgRef.current = clean;
-                  setOrgDraft(clean);
-                  void updateOrganizationName(clean);
-                }}
-                onChange={(e) => {
-                  const nextVal = e.target.value;
-                  latestOrgRef.current = nextVal;
-                  setOrgDraft(nextVal);
-                  if (orgSaveTimerRef.current !== null) {
-                    window.clearTimeout(orgSaveTimerRef.current);
-                  }
-                  orgSaveTimerRef.current = window.setTimeout(() => {
-                    orgSaveTimerRef.current = null;
-                    void updateOrganizationName(nextVal);
-                  }, 300);
-                }}
-                placeholder={DEFAULT_ORGANIZATION_NAME}
-                className="w-full px-3 py-2 rounded-xl border text-[16px]"
-                style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
-              />
-            </div>
-
+            <p className="text-[11px] font-medium block">Ente / Associazione</p>
             <div className="flex flex-wrap gap-1.5">
-              {ORG_PRESETS.map((preset) => {
-                const effectiveOrg = orgDraft.trim() || DEFAULT_ORGANIZATION_NAME;
-                const active = effectiveOrg.toLowerCase() === preset.label.toLowerCase();
+              {(
+                [
+                  { mode: 'CV_TORINO', label: DEFAULT_ORGANIZATION_NAME, swatch: '#047857' },
+                  { mode: 'CROCE_ROSSA', label: CROCE_ROSSA_NAME, swatch: '#C62828' },
+                  { mode: 'OTHER', label: 'Altra croce', swatch: '#047857' },
+                ] as const
+              ).map((opt) => {
+                const active = orgMode === opt.mode;
                 return (
                   <button
-                    key={preset.label}
+                    key={opt.mode}
                     type="button"
                     onClick={() => {
                       if (orgSaveTimerRef.current !== null) {
                         window.clearTimeout(orgSaveTimerRef.current);
                         orgSaveTimerRef.current = null;
                       }
-                      latestOrgRef.current = preset.label;
-                      setOrgDraft(preset.label);
-                      void updateOrganizationName(preset.label);
+                      setOrgMode(opt.mode);
+                      if (opt.mode === 'CV_TORINO') {
+                        setCustomOrgDraft('');
+                        latestOrgRef.current = DEFAULT_ORGANIZATION_NAME;
+                        void updateOrganizationName(DEFAULT_ORGANIZATION_NAME);
+                      } else if (opt.mode === 'CROCE_ROSSA') {
+                        setCustomOrgDraft('');
+                        latestOrgRef.current = CROCE_ROSSA_NAME;
+                        void updateOrganizationName(CROCE_ROSSA_NAME);
+                      }
                     }}
                     className="px-2.5 py-1 rounded-xl text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-colors"
                     style={{
@@ -364,15 +354,56 @@ export function ProfileScreen({
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{
-                        backgroundColor: preset.swatch,
+                        backgroundColor: opt.swatch,
                         outline: active ? '1.5px solid rgba(255,255,255,0.85)' : 'none',
                       }}
                     />
-                    {preset.label}
+                    {opt.label}
                   </button>
                 );
               })}
             </div>
+
+            {orgMode === 'OTHER' && (
+              <input
+                type="text"
+                value={customOrgDraft}
+                onFocus={() => setOrgFocused(true)}
+                onBlur={() => {
+                  setOrgFocused(false);
+                  if (orgSaveTimerRef.current !== null) {
+                    window.clearTimeout(orgSaveTimerRef.current);
+                    orgSaveTimerRef.current = null;
+                  }
+                  const trimmed = customOrgDraft.trim();
+                  if (!trimmed) {
+                    setOrgMode('CV_TORINO');
+                    setCustomOrgDraft('');
+                    latestOrgRef.current = DEFAULT_ORGANIZATION_NAME;
+                    void updateOrganizationName(DEFAULT_ORGANIZATION_NAME);
+                    return;
+                  }
+                  latestOrgRef.current = trimmed;
+                  setCustomOrgDraft(trimmed);
+                  void updateOrganizationName(trimmed);
+                }}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setCustomOrgDraft(nextVal);
+                  latestOrgRef.current = nextVal.trim() || DEFAULT_ORGANIZATION_NAME;
+                  if (orgSaveTimerRef.current !== null) {
+                    window.clearTimeout(orgSaveTimerRef.current);
+                  }
+                  orgSaveTimerRef.current = window.setTimeout(() => {
+                    orgSaveTimerRef.current = null;
+                    void updateOrganizationName(nextVal);
+                  }, 300);
+                }}
+                placeholder="Nome dell'ente / associazione"
+                className="w-full px-3 py-2 rounded-xl border text-[16px]"
+                style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
+              />
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

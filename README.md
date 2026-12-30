@@ -49,7 +49,7 @@ La PWA è pubblicata su GitHub Pages dal workflow `.github/workflows/deploy-pwa.
 - **iPhone / iPad (Safari)**: apri il link in Safari e usa *Condividi -> Aggiungi alla schermata Home*.
 - **Desktop**: utilizzabile direttamente da browser o installabile come finestra app da Chrome/Edge/Safari.
 
-Il salvataggio avviene in IndexedDB del browser; ogni 30 giorni o 10 nuove guardie l'app ricorda di esportare un backup `.json` (posticipabile di 7 giorni).
+Il salvataggio avviene in IndexedDB del browser; ogni 21 giorni (14 giorni prima del primo backup) o 5 nuove guardie l'app ricorda di esportare un backup `.json` (posticipabile di 7 giorni).
 
 ## Sviluppo locale
 

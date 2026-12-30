@@ -241,7 +241,8 @@ export default function App() {
   };
 
   const pwaInstall = usePwaInstall();
-  const [backupBannerDismissed, setBackupBannerDismissed] = useState(false);
+  const [, setBackupSnoozeTick] = useState(0);
+  const [backupDownloading, setBackupDownloading] = useState(false);
   const [installBannerDismissed, setInstallBannerDismissed] = useState(isInstallBannerDismissed);
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
@@ -626,10 +627,7 @@ export default function App() {
   if (route.name === 'info') {
     return (
       <div key={routeKey} className={routeAnimClass}>
-        <InfoScreen
-          organizationName={settings.organizationName}
-          onBack={() => goBack({ name: 'settings' })}
-        />
+        <InfoScreen onBack={() => goBack({ name: 'settings' })} />
       </div>
     );
   }
@@ -762,13 +760,18 @@ export default function App() {
   }
 
   const activeTab = route.tab;
-  const showBackupReminder =
-    !backupBannerDismissed && shouldShowBackupReminder(shifts.length, backupMeta, todayIso);
+  const showBackupReminder = shouldShowBackupReminder(
+    shifts.length,
+    walletCards.length,
+    backupMeta,
+    todayIso
+  );
   const showInstallBanner = !installBannerDismissed && pwaInstall.canOfferInstall;
 
   const handleQuickBackupDownload = () => {
     if (backupDownloadingRef.current) return;
     backupDownloadingRef.current = true;
+    setBackupDownloading(true);
     void exportFullBackupJson()
       .then(async (raw) => {
         const blob = new Blob([raw], { type: 'application/json' });
@@ -781,12 +784,14 @@ export default function App() {
         if (status === 'shared' || status === 'downloaded') {
           await markBackupCompletedNow();
           clearBackupReminderSnooze();
+          setBackupSnoozeTick((n) => n + 1);
         }
       })
       .catch(() => {
       })
       .finally(() => {
         backupDownloadingRef.current = false;
+        setBackupDownloading(false);
       });
   };
 
@@ -802,10 +807,12 @@ export default function App() {
         {showBackupReminder && (
           <BackupReminderBanner
             shiftsSinceLastBackup={backupMeta.shiftsSinceLastBackup}
+            hasPreviousBackup={Boolean(backupMeta.lastBackupAtIso)}
+            busy={backupDownloading}
             onDownloadNow={handleQuickBackupDownload}
             onDismiss={() => {
               snoozeBackupReminder(todayIso);
-              setBackupBannerDismissed(true);
+              setBackupSnoozeTick((n) => n + 1);
             }}
           />
         )}

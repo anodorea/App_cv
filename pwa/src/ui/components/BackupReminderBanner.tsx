@@ -3,7 +3,11 @@ import type { BackupReminderMeta } from '../../data/models.ts';
 import { addDays, diffDays, isValidIsoDate, type IsoDate } from '../../data/schedule/dateUtils.ts';
 
 const SNOOZE_UNTIL_KEY = 'cv_diario_backup_snooze_until';
+const FIRST_DATA_SEEN_KEY = 'cv_diario_first_data_iso';
 const SNOOZE_DAYS = 7;
+export const SHIFTS_THRESHOLD = 5;
+export const FIRST_BACKUP_DAYS = 14;
+export const PERIODIC_BACKUP_DAYS = 21;
 
 export function snoozeBackupReminder(todayIso: IsoDate): void {
   try {
@@ -15,7 +19,21 @@ export function snoozeBackupReminder(todayIso: IsoDate): void {
 export function clearBackupReminderSnooze(): void {
   try {
     window.localStorage.removeItem(SNOOZE_UNTIL_KEY);
+    window.localStorage.removeItem(FIRST_DATA_SEEN_KEY);
   } catch {
+  }
+}
+
+function getOrRecordFirstDataDate(todayIso: IsoDate): IsoDate {
+  try {
+    const stored = window.localStorage.getItem(FIRST_DATA_SEEN_KEY);
+    if (stored && isValidIsoDate(stored) && stored <= todayIso) {
+      return stored;
+    }
+    window.localStorage.setItem(FIRST_DATA_SEEN_KEY, todayIso);
+    return todayIso;
+  } catch {
+    return todayIso;
   }
 }
 
@@ -31,27 +49,43 @@ function isBackupReminderSnoozed(todayIso: IsoDate): boolean {
 
 export function shouldShowBackupReminder(
   shiftsCount: number,
+  walletCardsCount: number,
   meta: BackupReminderMeta,
   todayIso: IsoDate
 ): boolean {
-  if (shiftsCount === 0) return false;
+  if (shiftsCount === 0 && walletCardsCount === 0) return false;
   if (isBackupReminderSnoozed(todayIso)) return false;
-  if (meta.shiftsSinceLastBackup >= 10) return true;
-  if (!meta.lastBackupAtIso) return shiftsCount >= 10;
+  if (meta.shiftsSinceLastBackup >= SHIFTS_THRESHOLD) return true;
+  if (!meta.lastBackupAtIso) {
+    if (shiftsCount >= SHIFTS_THRESHOLD) return true;
+    return diffDays(getOrRecordFirstDataDate(todayIso), todayIso) >= FIRST_BACKUP_DAYS;
+  }
   const lastDate = meta.lastBackupAtIso.slice(0, 10);
-  const days = diffDays(lastDate, todayIso);
-  return days >= 30;
+  if (!isValidIsoDate(lastDate)) return false;
+  return diffDays(lastDate, todayIso) >= PERIODIC_BACKUP_DAYS;
 }
 
 export function BackupReminderBanner({
   shiftsSinceLastBackup,
+  hasPreviousBackup,
+  busy = false,
   onDownloadNow,
   onDismiss,
 }: {
   shiftsSinceLastBackup: number;
+  hasPreviousBackup: boolean;
+  busy?: boolean;
   onDownloadNow: () => void;
   onDismiss: () => void;
 }) {
+  const reasonText = !hasPreviousBackup
+    ? shiftsSinceLastBackup > 0
+      ? `${shiftsSinceLastBackup === 1 ? '1 guardia' : `${shiftsSinceLastBackup} guardie`} senza ancora un backup`
+      : 'nessun backup salvato finora'
+    : shiftsSinceLastBackup >= SHIFTS_THRESHOLD
+      ? `${shiftsSinceLastBackup} nuove guardie dall’ultimo backup`
+      : `più di ${PERIODIC_BACKUP_DAYS} giorni dall’ultimo backup`;
+
   return (
     <section
       className="rounded-2xl p-3.5 border flex items-start gap-2.5"
@@ -63,23 +97,20 @@ export function BackupReminderBanner({
       <ShieldAlert size={18} style={{ color: '#F9A825' }} className="shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0 space-y-2">
         <p className="text-xs font-semibold leading-snug">
-          Salva una copia di sicurezza del diario (
-          {shiftsSinceLastBackup > 0
-            ? `${shiftsSinceLastBackup} nuove guardie senza backup`
-            : 'più di 30 giorni dall’ultimo backup'}
-          ).
+          Ricordati di salvare una copia del diario ({reasonText}).
         </p>
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={busy}
             onClick={onDownloadNow}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold"
+            className="px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-60"
             style={{
               backgroundColor: 'var(--cv-selected)',
               color: 'var(--cv-on-selected)',
             }}
           >
-            Scarica .json
+            {busy ? 'Esporto...' : 'Scarica .json'}
           </button>
           <button
             type="button"
@@ -87,7 +118,7 @@ export function BackupReminderBanner({
             className="px-2.5 py-1.5 rounded-lg text-xs font-medium"
             style={{ color: 'var(--cv-on-surface-variant)' }}
           >
-            Più tardi
+            Tra {SNOOZE_DAYS} giorni
           </button>
         </div>
       </div>
