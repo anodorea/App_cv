@@ -33,7 +33,6 @@ import {
 import { clearBackupReminderSnooze } from '../components/BackupReminderBanner.tsx';
 import { CvCompactTopBar, CvSegmentedTabs } from '../components/CvComponents.tsx';
 import { IosInstallGuideModal } from '../components/InstallAppBanner.tsx';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 export function SettingsScreen({
   settings,
@@ -124,7 +123,7 @@ export function SettingsScreen({
         blob,
         filename: `diario_cv_torino_${todayIso}.json`,
         mimeType: 'application/json',
-        title: 'Backup Diario CV Torino',
+        title: `Backup Diario ${settings.organizationName}`,
       });
       if (status === 'cancelled') {
         setBackupFeedback({ text: 'Esportazione annullata.', isError: false });
@@ -235,7 +234,7 @@ export function SettingsScreen({
             )}
           </div>
           <h2 className="flex-1 min-w-0 text-xl font-bold truncate">
-            {trimmedName || 'Volontario CV Torino'}
+            {trimmedName || settings.organizationName}
           </h2>
           <ChevronRight
             size={20}
@@ -478,8 +477,11 @@ export function SettingsScreen({
                 type="button"
                 disabled={backupBusy}
                 onClick={() => void commitImport(pendingImport.raw)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50"
-                style={{ backgroundColor: CV_GREEN_SELECTED }}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--cv-selected)',
+                  color: 'var(--cv-on-selected)',
+                }}
               >
                 {backupBusy ? 'Importo...' : 'Sostituisci e carica'}
               </button>

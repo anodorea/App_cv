@@ -45,6 +45,7 @@ import {
 } from './data/models.ts';
 import { parseIsoDate } from './data/schedule/dateUtils.ts';
 import { resolveCurrentOrNextShift } from './data/schedule/nextShiftResolver.ts';
+import { DEFAULT_ORGANIZATION_NAME } from './data/theme/orgTheme.ts';
 import {
   computeNextAssistenza,
   computeStatsForHomePeriod,
@@ -258,8 +259,14 @@ export default function App() {
 
   useEffect(() => {
     if (!isSettingsLoaded) return;
-    syncThemeToLocalStorage(settings.themeMode);
-  }, [isSettingsLoaded, settings.themeMode, systemDark]);
+    syncThemeToLocalStorage(settings.themeMode, settings.organizationName);
+    if (typeof document !== 'undefined') {
+      document.title =
+        settings.organizationName === DEFAULT_ORGANIZATION_NAME
+          ? 'Diario CV Torino'
+          : `Diario ${settings.organizationName}`;
+    }
+  }, [isSettingsLoaded, settings.themeMode, settings.organizationName, systemDark]);
 
   useEffect(() => {
     const prevToday = prevTodayIsoRef.current;
@@ -477,8 +484,9 @@ export default function App() {
     return (
       <OnboardingScreen
         todayIso={todayIso}
-        onComplete={async (name, squad, role) => {
-          await completeOnboarding(name, squad, role);
+        isDarkTheme={isDarkTheme}
+        onComplete={async (name, squad, role, organizationName) => {
+          await completeOnboarding(name, squad, role, organizationName);
           navigateTo({ name: 'tabs', tab: 'home' }, 'pop');
         }}
         onImportBackup={importFullBackupJson}
@@ -618,7 +626,10 @@ export default function App() {
   if (route.name === 'info') {
     return (
       <div key={routeKey} className={routeAnimClass}>
-        <InfoScreen onBack={() => goBack({ name: 'settings' })} />
+        <InfoScreen
+          organizationName={settings.organizationName}
+          onBack={() => goBack({ name: 'settings' })}
+        />
       </div>
     );
   }
@@ -765,7 +776,7 @@ export default function App() {
           blob,
           filename: `diario_cv_torino_${todayIso}.json`,
           mimeType: 'application/json',
-          title: 'Backup Diario CV Torino',
+          title: `Backup Diario ${settings.organizationName}`,
         });
         if (status === 'shared' || status === 'downloaded') {
           await markBackupCompletedNow();

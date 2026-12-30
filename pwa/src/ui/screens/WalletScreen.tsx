@@ -20,7 +20,6 @@ import {
 } from '../../data/wallet/colorExtractor.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import { CvCompactTopBar } from '../components/CvComponents.tsx';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 const QUICK_WALLET_SWATCHES = [
   '#1B6E3A',
@@ -128,8 +127,8 @@ export function WalletScreen({
                         }
                       : { label: `Valida fino al ${formatDateIt(card.expiryDateIso)}`, bg: '#2E7D32', fg: '#FFFFFF' };
 
-            const pillBg = accent ?? CV_GREEN_SELECTED;
-            const pillFg = getContrastTextColor(pillBg);
+            const pillBg = accent ?? 'var(--cv-selected)';
+            const pillFg = accent ? getContrastTextColor(accent) : 'var(--cv-on-selected)';
 
             return (
               <section

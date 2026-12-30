@@ -29,7 +29,6 @@ import {
   COLOR_BASE_BLUE,
   COLOR_GRAY_SHIFT,
   COLOR_SECONDARI_GREEN,
-  CV_GREEN_SELECTED,
   returnOutcomeColors,
   serviceBucketColor,
   severityColors,
@@ -143,8 +142,11 @@ export function StatsScreen({
           <button
             type="button"
             onClick={handleOpenExport}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white transition-opacity active:opacity-80"
-            style={{ backgroundColor: CV_GREEN_SELECTED }}
+            className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-opacity active:opacity-80"
+            style={{
+              backgroundColor: 'var(--cv-selected)',
+              color: 'var(--cv-on-selected)',
+            }}
           >
             Esporta
           </button>

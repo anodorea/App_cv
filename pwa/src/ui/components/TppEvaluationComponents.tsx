@@ -28,7 +28,6 @@ import {
   type TppGridRect,
 } from '../../data/tpp/tppSheetScanner.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 export function TppGradeBadge({
   grade,
@@ -373,8 +372,11 @@ export function TppEvaluationEditorModal({
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               {saving ? 'Salvataggio...' : 'Salva'}
             </button>
@@ -739,8 +741,8 @@ export function TppSheetScannerModal({
                     y={gridRect.top}
                     width={gridRect.right - gridRect.left}
                     height={gridRect.bottom - gridRect.top}
-                    fill="rgba(4, 120, 87, 0.14)"
-                    stroke="#047857"
+                    fill="color-mix(in srgb, var(--cv-selected) 14%, transparent)"
+                    stroke="var(--cv-selected)"
                     strokeWidth={0.005}
                     vectorEffect="non-scaling-stroke"
                   />
@@ -753,7 +755,7 @@ export function TppSheetScannerModal({
                         y1={y}
                         x2={gridRect.right}
                         y2={y}
-                        stroke="rgba(4, 120, 87, 0.85)"
+                        stroke="color-mix(in srgb, var(--cv-selected) 85%, transparent)"
                         strokeWidth={0.003}
                         vectorEffect="non-scaling-stroke"
                       />
@@ -769,7 +771,11 @@ export function TppSheetScannerModal({
                         y1={gridRect.top}
                         x2={x}
                         y2={gridRect.bottom}
-                        stroke={major ? 'rgba(4, 120, 87, 0.95)' : 'rgba(4, 120, 87, 0.45)'}
+                        stroke={
+                          major
+                            ? 'color-mix(in srgb, var(--cv-selected) 95%, transparent)'
+                            : 'color-mix(in srgb, var(--cv-selected) 45%, transparent)'
+                        }
                         strokeWidth={major ? 0.004 : 0.002}
                         vectorEffect="non-scaling-stroke"
                       />
@@ -952,7 +958,7 @@ export function TppSheetScannerModal({
                     type="checkbox"
                     checked={savePhotoLocally}
                     onChange={(e) => setSavePhotoLocally(e.target.checked)}
-                    style={{ accentColor: CV_GREEN_SELECTED }}
+                    style={{ accentColor: 'var(--cv-selected)' }}
                   />
                   Salva anche foto della scheda (solo locale)
                 </label>
@@ -1000,8 +1006,11 @@ export function TppSheetScannerModal({
                   setSaving(false);
                 });
             }}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-45"
-            style={{ backgroundColor: CV_GREEN_SELECTED }}
+            className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-45"
+            style={{
+              backgroundColor: 'var(--cv-selected)',
+              color: 'var(--cv-on-selected)',
+            }}
           >
             {saving ? 'Salvataggio...' : 'Salva valutazione'}
           </button>
@@ -1040,7 +1049,7 @@ function EdgeSlider({
         value={Math.min(max, Math.max(min, value))}
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full"
-        style={{ accentColor: CV_GREEN_SELECTED }}
+        style={{ accentColor: 'var(--cv-selected)' }}
       />
     </div>
   );

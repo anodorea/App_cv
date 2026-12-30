@@ -20,7 +20,6 @@ import {
 import { formatDateIt, isValidIsoDate } from '../../data/schedule/dateUtils.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import { CvCompactTopBar, CvSegmentedTabs } from '../components/CvComponents.tsx';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 type GearTab = 'CHECKLIST' | 'DPI';
 
@@ -150,11 +149,11 @@ export function GearTrackerScreen({
 
               <div
                 className="w-full h-2 rounded-full overflow-hidden"
-                style={{ backgroundColor: `color-mix(in srgb, ${CV_GREEN_SELECTED} 16%, transparent)` }}
+                style={{ backgroundColor: 'color-mix(in srgb, var(--cv-selected) 16%, transparent)' }}
               >
                 <div
                   className="h-full rounded-full transition-all"
-                  style={{ width: `${progress * 100}%`, backgroundColor: CV_GREEN_SELECTED }}
+                  style={{ width: `${progress * 100}%`, backgroundColor: 'var(--cv-selected)' }}
                 />
               </div>
 
@@ -235,7 +234,7 @@ export function GearTrackerScreen({
                         className="flex-1 flex items-center gap-2.5 text-left"
                       >
                         {item.checked ? (
-                          <CheckCircle2 size={20} style={{ color: CV_GREEN_SELECTED }} />
+                          <CheckCircle2 size={20} style={{ color: 'var(--cv-selected)' }} />
                         ) : (
                           <Circle size={20} style={{ color: 'var(--cv-on-surface-variant)' }} />
                         )}
@@ -362,7 +361,7 @@ export function GearTrackerScreen({
                 ? '#C62828'
                 : isNear || item.needsMaintenance
                   ? '#F9A825'
-                  : CV_GREEN_SELECTED;
+                  : 'var(--cv-selected)';
               const linkedLabels = linkedChecklistByDpiId.get(item.id) ?? [];
 
               return (
@@ -391,7 +390,7 @@ export function GearTrackerScreen({
                           style={{
                             backgroundColor: item.needsMaintenance
                               ? '#F9A825'
-                              : `color-mix(in srgb, ${CV_GREEN_SELECTED} 16%, transparent)`,
+                              : 'color-mix(in srgb, var(--cv-selected) 16%, transparent)',
                             color: item.needsMaintenance ? '#1A1400' : 'var(--cv-primary)',
                           }}
                         >
@@ -476,8 +475,11 @@ export function GearTrackerScreen({
                     <button
                       type="button"
                       onClick={() => onIncrementDpiWash(item.id)}
-                      className="flex-1 py-2 rounded-xl text-xs font-bold text-white"
-                      style={{ backgroundColor: CV_GREEN_SELECTED }}
+                      className="flex-1 py-2 rounded-xl text-xs font-bold"
+                      style={{
+                        backgroundColor: 'var(--cv-selected)',
+                        color: 'var(--cv-on-selected)',
+                      }}
                     >
                       {mType.actionButtonLabel}
                     </button>
@@ -546,7 +548,10 @@ export function GearTrackerScreen({
                   onResetChecklist(true);
                 }}
                 className="px-3 py-2 rounded-xl text-xs font-bold"
-                style={{ backgroundColor: CV_GREEN_SELECTED, color: '#FFFFFF' }}
+                style={{
+                  backgroundColor: 'var(--cv-selected)',
+                  color: 'var(--cv-on-selected)',
+                }}
               >
                 Azzera e segna
               </button>
@@ -683,8 +688,8 @@ function ChecklistItemDialog({
                     }
                     className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border"
                     style={{
-                      backgroundColor: active ? CV_GREEN_SELECTED : 'var(--cv-surface-variant)',
-                      color: active ? '#FFFFFF' : 'var(--cv-on-surface)',
+                      backgroundColor: active ? 'var(--cv-selected)' : 'var(--cv-surface-variant)',
+                      color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface)',
                       borderColor: 'var(--cv-border)',
                     }}
                   >
@@ -710,7 +715,10 @@ function ChecklistItemDialog({
             disabled={!label.trim()}
             onClick={() => onConfirm(label.trim(), linkedIds)}
             className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
-            style={{ backgroundColor: CV_GREEN_SELECTED, color: '#FFFFFF' }}
+            style={{
+              backgroundColor: 'var(--cv-selected)',
+              color: 'var(--cv-on-selected)',
+            }}
           >
             Salva
           </button>
@@ -808,8 +816,8 @@ function DpiItemDialog({
                   onClick={() => setMaintenanceType(t.code)}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold border"
                   style={{
-                    backgroundColor: active ? CV_GREEN_SELECTED : 'var(--cv-surface-variant)',
-                    color: active ? '#FFFFFF' : 'var(--cv-on-surface)',
+                    backgroundColor: active ? 'var(--cv-selected)' : 'var(--cv-surface-variant)',
+                    color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface)',
                     borderColor: 'var(--cv-border)',
                   }}
                 >
@@ -860,7 +868,8 @@ function DpiItemDialog({
               type="checkbox"
               checked={addToChecklist}
               onChange={(e) => setAddToChecklist(e.target.checked)}
-              className="w-4 h-4 accent-[#047857]"
+              className="w-4 h-4"
+              style={{ accentColor: 'var(--cv-selected)' }}
             />
           </label>
         )}
@@ -898,7 +907,10 @@ function DpiItemDialog({
               });
             }}
             className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
-            style={{ backgroundColor: CV_GREEN_SELECTED, color: '#FFFFFF' }}
+            style={{
+              backgroundColor: 'var(--cv-selected)',
+              color: 'var(--cv-on-selected)',
+            }}
           >
             Salva
           </button>

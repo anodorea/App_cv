@@ -36,6 +36,7 @@ import {
   squadNumberForAnchor,
   normalizeSquadNumber,
 } from '../schedule/shiftScheduleEngine.ts';
+import { DEFAULT_ORGANIZATION_NAME } from '../theme/orgTheme.ts';
 
 export interface StationBackup {
   stationCode: string;
@@ -98,6 +99,7 @@ export interface BackupPayload {
   showEarlyArrival: boolean;
   defaultRole: string;
   userName: string;
+  organizationName?: string;
   squadNumber: number;
   themeMode: string;
   preShiftNotifyEnabled: boolean;
@@ -141,6 +143,7 @@ export function buildBackupPayload(params: {
     showEarlyArrival: settings.showEarlyArrival,
     defaultRole: settings.defaultRole,
     userName: settings.userName,
+    organizationName: settings.organizationName,
     squadNumber: settings.squadNumber,
     themeMode: settings.themeMode,
     preShiftNotifyEnabled: settings.preShiftNotifyEnabled,
@@ -414,6 +417,7 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
     showEarlyArrival: asBoolean(obj.showEarlyArrival, true),
     defaultRole: volontarioRoleFromCode(asString(obj.defaultRole, 'MILITE')).code,
     userName: asString(obj.userName),
+    organizationName: asString(obj.organizationName).trim() || DEFAULT_ORGANIZATION_NAME,
     squadNumber: hasExplicitSquad ? Math.trunc(obj.squadNumber as number) : 0,
     themeMode: asString(obj.themeMode, 'DARK'),
     preShiftNotifyEnabled: asBoolean(obj.preShiftNotifyEnabled, false),
@@ -471,6 +475,7 @@ export function payloadToAppModels(
     defaultRole: volontarioRoleFromCode(payload.defaultRole).code,
     themeMode: restoredTheme,
     userName: payload.userName.trim(),
+    organizationName: (payload.organizationName ?? '').trim() || DEFAULT_ORGANIZATION_NAME,
     squadNumber: squad,
     onboardingCompleted: true,
     preShiftNotifyEnabled: payload.preShiftNotifyEnabled,

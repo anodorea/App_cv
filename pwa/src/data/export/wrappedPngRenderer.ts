@@ -8,6 +8,7 @@ import {
   tppProgressFraction,
   tppRemainingMinutes,
 } from '../stats/statsEngine.ts';
+import { getOrgWrappedPalette, resolveOrgAccent } from '../theme/orgTheme.ts';
 import type { ReportExportData } from './reportExportModels.ts';
 
 const BASE_WIDTH = 1080;
@@ -16,57 +17,6 @@ const CONTENT_W = BASE_WIDTH - MARGIN_X * 2;
 const CARD_GAP = 22;
 const BOTTOM_PADDING = 52;
 const FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
-
-interface WrappedPalette {
-  bgTop: string;
-  bgBottom: string;
-  glowPrimary: string;
-  glowSecondary: string;
-  cardBg: string;
-  cardStroke: string;
-  heroStart: string;
-  heroEnd: string;
-  textPrimary: string;
-  textSecondary: string;
-  accentGreen: string;
-  pillBg: string;
-  pillText: string;
-  trackBg: string;
-}
-
-const DARK_PALETTE: WrappedPalette = {
-  bgTop: 'rgb(10, 22, 16)',
-  bgBottom: 'rgb(16, 20, 18)',
-  glowPrimary: 'rgba(4, 120, 87, 0.28)',
-  glowSecondary: 'rgba(27, 110, 58, 0.18)',
-  cardBg: 'rgb(25, 34, 29)',
-  cardStroke: 'rgba(122, 216, 150, 0.19)',
-  heroStart: 'rgb(4, 120, 87)',
-  heroEnd: 'rgb(22, 92, 54)',
-  textPrimary: 'rgb(241, 245, 242)',
-  textSecondary: 'rgb(163, 178, 168)',
-  accentGreen: 'rgb(122, 216, 150)',
-  pillBg: 'rgb(30, 54, 41)',
-  pillText: 'rgb(174, 236, 194)',
-  trackBg: 'rgb(42, 54, 47)',
-};
-
-const LIGHT_PALETTE: WrappedPalette = {
-  bgTop: 'rgb(241, 248, 244)',
-  bgBottom: 'rgb(248, 250, 249)',
-  glowPrimary: 'rgba(4, 120, 87, 0.16)',
-  glowSecondary: 'rgba(91, 155, 213, 0.12)',
-  cardBg: '#FFFFFF',
-  cardStroke: 'rgba(27, 110, 58, 0.16)',
-  heroStart: 'rgb(4, 120, 87)',
-  heroEnd: 'rgb(27, 110, 58)',
-  textPrimary: 'rgb(22, 29, 25)',
-  textSecondary: 'rgb(86, 102, 92)',
-  accentGreen: 'rgb(27, 110, 58)',
-  pillBg: 'rgb(215, 243, 223)',
-  pillText: 'rgb(7, 41, 20)',
-  trackBg: 'rgb(224, 233, 227)',
-};
 
 const COLOR_BASE_BLUE = 'rgb(91, 155, 213)';
 const COLOR_AVANZATA_RED = 'rgb(220, 90, 86)';
@@ -224,7 +174,7 @@ function renderWrappedCanvas(data: ReportExportData, isDark: boolean): HTMLCanva
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D non disponibile.');
 
-    const pal = isDark ? DARK_PALETTE : LIGHT_PALETTE;
+    const pal = getOrgWrappedPalette(resolveOrgAccent(data.organizationName), isDark);
 
   const bgGrad = ctx.createLinearGradient(0, 0, 0, totalHeight);
   bgGrad.addColorStop(0, pal.bgTop);

@@ -1,7 +1,6 @@
 import { ShieldAlert, X } from 'lucide-react';
 import type { BackupReminderMeta } from '../../data/models.ts';
 import { addDays, diffDays, isValidIsoDate, type IsoDate } from '../../data/schedule/dateUtils.ts';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 const SNOOZE_UNTIL_KEY = 'cv_diario_backup_snooze_until';
 const SNOOZE_DAYS = 7;
@@ -74,8 +73,11 @@ export function BackupReminderBanner({
           <button
             type="button"
             onClick={onDownloadNow}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
-            style={{ backgroundColor: CV_GREEN_SELECTED }}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold"
+            style={{
+              backgroundColor: 'var(--cv-selected)',
+              color: 'var(--cv-on-selected)',
+            }}
           >
             Scarica .json
           </button>

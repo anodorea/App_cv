@@ -139,6 +139,7 @@ export interface ReportExportData {
   periodLabel: string;
   fileSlug: string;
   volunteerName: string;
+  organizationName: string;
   squadNumber: number;
   role: VolontarioRoleInfo;
   generatedDateIso: IsoDate;
@@ -704,6 +705,7 @@ export function buildReportExportData(params: {
     periodLabel,
     fileSlug,
     volunteerName: params.settings.userName.trim(),
+    organizationName: params.settings.organizationName,
     squadNumber: params.settings.squadNumber,
     role,
     generatedDateIso: todayIso,

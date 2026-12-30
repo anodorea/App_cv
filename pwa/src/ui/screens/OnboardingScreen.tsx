@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { ShieldAlert } from 'lucide-react';
 import { MAX_BACKUP_JSON_CHARS } from '../../data/backup/backupManager.ts';
 import {
   VOLONTARIO_ROLES,
   volontarioRoleFromCode,
   type VolontarioRoleCode,
 } from '../../data/catalog/cvTorinoCatalog.ts';
+import { applyAccentToDom } from '../../data/db/cvRepository.ts';
 import { formatDateIt, todayIsoDate, type IsoDate } from '../../data/schedule/dateUtils.ts';
 import {
   ALL_SQUADS,
@@ -13,29 +14,48 @@ import {
   squadShortLabel,
   upcomingScheduledShifts,
 } from '../../data/schedule/shiftScheduleEngine.ts';
+import {
+  DEFAULT_ORGANIZATION_NAME,
+  ORG_PRESETS,
+  resolveOrgAccent,
+} from '../../data/theme/orgTheme.ts';
 import { clearBackupReminderSnooze } from '../components/BackupReminderBanner.tsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export function OnboardingScreen({
   todayIso,
+  isDarkTheme,
   onComplete,
   onImportBackup,
   onImportedSuccess,
 }: {
   todayIso?: IsoDate;
+  isDarkTheme: boolean;
   onComplete: (
     userName: string,
     squadNumber: number,
-    defaultRole: VolontarioRoleCode
+    defaultRole: VolontarioRoleCode,
+    organizationName: string
   ) => Promise<void>;
   onImportBackup: (rawJson: string) => Promise<number>;
   onImportedSuccess: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
   const [userName, setUserName] = useState('');
+  const [orgName, setOrgName] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<VolontarioRoleCode>('MILITE');
   const [selectedSquad, setSelectedSquad] = useState<number>(DEFAULT_SQUAD_NUMBER);
   const [importError, setImportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const effectiveOrgName = orgName.trim() || DEFAULT_ORGANIZATION_NAME;
+  const liveAccent = resolveOrgAccent(effectiveOrgName);
+
+  useEffect(() => {
+    applyAccentToDom(liveAccent, isDarkTheme, false);
+  }, [liveAccent, isDarkTheme]);
 
   const activeRole = volontarioRoleFromCode(selectedRole);
   const effectiveToday = todayIso ?? todayIsoDate();
@@ -46,10 +66,16 @@ export function OnboardingScreen({
 
   const handleComplete = async () => {
     if (busy) return;
+    if (!userName.trim()) {
+      setNameError('Inserisci il tuo nome per continuare.');
+      nameInputRef.current?.focus();
+      return;
+    }
+    setNameError(null);
     setImportError(null);
     setBusy(true);
     try {
-      await onComplete(userName, selectedSquad, selectedRole);
+      await onComplete(userName, selectedSquad, selectedRole, effectiveOrgName);
     } catch (err) {
       setImportError(
         err instanceof Error ? err.message : 'Errore nel salvataggio della configurazione.'
@@ -86,12 +112,12 @@ export function OnboardingScreen({
     >
       <header className="space-y-1.5">
         <p className="text-sm font-semibold" style={{ color: 'var(--cv-primary)' }}>
-          Croce Verde Torino
+          {effectiveOrgName}
         </p>
         <h1 className="text-2xl font-bold tracking-tight">Configurazione iniziale</h1>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
-          Imposta nome, ruolo e squadra oppure importa un backup (.json). I dati restano salvati
-          in locale sul dispositivo.
+          Imposta nome, ente, ruolo e squadra oppure importa un backup (.json). I dati restano
+          salvati in locale sul dispositivo.
         </p>
       </header>
 
@@ -102,26 +128,102 @@ export function OnboardingScreen({
         <h2 className="text-base font-semibold">Nuova configurazione</h2>
 
         <div className="space-y-1">
-          <label
-            htmlFor="onboarding-name"
-            className="text-xs font-semibold block"
-            style={{ color: 'var(--cv-on-surface-variant)' }}
-          >
-            Nome
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="onboarding-name"
+              className="text-xs font-semibold block"
+              style={{ color: 'var(--cv-on-surface-variant)' }}
+            >
+              Nome
+            </label>
+            <span className="text-[11px] font-medium" style={{ color: 'var(--cv-primary)' }}>
+              Obbligatorio
+            </span>
+          </div>
           <input
+            ref={nameInputRef}
             id="onboarding-name"
             type="text"
+            required
+            aria-invalid={nameError !== null}
             value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-            placeholder="Lascia vuoto per mostrare solo Ciao"
+            onChange={(e) => {
+              setUserName(e.target.value);
+              if (nameError && e.target.value.trim()) {
+                setNameError(null);
+              }
+            }}
+            placeholder="Il tuo nome"
             className="w-full px-3.5 py-2.5 rounded-xl border outline-none text-[16px]"
             style={{
               backgroundColor: 'var(--cv-bg)',
-              borderColor: 'var(--cv-border)',
+              borderColor: nameError ? 'var(--cv-error)' : 'var(--cv-border)',
               color: 'var(--cv-on-surface)',
             }}
           />
+          {nameError && (
+            <p className="text-xs font-medium" style={{ color: 'var(--cv-error)' }}>
+              {nameError}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <div className="space-y-1">
+            <label
+              htmlFor="onboarding-org"
+              className="text-xs font-semibold block"
+              style={{ color: 'var(--cv-on-surface-variant)' }}
+            >
+              Ente / Associazione
+            </label>
+            <input
+              id="onboarding-org"
+              type="text"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              placeholder={DEFAULT_ORGANIZATION_NAME}
+              className="w-full px-3.5 py-2.5 rounded-xl border outline-none text-[16px]"
+              style={{
+                backgroundColor: 'var(--cv-bg)',
+                borderColor: 'var(--cv-border)',
+                color: 'var(--cv-on-surface)',
+              }}
+            />
+            <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
+              Se lasciato vuoto, rimane {DEFAULT_ORGANIZATION_NAME}. I colori dell&apos;app si
+              adattano all&apos;ente.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {ORG_PRESETS.map((preset) => {
+              const active =
+                effectiveOrgName.toLowerCase() === preset.label.toLowerCase();
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setOrgName(preset.label)}
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--cv-selected)' : 'var(--cv-surface-variant)',
+                    color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface)',
+                    borderColor: active ? 'var(--cv-selected)' : 'var(--cv-border)',
+                  }}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: preset.swatch,
+                      outline: active ? '1.5px solid rgba(255,255,255,0.85)' : 'none',
+                    }}
+                  />
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -195,6 +297,26 @@ export function OnboardingScreen({
               {n.kind === 'FESTIVA_DIURNA' ? ' • Festivo diurno' : ''}
             </p>
           ))}
+        </div>
+
+        <div
+          className="rounded-xl p-3 border flex items-start gap-2.5"
+          style={{
+            backgroundColor: 'rgba(249, 168, 37, 0.12)',
+            borderColor: 'rgba(249, 168, 37, 0.42)',
+          }}
+        >
+          <ShieldAlert size={17} style={{ color: '#F9A825' }} className="shrink-0 mt-0.5" />
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-xs font-bold">Backup manuale</p>
+            <p className="text-[11px] leading-snug" style={{ color: 'var(--cv-on-surface-variant)' }}>
+              I dati restano salvati solo nella memoria del browser su questo dispositivo (nessun
+              cloud o account). Se svuoti i dati del browser, rimuovi l&apos;app o cambi
+              dispositivo potresti perderli: esporta ogni tanto il file .json da{' '}
+              <strong>Impostazioni → Scarica profilo</strong> e conservalo al sicuro (es. Drive,
+              iCloud o file locali).
+            </p>
+          </div>
         </div>
 
         <button

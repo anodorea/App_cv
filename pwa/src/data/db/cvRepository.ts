@@ -46,9 +46,17 @@ import {
   DEFAULT_SQUAD_NUMBER,
   normalizeSquadNumber,
 } from '../schedule/shiftScheduleEngine.ts';
+import {
+  DEFAULT_ORGANIZATION_NAME,
+  normalizeOrgAccentKey,
+  ORG_META_THEME_COLORS,
+  resolveOrgAccent,
+  type OrgAccentKey,
+} from '../theme/orgTheme.ts';
 import { db } from './cvDatabase.ts';
 
 export const THEME_LOCAL_STORAGE_KEY = 'cv_diario_theme_mode';
+export const ACCENT_LOCAL_STORAGE_KEY = 'cv_diario_accent';
 export const DEFAULT_EXPIRY_LEAD_DAYS = 30;
 
 export function defaultAppSettings(): AppSettings {
@@ -58,6 +66,7 @@ export function defaultAppSettings(): AppSettings {
     defaultRole: 'MILITE',
     themeMode: 'DARK',
     userName: '',
+    organizationName: DEFAULT_ORGANIZATION_NAME,
     squadNumber: DEFAULT_SQUAD_NUMBER,
     onboardingCompleted: false,
     preShiftNotifyEnabled: false,
@@ -78,7 +87,33 @@ export function defaultBackupReminderMeta(): BackupReminderMeta {
   };
 }
 
-export function syncThemeToLocalStorage(mode: AppThemeMode): void {
+export function applyAccentToDom(
+  accent: OrgAccentKey,
+  isDark?: boolean,
+  persist: boolean = false
+): void {
+  try {
+    const safeAccent = normalizeOrgAccentKey(accent);
+    if (persist && typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(ACCENT_LOCAL_STORAGE_KEY, safeAccent);
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-accent', safeAccent);
+      const effectiveDark =
+        isDark !== undefined
+          ? isDark
+          : document.documentElement.getAttribute('data-theme') !== 'light';
+      const meta = document.getElementById('theme-color-meta');
+      if (meta) {
+        const pair = ORG_META_THEME_COLORS[safeAccent];
+        meta.setAttribute('content', effectiveDark ? pair.dark : pair.light);
+      }
+    }
+  } catch {
+  }
+}
+
+export function syncThemeToLocalStorage(mode: AppThemeMode, organizationName?: string): void {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(THEME_LOCAL_STORAGE_KEY, mode);
@@ -89,10 +124,12 @@ export function syncThemeToLocalStorage(mode: AppThemeMode): void {
           ? window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true
           : mode !== 'LIGHT';
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-      const meta = document.getElementById('theme-color-meta');
-      if (meta) {
-        meta.setAttribute('content', isDark ? '#111412' : '#F7F9F7');
-      }
+      const currentAttr = document.documentElement.getAttribute('data-accent');
+      const accent: OrgAccentKey =
+        organizationName !== undefined
+          ? resolveOrgAccent(organizationName)
+          : normalizeOrgAccentKey(currentAttr);
+      applyAccentToDom(accent, isDark, organizationName !== undefined);
     }
   } catch {
   }
@@ -116,12 +153,16 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
   const rawTppStart = typeof raw.tppStartDateIso === 'string' ? raw.tppStartDateIso.trim() : '';
   const tppStartDateIso = rawTppStart && isValidIsoDate(rawTppStart) ? rawTppStart : '';
 
+  const rawOrg = typeof raw.organizationName === 'string' ? raw.organizationName.trim() : '';
+  const organizationName = rawOrg || DEFAULT_ORGANIZATION_NAME;
+
   return {
     anchorDateIso,
     showEarlyArrival: typeof raw.showEarlyArrival === 'boolean' ? raw.showEarlyArrival : true,
     defaultRole,
     themeMode,
     userName: typeof raw.userName === 'string' ? raw.userName.trim() : '',
+    organizationName,
     squadNumber,
     onboardingCompleted: Boolean(raw.onboardingCompleted),
     preShiftNotifyEnabled: Boolean(raw.preShiftNotifyEnabled),
@@ -158,7 +199,7 @@ export async function getSettings(): Promise<AppSettings> {
 export async function saveSettings(next: AppSettings): Promise<AppSettings> {
   const normalized = normalizeSettings(next);
   await db.meta.put({ key: 'settings', value: normalized });
-  syncThemeToLocalStorage(normalized.themeMode);
+  syncThemeToLocalStorage(normalized.themeMode, normalized.organizationName);
   return normalized;
 }
 
@@ -169,7 +210,7 @@ export async function patchSettings(partial: Partial<AppSettings>): Promise<AppS
     await db.meta.put({ key: 'settings', value: next });
     return next;
   });
-  syncThemeToLocalStorage(normalized.themeMode);
+  syncThemeToLocalStorage(normalized.themeMode, normalized.organizationName);
   return normalized;
 }
 
@@ -685,6 +726,11 @@ export async function updateUserName(name: string): Promise<AppSettings> {
   return patchSettings({ userName: name.trim() });
 }
 
+export async function updateOrganizationName(name: string): Promise<AppSettings> {
+  const clean = name.trim() || DEFAULT_ORGANIZATION_NAME;
+  return patchSettings({ organizationName: clean });
+}
+
 export async function updateProfilePhotoDataUrl(dataUrl: string): Promise<AppSettings> {
   const clean = dataUrl.startsWith('data:image/') ? dataUrl : '';
   return patchSettings({ profilePhotoDataUrl: clean });
@@ -713,12 +759,15 @@ export async function updateTppConfig(extraHours: number, startDateIso: string):
 export async function completeOnboarding(
   userName: string,
   squadNumber: number,
-  defaultRole: VolontarioRoleCode = 'MILITE'
+  defaultRole: VolontarioRoleCode = 'MILITE',
+  organizationName: string = DEFAULT_ORGANIZATION_NAME
 ): Promise<AppSettings> {
   const normalized = normalizeSquadNumber(squadNumber);
   const role = volontarioRoleFromCode(defaultRole).code;
+  const cleanOrg = organizationName.trim() || DEFAULT_ORGANIZATION_NAME;
   return patchSettings({
     userName: userName.trim(),
+    organizationName: cleanOrg,
     squadNumber: normalized,
     anchorDateIso: anchorDateForSquad(normalized),
     defaultRole: role,
@@ -841,6 +890,6 @@ export async function replaceAllFromBackup(params: {
     }
   );
 
-  syncThemeToLocalStorage(restoredSettings.themeMode);
+  syncThemeToLocalStorage(restoredSettings.themeMode, restoredSettings.organizationName);
   return params.shifts.length;
 }

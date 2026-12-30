@@ -306,6 +306,7 @@ export interface AppSettings {
   defaultRole: string;
   themeMode: AppThemeMode;
   userName: string;
+  organizationName: string;
   squadNumber: number;
   onboardingCompleted: boolean;
   preShiftNotifyEnabled: boolean;

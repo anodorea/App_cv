@@ -45,7 +45,6 @@ import {
   COLOR_GRAY_SHIFT,
   COLOR_GRAY_SHIFT_DARK,
   COLOR_SECONDARI_GREEN,
-  CV_GREEN_SELECTED,
   serviceBucketColor,
   severityColors,
   vehicleColorFromCode,
@@ -290,7 +289,7 @@ export function HomeScreen({
       >
         <div
           className="h-full rounded-full transition-all"
-          style={{ width: `${tppFrac * 100}%`, backgroundColor: CV_GREEN_SELECTED }}
+          style={{ width: `${tppFrac * 100}%`, backgroundColor: 'var(--cv-selected)' }}
         />
       </div>
       <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
@@ -304,7 +303,7 @@ export function HomeScreen({
       <header className="flex items-center justify-between gap-2 pt-1">
         <div>
           <p className="text-xs font-semibold" style={{ color: 'var(--cv-primary)' }}>
-            Croce Verde Torino
+            {settings.organizationName}
           </p>
           <h1 className="text-2xl font-bold tracking-tight">{greeting}</h1>
         </div>

@@ -6,6 +6,7 @@ import {
   type VolontarioRoleCode,
 } from '../../data/catalog/cvTorinoCatalog.ts';
 import {
+  updateOrganizationName,
   updateProfilePhotoDataUrl,
   updateSquadNumber,
   updateTppConfig,
@@ -24,9 +25,9 @@ import {
   tppProgressFraction,
   tppRemainingMinutes,
 } from '../../data/stats/statsEngine.ts';
+import { DEFAULT_ORGANIZATION_NAME, ORG_PRESETS } from '../../data/theme/orgTheme.ts';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import { CvCompactTopBar } from '../components/CvComponents.tsx';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 export function ProfileScreen({
   settings,
@@ -45,6 +46,8 @@ export function ProfileScreen({
   const avatarCameraRef = useRef<HTMLInputElement | null>(null);
   const nameSaveTimerRef = useRef<number | null>(null);
   const latestNameRef = useRef(settings.userName);
+  const orgSaveTimerRef = useRef<number | null>(null);
+  const latestOrgRef = useRef(settings.organizationName);
 
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [avatarFeedback, setAvatarFeedback] = useState<string | null>(null);
@@ -52,6 +55,9 @@ export function ProfileScreen({
 
   const [nameDraft, setNameDraft] = useState(settings.userName);
   const [nameFocused, setNameFocused] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [orgDraft, setOrgDraft] = useState(settings.organizationName);
+  const [orgFocused, setOrgFocused] = useState(false);
   const [tppExtraDraft, setTppExtraDraft] = useState(String(settings.tppExtraHours));
   const [tppStartDraft, setTppStartDraft] = useState(settings.tppStartDateIso);
   const [tppStartFocused, setTppStartFocused] = useState(false);
@@ -66,7 +72,14 @@ export function ProfileScreen({
       if (nameSaveTimerRef.current !== null) {
         window.clearTimeout(nameSaveTimerRef.current);
         nameSaveTimerRef.current = null;
-        void updateUserName(latestNameRef.current);
+        if (latestNameRef.current.trim()) {
+          void updateUserName(latestNameRef.current);
+        }
+      }
+      if (orgSaveTimerRef.current !== null) {
+        window.clearTimeout(orgSaveTimerRef.current);
+        orgSaveTimerRef.current = null;
+        void updateOrganizationName(latestOrgRef.current);
       }
     };
   }, []);
@@ -77,6 +90,13 @@ export function ProfileScreen({
       latestNameRef.current = settings.userName;
     }
   }, [settings.userName, nameFocused]);
+
+  useEffect(() => {
+    if (!orgFocused) {
+      setOrgDraft(settings.organizationName);
+      latestOrgRef.current = settings.organizationName;
+    }
+  }, [settings.organizationName, orgFocused]);
 
   useEffect(() => {
     if (!tppBoxFocused) {
@@ -188,9 +208,10 @@ export function ProfileScreen({
               )}
             </div>
             <span
-              className="absolute bottom-0 right-0 w-7 h-7 rounded-full flex items-center justify-center text-white border-2"
+              className="absolute bottom-0 right-0 w-7 h-7 rounded-full flex items-center justify-center border-2"
               style={{
-                backgroundColor: CV_GREEN_SELECTED,
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
                 borderColor: 'var(--cv-bg)',
               }}
             >
@@ -226,6 +247,7 @@ export function ProfileScreen({
             <input
               type="text"
               value={nameDraft}
+              aria-invalid={nameError !== null}
               onFocus={() => setNameFocused(true)}
               onBlur={() => {
                 setNameFocused(false);
@@ -234,6 +256,15 @@ export function ProfileScreen({
                   nameSaveTimerRef.current = null;
                 }
                 const trimmed = nameDraft.trim();
+                if (!trimmed) {
+                  if (settings.userName.trim()) {
+                    setNameDraft(settings.userName);
+                    latestNameRef.current = settings.userName;
+                  }
+                  setNameError('Il nome è obbligatorio');
+                  return;
+                }
+                setNameError(null);
                 latestNameRef.current = trimmed;
                 setNameDraft(trimmed);
                 void updateUserName(trimmed);
@@ -244,7 +275,13 @@ export function ProfileScreen({
                 setNameDraft(nextVal);
                 if (nameSaveTimerRef.current !== null) {
                   window.clearTimeout(nameSaveTimerRef.current);
+                  nameSaveTimerRef.current = null;
                 }
+                if (!nextVal.trim()) {
+                  setNameError('Il nome è obbligatorio');
+                  return;
+                }
+                setNameError(null);
                 nameSaveTimerRef.current = window.setTimeout(() => {
                   nameSaveTimerRef.current = null;
                   void updateUserName(nextVal);
@@ -252,8 +289,90 @@ export function ProfileScreen({
               }}
               placeholder="Il tuo nome"
               className="w-full px-3 py-2 rounded-xl border text-[16px]"
-              style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
+              style={{
+                backgroundColor: 'var(--cv-bg)',
+                borderColor: nameError ? 'var(--cv-error)' : 'var(--cv-border)',
+              }}
             />
+            {nameError && (
+              <p className="text-[11px] font-medium mt-1" style={{ color: 'var(--cv-error)' }}>
+                {nameError}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div>
+              <label className="text-[11px] font-medium block mb-1">Ente / Associazione</label>
+              <input
+                type="text"
+                value={orgDraft}
+                onFocus={() => setOrgFocused(true)}
+                onBlur={() => {
+                  setOrgFocused(false);
+                  if (orgSaveTimerRef.current !== null) {
+                    window.clearTimeout(orgSaveTimerRef.current);
+                    orgSaveTimerRef.current = null;
+                  }
+                  const clean = orgDraft.trim() || DEFAULT_ORGANIZATION_NAME;
+                  latestOrgRef.current = clean;
+                  setOrgDraft(clean);
+                  void updateOrganizationName(clean);
+                }}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  latestOrgRef.current = nextVal;
+                  setOrgDraft(nextVal);
+                  if (orgSaveTimerRef.current !== null) {
+                    window.clearTimeout(orgSaveTimerRef.current);
+                  }
+                  orgSaveTimerRef.current = window.setTimeout(() => {
+                    orgSaveTimerRef.current = null;
+                    void updateOrganizationName(nextVal);
+                  }, 300);
+                }}
+                placeholder={DEFAULT_ORGANIZATION_NAME}
+                className="w-full px-3 py-2 rounded-xl border text-[16px]"
+                style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {ORG_PRESETS.map((preset) => {
+                const effectiveOrg = orgDraft.trim() || DEFAULT_ORGANIZATION_NAME;
+                const active = effectiveOrg.toLowerCase() === preset.label.toLowerCase();
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      if (orgSaveTimerRef.current !== null) {
+                        window.clearTimeout(orgSaveTimerRef.current);
+                        orgSaveTimerRef.current = null;
+                      }
+                      latestOrgRef.current = preset.label;
+                      setOrgDraft(preset.label);
+                      void updateOrganizationName(preset.label);
+                    }}
+                    className="px-2.5 py-1 rounded-xl text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--cv-selected)' : 'var(--cv-surface-variant)',
+                      color: active ? 'var(--cv-on-selected)' : 'var(--cv-on-surface)',
+                      borderColor: active ? 'var(--cv-selected)' : 'var(--cv-border)',
+                    }}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: preset.swatch,
+                        outline: active ? '1.5px solid rgba(255,255,255,0.85)' : 'none',
+                      }}
+                    />
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -325,7 +444,7 @@ export function ProfileScreen({
               >
                 <div
                   className="h-full rounded-full transition-all"
-                  style={{ width: `${tppFrac * 100}%`, backgroundColor: CV_GREEN_SELECTED }}
+                  style={{ width: `${tppFrac * 100}%`, backgroundColor: 'var(--cv-selected)' }}
                 />
               </div>
 
@@ -394,8 +513,11 @@ export function ProfileScreen({
               <button
                 type="button"
                 onClick={onOpenTpp}
-                className="w-full py-2 rounded-xl text-xs font-bold text-white"
-                style={{ backgroundColor: CV_GREEN_SELECTED }}
+                className="w-full py-2 rounded-xl text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--cv-selected)',
+                  color: 'var(--cv-on-selected)',
+                }}
               >
                 Apri scheda TPP
               </button>

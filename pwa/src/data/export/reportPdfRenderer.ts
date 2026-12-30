@@ -13,6 +13,7 @@ import {
   tppAreaTupleLabel,
   tppGradeFromScore,
 } from '../tpp/tppEvaluation.ts';
+import { getOrgPdfPalette, resolveOrgAccent } from '../theme/orgTheme.ts';
 import type { ReportExportData } from './reportExportModels.ts';
 
 const PAGE_W = 210;
@@ -21,14 +22,8 @@ const CONTENT_W = PAGE_W - MARGIN_X * 2;
 const TOP_Y = 18;
 const BOTTOM_Y = 278;
 
-const COLOR_PRIMARY: [number, number, number] = [27, 110, 58];
-const COLOR_EMERALD: [number, number, number] = [4, 120, 87];
 const COLOR_DARK: [number, number, number] = [25, 28, 26];
 const COLOR_MUTED: [number, number, number] = [92, 105, 96];
-const COLOR_LIGHT_BG: [number, number, number] = [243, 247, 244];
-const COLOR_STRIPE_BG: [number, number, number] = [248, 250, 249];
-const COLOR_BORDER: [number, number, number] = [214, 224, 217];
-const COLOR_HEAD_BG: [number, number, number] = [225, 240, 230];
 
 const WIN_ANSI_EXTRAS = new Set<number>([
   0x0152, 0x0153, 0x0160, 0x0161, 0x0178, 0x017d, 0x017e, 0x0192, 0x02c6, 0x02dc,
@@ -101,6 +96,14 @@ function buildVolunteerMetaLine(data: ReportExportData): string {
 }
 
 function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
+  const {
+    primary: COLOR_PRIMARY,
+    emerald: COLOR_EMERALD,
+    lightBg: COLOR_LIGHT_BG,
+    stripeBg: COLOR_STRIPE_BG,
+    border: COLOR_BORDER,
+    headBg: COLOR_HEAD_BG,
+  } = getOrgPdfPalette(resolveOrgAccent(data.organizationName));
   let y = 13;
 
   const drawContinuationHeader = () => {
@@ -671,18 +674,19 @@ export function renderReportPdfBlob(data: ReportExportData): Blob {
   };
 
   const drawSectionTitle = (title: string) => {
+    const orgPalette = getOrgPdfPalette(resolveOrgAccent(data.organizationName));
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     const lines = doc.splitTextToSize(sanitizePdfText(title), CONTENT_W) as string[];
     const titleH = lines.length * 4.8 + 8;
     ensureSpace(Math.max(22, titleH));
-    doc.setTextColor(27, 110, 58);
+    doc.setTextColor(...orgPalette.primary);
     for (const line of lines) {
       doc.text(line, MARGIN_X, y);
       y += 4.8;
     }
     y -= 2.8;
-    doc.setDrawColor(215, 225, 219);
+    doc.setDrawColor(...orgPalette.border);
     doc.setLineWidth(0.3);
     doc.line(MARGIN_X, y, MARGIN_X + CONTENT_W, y);
     y += 5.5;

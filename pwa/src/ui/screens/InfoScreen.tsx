@@ -1,7 +1,7 @@
 import { BadgeCheck, Gavel, Info, Lock, ShieldCheck } from 'lucide-react';
 import { formatDateIt } from '../../data/schedule/dateUtils.ts';
+import { DEFAULT_ORGANIZATION_NAME } from '../../data/theme/orgTheme.ts';
 import { CvCompactTopBar } from '../components/CvComponents.tsx';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 function detectPlatformLabel(): string {
   if (typeof navigator === 'undefined') return 'Web';
@@ -26,7 +26,17 @@ function detectStandaloneMode(): string {
   return isMediaStandalone || isIosStandalone ? 'App installata (standalone)' : 'Browser web';
 }
 
-export function InfoScreen({ onBack }: { onBack: () => void }) {
+export function InfoScreen({
+  organizationName,
+  onBack,
+}: {
+  organizationName?: string;
+  onBack: () => void;
+}) {
+  const appTitle =
+    organizationName && organizationName !== DEFAULT_ORGANIZATION_NAME
+      ? `Diario ${organizationName}`
+      : 'Diario CV Torino';
   const versionRows = [
     { label: 'Versione', value: `v${__APP_VERSION__} (${formatDateIt(__APP_BUILD_DATE__)})` },
     { label: 'Edizione', value: 'Web App (PWA)' },
@@ -79,10 +89,13 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--cv-border)' }}>
-            <h2 className="text-base font-bold">Diario CV Torino</h2>
+            <h2 className="text-base font-bold">{appTitle}</h2>
             <span
-              className="px-2 py-0.5 rounded-lg text-xs font-bold text-white shrink-0"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="px-2 py-0.5 rounded-lg text-xs font-bold shrink-0"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               v{__APP_VERSION__}
             </span>

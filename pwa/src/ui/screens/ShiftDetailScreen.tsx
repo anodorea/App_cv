@@ -70,7 +70,6 @@ import {
 import {
   COLOR_ASSISTENZA_VIOLET,
   COLOR_SECONDARI_GREEN,
-  CV_GREEN_SELECTED,
   returnOutcomeColors,
   severityColors,
   vehicleColorFromCode,
@@ -622,9 +621,9 @@ export function ShiftDetailScreen({
                     onClick={() => onToggleStationChecklist(st)}
                     className="px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5"
                     style={{
-                      backgroundColor: st.checklistDone ? CV_GREEN_SELECTED : 'transparent',
-                      borderColor: st.checklistDone ? CV_GREEN_SELECTED : 'var(--cv-border)',
-                      color: st.checklistDone ? '#FFFFFF' : 'var(--cv-on-surface)',
+                      backgroundColor: st.checklistDone ? 'var(--cv-selected)' : 'transparent',
+                      borderColor: st.checklistDone ? 'var(--cv-selected)' : 'var(--cv-border)',
+                      color: st.checklistDone ? 'var(--cv-on-selected)' : 'var(--cv-on-surface)',
                     }}
                   >
                     {st.checklistDone ? <CheckCircle2 size={14} /> : <Circle size={14} />}
@@ -641,8 +640,11 @@ export function ShiftDetailScreen({
                   <button
                     type="button"
                     onClick={onAddSecondaryTrip}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-white"
-                    style={{ backgroundColor: CV_GREEN_SELECTED }}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold"
+                    style={{
+                      backgroundColor: 'var(--cv-selected)',
+                      color: 'var(--cv-on-selected)',
+                    }}
                   >
                     + Secondario
                   </button>
@@ -673,8 +675,11 @@ export function ShiftDetailScreen({
                     <button
                       type="button"
                       onClick={onNewIntervention}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-white"
-                      style={{ backgroundColor: CV_GREEN_SELECTED }}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold"
+                      style={{
+                        backgroundColor: 'var(--cv-selected)',
+                        color: 'var(--cv-on-selected)',
+                      }}
                     >
                       + 118
                     </button>
@@ -758,8 +763,11 @@ export function ShiftDetailScreen({
                     <button
                       type="button"
                       onClick={() => setShowTppEditor(true)}
-                      className="px-3 py-2 rounded-xl text-xs font-bold text-white"
-                      style={{ backgroundColor: CV_GREEN_SELECTED }}
+                      className="px-3 py-2 rounded-xl text-xs font-bold"
+                      style={{
+                        backgroundColor: 'var(--cv-selected)',
+                        color: 'var(--cv-on-selected)',
+                      }}
                     >
                       {evalData ? 'Modifica' : 'Compila'}
                     </button>

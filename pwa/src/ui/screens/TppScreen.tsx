@@ -44,7 +44,7 @@ import {
   TppGradeBadge,
   TppSheetScannerModal,
 } from '../components/TppEvaluationComponents.tsx';
-import { CV_GREEN_SELECTED, vehicleColorFromCode } from '../themeColors.ts';
+import { vehicleColorFromCode } from '../themeColors.ts';
 
 export function TppScreen({
   allShifts,
@@ -133,7 +133,7 @@ export function TppScreen({
           >
             <div
               className="h-full rounded-full transition-all"
-              style={{ width: `${tppFrac * 100}%`, backgroundColor: CV_GREEN_SELECTED }}
+              style={{ width: `${tppFrac * 100}%`, backgroundColor: 'var(--cv-selected)' }}
             />
           </div>
 
@@ -146,8 +146,11 @@ export function TppScreen({
               type="button"
               disabled={tppShifts.length === 0}
               onClick={() => setShowScanner(true)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white disabled:opacity-45"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold disabled:opacity-45"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               <Camera size={15} />
               Scansiona scheda
@@ -486,8 +489,11 @@ function TppConfigModal({
             type="button"
             disabled={!valid || saving}
             onClick={() => void handleSave()}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-45"
-            style={{ backgroundColor: CV_GREEN_SELECTED }}
+            className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-45"
+            style={{
+              backgroundColor: 'var(--cv-selected)',
+              color: 'var(--cv-on-selected)',
+            }}
           >
             {saving ? 'Salvataggio...' : 'Salva'}
           </button>

@@ -26,13 +26,25 @@
               ? window.matchMedia &&
                 window.matchMedia('(prefers-color-scheme: dark)').matches
               : mode !== 'LIGHT';
+          var accent = localStorage.getItem('cv_diario_accent') || 'green';
+          var bgMap = {
+            green: ['#111412', '#F7F9F7'],
+            red: ['#151111', '#FAF7F7'],
+            blue: ['#101317', '#F6F8FB'],
+            amber: ['#15130F', '#FAF9F5'],
+            orange: ['#151210', '#FAF7F5'],
+            violet: ['#131116', '#F8F7FA'],
+          };
+          var pair = bgMap[accent] || bgMap.green;
+          if (!bgMap[accent]) accent = 'green';
           document.documentElement.setAttribute(
             'data-theme',
             isDark ? 'dark' : 'light'
           );
+          document.documentElement.setAttribute('data-accent', accent);
           var meta = document.getElementById('theme-color-meta');
           if (meta) {
-            meta.setAttribute('content', isDark ? '#111412' : '#F7F9F7');
+            meta.setAttribute('content', isDark ? pair[0] : pair[1]);
           }
         } catch (e) {}
       })();

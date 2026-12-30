@@ -2,7 +2,6 @@ import { Download, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import { useState } from 'react';
 import { useModalLock } from '../../hooks/useModalLock.ts';
 import type { PwaInstallState } from '../../hooks/usePwaInstall.ts';
-import { CV_GREEN_SELECTED } from '../themeColors.ts';
 
 const DISMISS_KEY = 'cv_diario_install_banner_dismissed';
 const LEGACY_IOS_DISMISS_KEY = 'cv_diario_ios_install_dismissed';
@@ -83,8 +82,11 @@ export function IosInstallGuideModal({
         <ol className="space-y-3 text-xs leading-relaxed">
           <li className="flex items-start gap-2.5">
             <span
-              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold text-white"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               1
             </span>
@@ -99,8 +101,11 @@ export function IosInstallGuideModal({
           </li>
           <li className="flex items-start gap-2.5">
             <span
-              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold text-white"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               2
             </span>
@@ -116,8 +121,11 @@ export function IosInstallGuideModal({
           </li>
           <li className="flex items-start gap-2.5">
             <span
-              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold text-white"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               3
             </span>
@@ -133,8 +141,11 @@ export function IosInstallGuideModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-xl text-xs font-bold text-white"
-          style={{ backgroundColor: CV_GREEN_SELECTED }}
+          className="w-full py-2.5 rounded-xl text-xs font-bold"
+          style={{
+            backgroundColor: 'var(--cv-selected)',
+            color: 'var(--cv-on-selected)',
+          }}
         >
           Ho capito
         </button>
@@ -184,16 +195,19 @@ export function InstallAppBanner({
         <div className="flex-1 min-w-0 space-y-2">
           <p className="text-xs font-semibold leading-snug">
             {install.isAndroid
-              ? 'Installa Diario CV sul telefono per usarlo come app offline a schermo intero.'
-              : 'Installa Diario CV come app offline sul dispositivo.'}
+              ? 'Installa il diario sul telefono per usarlo come app offline a schermo intero.'
+              : 'Installa il diario come app offline sul dispositivo.'}
           </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleNativeInstall()}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-60"
-              style={{ backgroundColor: CV_GREEN_SELECTED }}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-60"
+              style={{
+                backgroundColor: 'var(--cv-selected)',
+                color: 'var(--cv-on-selected)',
+              }}
             >
               {busy ? 'Installazione...' : 'Installa app'}
             </button>
@@ -234,15 +248,18 @@ export function InstallAppBanner({
           <div className="flex-1 min-w-0 space-y-2">
             <p className="text-xs font-semibold leading-snug">
               {install.isIosSafari
-                ? 'Installa Diario CV su iPhone per usarlo come app offline a schermo intero.'
+                ? 'Installa il diario su iPhone per usarlo come app offline a schermo intero.'
                 : 'Apri questa pagina in Safari per aggiungerla alla schermata Home di iPhone.'}
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowIosGuide(true)}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: CV_GREEN_SELECTED }}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--cv-selected)',
+                  color: 'var(--cv-on-selected)',
+                }}
               >
                 Come fare
               </button>
