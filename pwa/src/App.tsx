@@ -6,6 +6,7 @@ import {
   addSecondaryTrip,
   clearSkippedShift,
   completeOnboarding,
+  completeTutorial,
   createAssistenza,
   createShift,
   defaultAppSettings,
@@ -76,6 +77,7 @@ import { SettingsScreen } from './ui/screens/SettingsScreen.tsx';
 import { ShiftDetailScreen } from './ui/screens/ShiftDetailScreen.tsx';
 import { StatsScreen } from './ui/screens/StatsScreen.tsx';
 import { TppScreen } from './ui/screens/TppScreen.tsx';
+import { TutorialScreen } from './ui/screens/TutorialScreen.tsx';
 import { WalletScreen } from './ui/screens/WalletScreen.tsx';
 
 type NavAnimKind = 'none' | 'push' | 'pop' | 'tab-right' | 'tab-left';
@@ -488,10 +490,23 @@ export default function App() {
         isDarkTheme={isDarkTheme}
         onComplete={async (name, squad, role, organizationName) => {
           await completeOnboarding(name, squad, role, organizationName);
-          navigateTo({ name: 'tabs', tab: 'home' }, 'pop');
+          window.scrollTo({ top: 0 });
         }}
         onImportBackup={importFullBackupJson}
         onImportedSuccess={() => navigateTo({ name: 'tabs', tab: 'home' }, 'pop')}
+      />
+    );
+  }
+
+  if (!settings.tutorialCompleted) {
+    return (
+      <TutorialScreen
+        settings={settings}
+        isDarkTheme={isDarkTheme}
+        onComplete={async () => {
+          await completeTutorial();
+          navigateTo({ name: 'tabs', tab: 'home' }, 'pop');
+        }}
       />
     );
   }

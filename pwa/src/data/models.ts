@@ -309,6 +309,7 @@ export interface AppSettings {
   organizationName: string;
   squadNumber: number;
   onboardingCompleted: boolean;
+  tutorialCompleted: boolean;
   preShiftNotifyEnabled: boolean;
   preShiftNotifyMinutes: number;
   tppExtraHours: number;

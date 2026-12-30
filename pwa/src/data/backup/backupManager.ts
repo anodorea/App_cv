@@ -478,6 +478,7 @@ export function payloadToAppModels(
     organizationName: (payload.organizationName ?? '').trim() || DEFAULT_ORGANIZATION_NAME,
     squadNumber: squad,
     onboardingCompleted: true,
+    tutorialCompleted: true,
     preShiftNotifyEnabled: payload.preShiftNotifyEnabled,
     preShiftNotifyMinutes: Math.min(720, Math.max(15, Math.trunc(payload.preShiftNotifyMinutes))),
     tppExtraHours: Math.min(200, Math.max(0, Math.trunc(payload.tppExtraHours))),

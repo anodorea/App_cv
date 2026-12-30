@@ -69,6 +69,7 @@ export function defaultAppSettings(): AppSettings {
     organizationName: DEFAULT_ORGANIZATION_NAME,
     squadNumber: DEFAULT_SQUAD_NUMBER,
     onboardingCompleted: false,
+    tutorialCompleted: false,
     preShiftNotifyEnabled: false,
     preShiftNotifyMinutes: DEFAULT_PRE_SHIFT_MINUTES,
     tppExtraHours: 0,
@@ -156,6 +157,10 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
   const rawOrg = typeof raw.organizationName === 'string' ? raw.organizationName.trim() : '';
   const organizationName = rawOrg || DEFAULT_ORGANIZATION_NAME;
 
+  const onboardingCompleted = Boolean(raw.onboardingCompleted);
+  const tutorialCompleted =
+    typeof raw.tutorialCompleted === 'boolean' ? raw.tutorialCompleted : onboardingCompleted;
+
   return {
     anchorDateIso,
     showEarlyArrival: typeof raw.showEarlyArrival === 'boolean' ? raw.showEarlyArrival : true,
@@ -164,7 +169,8 @@ export function normalizeSettings(raw: Partial<AppSettings> | null | undefined):
     userName: typeof raw.userName === 'string' ? raw.userName.trim() : '',
     organizationName,
     squadNumber,
-    onboardingCompleted: Boolean(raw.onboardingCompleted),
+    onboardingCompleted,
+    tutorialCompleted,
     preShiftNotifyEnabled: Boolean(raw.preShiftNotifyEnabled),
     preShiftNotifyMinutes:
       typeof raw.preShiftNotifyMinutes === 'number' && Number.isFinite(raw.preShiftNotifyMinutes)
@@ -772,7 +778,12 @@ export async function completeOnboarding(
     anchorDateIso: anchorDateForSquad(normalized),
     defaultRole: role,
     onboardingCompleted: true,
+    tutorialCompleted: false,
   });
+}
+
+export async function completeTutorial(): Promise<AppSettings> {
+  return patchSettings({ tutorialCompleted: true });
 }
 
 export const gearActions = {
