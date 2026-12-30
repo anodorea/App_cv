@@ -90,8 +90,8 @@ export function OnboardingScreen({
         </p>
         <h1 className="text-2xl font-bold tracking-tight">Configurazione iniziale</h1>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
-          Imposta il tuo profilo locale oppure carica una configurazione salvata in precedenza
-          (.json). Tutti i dati restano esclusivamente sul tuo dispositivo.
+          Imposta nome, ruolo e squadra oppure importa un backup (.json). I dati restano salvati
+          in locale sul dispositivo.
         </p>
       </header>
 

@@ -138,7 +138,6 @@ export const STATIONS_CATALOG: readonly StationPreset[] = [
 ];
 
 export const EQUIPMENT_CATALOG: readonly EquipmentPreset[] = [
-  // base
   {
     id: 'telo_portaferiti',
     name: 'Telo portaferiti a 6 maniglie (coltrino)',
@@ -194,7 +193,6 @@ export const EQUIPMENT_CATALOG: readonly EquipmentPreset[] = [
     isAdvanced: false,
   },
 
-  // base airway and o2
   {
     id: 'ossigeno_o2',
     name: 'Ossigeno (bombole fisse / portatili)',
@@ -220,7 +218,6 @@ export const EQUIPMENT_CATALOG: readonly EquipmentPreset[] = [
     isAdvanced: false,
   },
 
-  // advanced
   {
     id: 'lp15_base',
     name: 'Monitoraggio base LP15',

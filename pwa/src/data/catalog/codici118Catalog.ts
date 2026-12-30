@@ -203,7 +203,6 @@ export const FOUND_PATHOLOGIES: readonly FoundPathology[] = [
   { code: '201', classCode: '20', label: 'patologia non identificata' },
 ];
 
-// max 2
 export const DYNAMICS: readonly DynamicCode[] = [
   { code: '01', label: 'aggressione' },
   { code: '02', label: 'arma bianca' },
@@ -228,7 +227,6 @@ export const DYNAMICS: readonly DynamicCode[] = [
 ];
 
 export const PROCEDURES: readonly ProcedureCode[] = [
-  // base
   { code: '03', label: 'Aspirazione secreti', isAdvanced: false },
   { code: '04', label: 'Bendaggio arti', isAdvanced: false },
   { code: '07', label: 'Clampaggio e taglio cordone ombelicale dopo il parto', isAdvanced: false },
@@ -261,7 +259,6 @@ export const PROCEDURES: readonly ProcedureCode[] = [
   { code: '66', label: 'Supporto psicologico al paziente', isAdvanced: false },
   { code: '73', label: 'Ventilazione con pallone autoespansibile', isAdvanced: false },
 
-  // advanced
   { code: 'EM93.90', label: 'Respirazione a pressione positiva continua (CPAP)', isAdvanced: true },
   { code: 'EM93.94', label: 'Somministrazione farmaci con aerosol', isAdvanced: true },
   { code: 'EM96.01', label: 'Inserzione tubo nasotracheale / nasofaringeo', isAdvanced: true },

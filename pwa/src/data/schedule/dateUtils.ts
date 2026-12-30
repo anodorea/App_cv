@@ -104,7 +104,7 @@ export function diffDays(fromIso: IsoDate, toIso: IsoDate): number {
   return Math.round(ms / 86_400_000);
 }
 
-// 1 mon to 7 sun
+// 1 = lunedi, 7 = domenica
 export function dayOfWeek(dateIso: IsoDate): number {
   const parts = parseIsoDate(dateIso);
   if (!parts) return 1;

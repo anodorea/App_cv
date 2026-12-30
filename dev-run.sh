@@ -26,7 +26,7 @@ tramite adb, avvia l'app e apre la finestra scrcpy.
 
 Opzioni:
   --wifi <IP:PORTA>   Collega prima il dispositivo via Debug Wireless (adb connect)
-  --release           Compila e installa APK release ottimizzato (R8, fluido 120Hz)
+  --release           Compila e installa APK release (R8)
   --clean             Esegue gradle clean prima di compilare
   --stop-daemon       Arresta i Gradle Daemon attivi prima di compilare
   --no-scrcpy         Compila, installa e avvia l'app senza lanciare scrcpy
@@ -77,13 +77,11 @@ while (( $# > 0 )); do
     esac
 done
 
-# java 17
 if [[ -d /usr/lib/jvm/java-17-openjdk ]]; then
     export JAVA_HOME="/usr/lib/jvm/java-17-openjdk"
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-# android sdk
 if [[ -z "${ANDROID_HOME:-}" ]]; then
     if [[ -f "$REPO_ROOT/local.properties" ]]; then
         SDK_FROM_PROPS="$(grep -E '^sdk\.dir=' "$REPO_ROOT/local.properties" | head -n 1 | cut -d= -f2- || true)"
@@ -102,7 +100,6 @@ if [[ -n "${ANDROID_HOME:-}" ]]; then
     fi
 fi
 
-# gradle binary
 GRADLE_BIN=""
 if [[ -x "$REPO_ROOT/gradlew" ]]; then
     GRADLE_BIN="$REPO_ROOT/gradlew"

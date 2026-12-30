@@ -844,7 +844,7 @@ private fun rgbDistSq(r1: Int, g1: Int, b1: Int, r2: Int, g2: Int, b2: Int): Int
     return dr * dr + dg * dg + db * db
 }
 
-// dominant card color ignoring border background
+// colore dominante ignorando lo sfondo ai bordi
 private suspend fun extractDominantColorHex(filePath: String): String? =
     withContext(Dispatchers.IO) {
         runCatching {

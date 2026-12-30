@@ -583,7 +583,7 @@ export function TppSheetScannerModal({
           `Verifica le caselle evidenziate in giallo (${res.lowConfidenceKeys.size})`
         );
       } else {
-        setStatusMsg('Griglia riconosciuta — verifica i voti prima di salvare');
+        setStatusMsg('Griglia trovata, controlla i voti prima di salvare');
       }
     } catch (err) {
       if (!mountedRef.current || reqId !== fileReqIdRef.current) return;
@@ -714,8 +714,8 @@ export function TppSheetScannerModal({
                 color: 'var(--cv-on-surface-variant)',
               }}
             >
-              Inquadra la scheda Allegato A ben illuminata e dritta. L&apos;app legge localmente le
-              caselle I/A/B/O e permette di rifinire l&apos;allineamento della griglia.
+              Fai una foto dritta e ben illuminata della scheda Allegato A. Puoi poi sistemare i
+              bordi della griglia o correggere singole caselle.
             </div>
           ) : (
             <>

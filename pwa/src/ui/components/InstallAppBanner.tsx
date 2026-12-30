@@ -124,7 +124,7 @@ export function IosInstallGuideModal({
             <div>
               <p className="font-semibold">Conferma toccando Aggiungi</p>
               <p style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Avrai l&apos;icona Croce Verde Torino in Home, pronta al 100% offline.
+                Avrai l&apos;icona in Home per aprirla anche offline.
               </p>
             </div>
           </li>

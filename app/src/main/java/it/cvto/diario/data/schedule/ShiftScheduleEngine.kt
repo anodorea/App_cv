@@ -90,7 +90,7 @@ object ShiftScheduleEngine {
         return mod == 0L
     }
 
-    // 19:00 on holidays else 20:00; end 08:00 / 07:00 / 06:00
+    // 19:00 nei festivi, 20:00 feriali; fine 08:00 festivo, 07:00 sabato, 06:00 feriale
     fun calculateNightShiftHours(date: LocalDate): Pair<LocalTime, LocalTime> {
         val tomorrow = date.plusDays(1)
         val todayFestivo = isFestivo(date)

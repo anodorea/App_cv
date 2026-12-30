@@ -180,7 +180,7 @@ select option {
   display: none;
 }
 
-/* end at transform: none so sticky/fixed keep working on ios */
+/* termina con transform: none per mantenere sticky/fixed su iOS */
 @keyframes cv-page-push {
   0% {
     opacity: 0;

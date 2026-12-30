@@ -146,7 +146,7 @@ data class WalletCardEntity(
     val issueDateIso: String = "",
     val expiryDateIso: String = "",
     val notes: String = "",
-    val photoPath: String = "", // local filesdir path
+    val photoPath: String = "", // percorso locale in filesDir
     val accentColorHex: String = ""
 )
 

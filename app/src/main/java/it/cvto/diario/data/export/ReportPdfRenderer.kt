@@ -429,7 +429,7 @@ object ReportPdfRenderer {
             return
         }
 
-        val colWidths = floatArrayOf(70f, 118f, 66f, 40f, 92f, 57f, 80f) // sum 523
+        val colWidths = floatArrayOf(70f, 118f, 66f, 40f, 92f, 57f, 80f)
         val headers = listOf("Data", "Tipologia", "Orario", "Ore", "Postazione", "Stato", "Servizi")
         val drawHeader: () -> Unit = {
             drawTableHeaderRow(p, headers, colWidths, rowH = 20f)
@@ -575,7 +575,7 @@ object ReportPdfRenderer {
             return
         }
 
-        val colWidths = floatArrayOf(102f, 66f, 42f, 113f, 100f, 100f) // sum 523
+        val colWidths = floatArrayOf(102f, 66f, 42f, 113f, 100f, 100f)
         val headers = listOf("Data & Turno", "Orario", "Ore", "Postazione", "Andata", "Rientro")
         val drawHeader: () -> Unit = {
             drawTableHeaderRow(p, headers, colWidths, rowH = 20f)

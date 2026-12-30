@@ -45,7 +45,7 @@ export function ExportReportDialog({
     blob: Blob;
   } | null>(null);
 
-  // preload pdf chunk for ios share
+  // precarica il chunk PDF prima della condivisione su iOS
   useEffect(() => {
     if (format !== 'PDF' || pdfRendererRef.current) return;
     let cancelled = false;
@@ -235,7 +235,7 @@ export function ExportReportDialog({
                   className="text-xs leading-relaxed space-y-1 list-disc pl-4"
                   style={{ color: 'var(--cv-on-surface-variant)' }}
                 >
-                  <li>Riepilogo avanzamento Tirocinio Pratico Protetto (TPP — 100h) e ore pregresse</li>
+                  <li>Riepilogo ore TPP su 100h (incluse ore pregresse)</li>
                   <li>
                     Tabella guardie conteggiate ({data.shiftRows.length}) con orario e ore per turno
                   </li>

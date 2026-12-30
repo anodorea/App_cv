@@ -728,7 +728,7 @@ export function InterventionFormScreen({
             if (showAdvancedEquipment) {
               setSelectedProcedures(next);
             } else {
-              // keep hidden msa items until save
+              // tiene i codici MSA nascosti fino al salvataggio
               setSelectedProcedures((prev) => {
                 const hiddenAdv = prev.filter((c) => findProcedure(c)?.isAdvanced);
                 return [...new Set([...next, ...hiddenAdv])];

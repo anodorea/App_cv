@@ -208,7 +208,7 @@ function isNightShiftDate(dateIso: IsoDate, anchorDateIso: IsoDate = DEFAULT_ANC
   return mod === 0;
 }
 
-// 19:00 on holidays else 20:00; end 08:00 / 07:00 / 06:00
+// 19:00 nei festivi, 20:00 feriali; fine 08:00 festivo, 07:00 sabato, 06:00 feriale
 export function calculateNightShiftHours(dateIso: IsoDate): [HmTime, HmTime] {
   const tomorrow = addDays(dateIso, 1);
   const todayFestivo = isFestivo(dateIso);

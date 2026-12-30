@@ -176,7 +176,6 @@ object Codici118Catalog {
         FoundPathology("201", "20", "patologia non identificata")
     )
 
-    // max 2
     val dynamics: List<DynamicCode> = listOf(
         DynamicCode("01", "aggressione"),
         DynamicCode("02", "arma bianca"),
@@ -201,7 +200,6 @@ object Codici118Catalog {
     )
 
     val procedures: List<ProcedureCode> = listOf(
-        // base
         ProcedureCode("03", "Aspirazione secreti", false),
         ProcedureCode("04", "Bendaggio arti", false),
         ProcedureCode("07", "Clampaggio e taglio cordone ombelicale dopo il parto", false),
@@ -230,7 +228,6 @@ object Codici118Catalog {
         ProcedureCode("66", "Supporto psicologico al paziente", false),
         ProcedureCode("73", "Ventilazione con pallone autoespansibile", false),
 
-        // advanced
         ProcedureCode("EM93.90", "Respirazione a pressione positiva continua (CPAP)", true),
         ProcedureCode("EM93.94", "Somministrazione farmaci con aerosol", true),
         ProcedureCode("EM96.01", "Inserzione tubo nasotracheale / nasofaringeo", true),

@@ -58,46 +58,44 @@ fun InfoScreen(
             item {
                 LegalInfoCard(
                     icon = Icons.Default.Info,
-                    title = "1. Natura dell'applicazione (Strumento personale)",
-                    body = "Questa applicazione è un diario personale indipendente pensato per i volontari soccorritori. Non è un'app ufficiale né affiliata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce in alcun modo la scheda di intervento 118, i registri di sede o le comunicazioni operative ufficiali."
+                    title = "Strumento personale",
+                    body = "Diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio."
                 )
             }
 
             item {
                 LegalInfoCard(
                     icon = Icons.Default.Security,
-                    title = "2. Privacy e conformità GDPR (Reg. UE 2016/679)",
-                    body = "L'applicazione è progettata secondo il principio di Privacy by Design per garantire l'assoluto rispetto della normativa sulla protezione dei dati personali (GDPR e D.Lgs. 196/2003):\n\n" +
-                        "• Nessun dato identificativo o sanitario di pazienti o terzi viene raccolto o memorizzato (nessun nome, cognome, codice fiscale, indirizzo, data di nascita, numero di telefono o documento clinico).\n" +
-                        "• Vengono registrati esclusivamente indicatori statistici e operativi generici (codice colore, classe Tab. A–D, località generica S/P/Y/K/L/Q/Z e presidi usati), ovvero dati pienamente anonimi ai sensi del Considerando 26 del GDPR.\n" +
-                        "• L'utente si impegna a non inserire mai dati personali o riferimenti idonei a identificare pazienti o persone nei campi liberi delle Note."
+                    title = "Privacy e dati anonimi",
+                    body = "Non raccoglie dati identificativi o sanitari di pazienti o terzi (niente nomi, cognomi, codici fiscali, indirizzi, date di nascita o numeri di telefono).\n\n" +
+                        "Vengono salvati solo dati statistici e operativi generici (codice colore, codici Tab. A–D, lettera località S/P/Y/K/L/Q/Z e presidi utilizzati). Evita sempre di inserire riferimenti che possano identificare persone nei campi Note."
                 )
             }
 
             item {
                 LegalInfoCard(
                     icon = Icons.Default.Lock,
-                    title = "3. Architettura 100% offline e controllo dei dati",
-                    body = "• Nessun account, nessuna registrazione e nessun server esterno.\n" +
-                        "• Nessun permesso di accesso alla rete (INTERNET) né permesso diretto alla fotocamera (CAMERA) nel manifest Android.\n" +
-                        "• Tutti i dati (turni, statistiche, nome profilo e tessere) risiedono esclusivamente nella memoria privata locale del telefono (SQLite/Room e SharedPreferences). Anche l'eventuale scansione OCR delle proprie tessere avviene interamente on-device.\n" +
-                        "• L'eventuale file di backup (.json) esportato per il cambio dispositivo rimane sotto l'esclusiva custodia e responsabilità dell'utente."
+                    title = "Salvataggio in locale",
+                    body = "• Nessun account e nessun server esterno.\n" +
+                        "• Nessun permesso INTERNET né CAMERA nel manifest Android.\n" +
+                        "• Turni, statistiche, profilo e tessere restano nella memoria locale del telefono (SQLite/Room e SharedPreferences). Anche l'OCR delle tessere gira solo sul dispositivo.\n" +
+                        "• I file di backup (.json) esportati per sicurezza o cambio telefono restano sotto il controllo di chi li salva."
                 )
             }
 
             item {
                 LegalInfoCard(
                     icon = Icons.Default.Badge,
-                    title = "4. Tessere personali",
-                    body = "La sezione Tessere consente al solo titolare del dispositivo di conservare un promemoria digitale delle proprie qualifiche e certificazioni personali. Le schede visualizzate hanno valore puramente informativo e non sostituiscono i tesserini fisici o le autorizzazioni ufficiali."
+                    title = "Tessere",
+                    body = "Spazio personale per segnare qualifiche, brevetti e scadenze. Ha solo valore di promemoria e non sostituisce i tesserini fisici o le autorizzazioni ufficiali."
                 )
             }
 
             item {
                 LegalInfoCard(
                     icon = Icons.Default.Gavel,
-                    title = "5. Esclusione di responsabilità",
-                    body = "Le tabelle dei codici e delle prestazioni 118 incluse nell'app hanno finalità esclusivamente consultive e di supporto alla memoria personale. L'applicazione viene fornita \"così com'è\" (as is), senza garanzie di alcun tipo, e l'autore declina ogni responsabilità per un uso improprio o difforme dalle presenti indicazioni."
+                    title = "Note e responsabilità",
+                    body = "Le tabelle codici e prestazioni 118 servono solo come supporto di consultazione rapida. L'app viene fornita senza garanzie e l'autore non risponde di eventuali usi impropri o errori rispetto ai protocolli ufficiali."
                 )
             }
 

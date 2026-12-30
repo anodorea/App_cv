@@ -135,7 +135,6 @@ object CodiciSearchEngine {
         "a terra" to listOf("strada", "caduta", "coscienza")
     ).sortedByDescending { it.first.length }
 
-    // per-table keywords
     private val EXTRA_CLASS_KEYWORDS: Map<String, String> = mapOf(
         "01" to "trauma incidente caduta botte ferita taglio frattura ustione emorragia schiena",
         "02" to "cuore cardiaco infarto ima sca aritmia battito pressione arresto acc petto torace",

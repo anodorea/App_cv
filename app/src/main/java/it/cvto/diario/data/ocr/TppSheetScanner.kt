@@ -66,7 +66,7 @@ object TppSheetScanner {
 
     private const val MAX_SCAN_DIMENSION = 1600
     private val DATE_DMY_REGEX = Regex("""\b(\d{1,2})\s*[/\-.\s]\s*(\d{1,2})\s*[/\-.\s]\s*(\d{2,4})\b""")
-    private val GLYPH_BASELINES = floatArrayOf(0.030f, 0.055f, 0.065f, 0.055f) // I, A, B, O
+    private val GLYPH_BASELINES = floatArrayOf(0.030f, 0.055f, 0.065f, 0.055f) // pesi base I, A, B, O
     private val GRADES_ORDER = arrayOf(TppGrade.I, TppGrade.A, TppGrade.B, TppGrade.O)
 
     private val ROW_KEYWORDS = listOf(
@@ -243,7 +243,7 @@ object TppSheetScanner {
             return exactMatches.firstOrNull { it.tppEvaluation == null } ?: exactMatches.first()
         }
 
-        // night shifts may carry the morning sign-off date
+        // le notturne possono riportare la data del mattino dopo
         val prevIso = target.minusDays(1).toString()
         val nextIso = target.plusDays(1).toString()
         val adjacent = tppShifts.filter { it.shift.dateIso == prevIso || it.shift.dateIso == nextIso }
@@ -474,7 +474,7 @@ object TppSheetScanner {
         mergedRows.add((clusterStart + clusterEnd) / 2)
         if (mergedRows.size < 5) return null
 
-        // last 5 lines = 4 data rows
+        // ultime 5 linee = 4 righe dati
         val gridLines = mergedRows.takeLast(5)
         val topY = gridLines.first()
         val bottomY = gridLines.last()
@@ -625,7 +625,6 @@ object TppSheetScanner {
         for (r in 0 until 4) {
             val y0Full = gTop + r * rowH
             for (c in 0 until 4) {
-                // local white reference
                 val lumas = ArrayList<Int>(256)
                 for (g in 0 until 4) {
                     val subIdx = c * 4 + g

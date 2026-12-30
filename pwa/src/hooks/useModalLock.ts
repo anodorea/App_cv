@@ -32,7 +32,7 @@ function handleGlobalKeyDown(e: KeyboardEvent): void {
   }
 }
 
-// lock ios background scroll lifo
+// blocca lo scroll di sfondo su iOS (stack LIFO)
 export function useModalLock(onClose?: () => void, active: boolean = true): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

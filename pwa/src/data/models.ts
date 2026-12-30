@@ -128,7 +128,7 @@ export interface ShiftEntity {
   supportSquad: string;
   notes: string;
   tppEvaluation?: TppEvaluation | null;
-  // local only not in json backup
+  // solo locale, esclusa dal backup
   tppSheetPhotoDataUrl?: string;
 }
 
@@ -176,7 +176,7 @@ export interface WalletCardEntity {
   expiryDateIso: string;
   notes: string;
   accentColorHex: string;
-  // local only not in json backup
+  // solo locale, esclusa dal backup
   photoDataUrl?: string;
 }
 
@@ -315,7 +315,7 @@ export interface AppSettings {
   expiryNotifyEnabled: boolean;
   expiryNotifyDays: number;
   homeSummaryPeriod: HomeSummaryPeriod;
-  // local only not in json backup
+  // solo locale, esclusa dal backup
   profilePhotoDataUrl?: string;
 }
 

@@ -222,7 +222,7 @@ export async function processWalletPhotoFile(
     canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas non disponibile.');
-    // white bg for transparent pngs
+    // sfondo bianco per PNG trasparenti
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);

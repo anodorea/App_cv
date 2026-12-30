@@ -39,36 +39,34 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
   const sections = [
     {
       Icon: Info,
-      title: "1. Natura dell'applicazione (Strumento personale)",
-      body: "Questa applicazione è un diario personale indipendente pensato per i volontari soccorritori. Non è un'app ufficiale né affiliata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce in alcun modo la scheda di intervento 118, i registri di sede o le comunicazioni operative ufficiali.",
+      title: 'Strumento personale',
+      body: "Diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio.",
     },
     {
       Icon: ShieldCheck,
-      title: '2. Privacy e conformità GDPR (Reg. UE 2016/679)',
+      title: 'Privacy e dati anonimi',
       body:
-        "L'applicazione è progettata secondo il principio di Privacy by Design per garantire l'assoluto rispetto della normativa sulla protezione dei dati personali (GDPR e D.Lgs. 196/2003):\n\n" +
-        '• Nessun dato identificativo o sanitario di pazienti o terzi viene raccolto o memorizzato (nessun nome, cognome, codice fiscale, indirizzo, data di nascita, numero di telefono o documento clinico).\n' +
-        '• Vengono registrati esclusivamente indicatori statistici e operativi generici (codice colore, classe Tab. A–D, località generica S/P/Y/K/L/Q/Z e presidi usati), ovvero dati pienamente anonimi ai sensi del Considerando 26 del GDPR.\n' +
-        "• L'utente si impegna a non inserire mai dati personali o riferimenti idonei a identificare pazienti o persone nei campi liberi delle Note.",
+        'Non raccoglie dati identificativi o sanitari di pazienti o terzi (niente nomi, cognomi, codici fiscali, indirizzi, date di nascita o numeri di telefono).\n\n' +
+        'Vengono salvati solo dati statistici e operativi generici (codice colore, codici Tab. A–D, lettera località S/P/Y/K/L/Q/Z e presidi utilizzati). Evita sempre di inserire riferimenti che possano identificare persone nei campi Note.',
     },
     {
       Icon: Lock,
-      title: '3. Architettura 100% offline e controllo dei dati',
+      title: 'Salvataggio in locale',
       body:
-        '• Nessun account, nessuna registrazione, nessun server esterno e nessun tracker.\n' +
-        '• Dopo il caricamento iniziale, la Web App (PWA) funziona interamente offline tramite Service Worker e database locale IndexedDB sul dispositivo.\n' +
-        '• Tutti i dati (turni, statistiche, profilo, equipaggiamento e tessere) restano esclusivamente nella memoria privata del dispositivo. Anche il campionamento colore delle tessere avviene localmente su canvas.\n' +
-        "• L'eventuale file di backup (.json) esportato per il salvataggio o il trasferimento tra dispositivi rimane sotto l'esclusiva custodia dell'utente.",
+        '• Nessun account, nessun server esterno e nessun tracciamento.\n' +
+        '• Dopo la prima apertura la Web App funziona offline grazie a Service Worker e IndexedDB.\n' +
+        '• Turni, statistiche, profilo, equipaggiamento, tessere e relativi campionamenti colore restano sul dispositivo.\n' +
+        '• I file di backup (.json) esportati per sicurezza o cambio dispositivo restano sotto il controllo di chi li salva.',
     },
     {
       Icon: BadgeCheck,
-      title: '4. Tessere personali',
-      body: 'La sezione Tessere consente al solo titolare del dispositivo di conservare un promemoria digitale delle proprie qualifiche e certificazioni personali. Le schede visualizzate hanno valore puramente informativo e non sostituiscono i tesserini fisici o le autorizzazioni ufficiali.',
+      title: 'Tessere',
+      body: 'Spazio personale per segnare qualifiche, brevetti e scadenze. Ha solo valore di promemoria e non sostituisce i tesserini fisici o le autorizzazioni ufficiali.',
     },
     {
       Icon: Gavel,
-      title: '5. Esclusione di responsabilità',
-      body: 'Le tabelle dei codici e delle prestazioni 118 incluse nell\'app hanno finalità esclusivamente consultive e di supporto alla memoria personale. L\'applicazione viene fornita "così com\'è" (as is), senza garanzie di alcun tipo, e l\'autore declina ogni responsabilità per un uso improprio o difforme dalle presenti indicazioni.',
+      title: 'Note e responsabilità',
+      body: 'Le tabelle codici e prestazioni 118 servono solo come supporto di consultazione rapida. L\'app viene fornita senza garanzie e l\'autore non risponde di eventuali usi impropri o errori rispetto ai protocolli ufficiali.',
     },
   ];
 

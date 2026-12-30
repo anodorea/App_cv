@@ -90,7 +90,6 @@ object CvTorinoCatalog {
     )
 
     val equipment: List<EquipmentPreset> = listOf(
-        // base
         EquipmentPreset("telo_portaferiti", "Telo portaferiti a 6 maniglie (coltrino)", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("barella_cinghie", "Barella", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("barella_cucchiaio", "Barella atraumatica a cucchiaio (3 cinghie)", EquipmentCategory.BASE_TRASPORTO, false),
@@ -101,13 +100,11 @@ object CvTorinoCatalog {
         EquipmentPreset("steccobende", "Steccobende a depressione", EquipmentCategory.BASE_TRASPORTO, false),
         EquipmentPreset("pedimate", "Pedimate", EquipmentCategory.BASE_TRASPORTO, false),
 
-        // base airway and o2
         EquipmentPreset("ossigeno_o2", "Ossigeno (bombole fisse / portatili)", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("aspiratore", "Aspiratore portatile a batteria", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("ambu", "Ambu", EquipmentCategory.BASE_VIE_AEREE, false),
         EquipmentPreset("dae", "DAE (Defibrillatore Semiautomatico)", EquipmentCategory.BASE_VIE_AEREE, false),
 
-        // advanced
         EquipmentPreset("lp15_base", "Monitoraggio base LP15", EquipmentCategory.AVANZATA, true),
         EquipmentPreset("lp15_12dev", "Monitoraggio 12 derivazioni LP15", EquipmentCategory.AVANZATA, true),
         EquipmentPreset("deflussaggio", "Deflussaggio", EquipmentCategory.AVANZATA, true),

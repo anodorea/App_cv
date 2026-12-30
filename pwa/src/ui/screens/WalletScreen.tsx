@@ -90,7 +90,7 @@ export function WalletScreen({
             <p className="text-sm font-semibold">Nessuna tessera salvata</p>
             <p className="text-xs" style={{ color: 'var(--cv-on-surface-variant)' }}>
               Aggiungi tessere sociali, autorizzazione DAE, BLSD, LUCAS, PHTLS-FR o patente per
-              avere sempre scadenze e dettagli a portata di mano.
+              tenere scadenze e dettagli salvati sul dispositivo.
             </p>
             <button
               type="button"

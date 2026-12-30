@@ -36,7 +36,7 @@ const WIN_ANSI_EXTRAS = new Set<number>([
   0x2022, 0x2026, 0x2030, 0x2039, 0x203a, 0x20ac, 0x2122,
 ]);
 
-// jspdf helvetica needs winansi only
+// Helvetica di jsPDF supporta solo WinAnsi
 export function sanitizePdfText(text: string): string {
   const mapped = text
     .replaceAll('\u2713', '[OK]')
@@ -269,7 +269,7 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
     );
     y += 10;
   } else {
-    const colWidths = [35, 22, 14, 39, 34, 34]; // sum 178mm
+    const colWidths = [35, 22, 14, 39, 34, 34];
     const headers = ['Data & Turno', 'Orario', 'Ore', 'Postazione', 'Andata', 'Rientro'];
     const colX = [
       MARGIN_X,
@@ -644,7 +644,7 @@ function renderTrainingPdf(doc: jsPDF, data: ReportExportData): void {
     doc.setTextColor(...COLOR_MUTED);
     doc.text(
       sanitizePdfText(
-        `Report personale offline — dati anonimi (GDPR) • Generato il ${formatDateIt(data.generatedDateIso)}`
+        `Report personale offline (dati anonimi) • Generato il ${formatDateIt(data.generatedDateIso)}`
       ),
       MARGIN_X,
       289.5

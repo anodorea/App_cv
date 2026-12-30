@@ -1144,7 +1144,6 @@ class DiarioViewModel(application: Application) : AndroidViewModel(application) 
 
             dao.replaceAllFromBackup(models.shifts, models.customEquipment, models.walletCards)
 
-            // drop orphan local photos
             val appFilesDir = getApplication<Application>().filesDir
             for (dirName in listOf("wallet_photos", "tpp_sheets", "profile")) {
                 val dir = File(appFilesDir, dirName)
