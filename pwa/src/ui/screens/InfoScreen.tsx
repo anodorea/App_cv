@@ -39,7 +39,7 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
     {
       Icon: Info,
       title: 'Strumento personale',
-      body: "Diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio.",
+      body: "InGuardia è un diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio.",
     },
     {
       Icon: ShieldCheck,
@@ -78,7 +78,7 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
           style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--cv-border)' }}>
-            <h2 className="text-base font-bold">Info app</h2>
+            <h2 className="text-base font-bold">InGuardia</h2>
             <span
               className="px-2 py-0.5 rounded-lg text-xs font-bold shrink-0"
               style={{

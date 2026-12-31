@@ -130,7 +130,7 @@ object ReportPdfRenderer {
                 val contLeft = if (data.scope == ReportScope.Training) {
                     "Registro TPP"
                 } else {
-                    "DIARIO 118 • ${data.periodLabel}"
+                    "INGUARDIA • ${data.periodLabel}"
                 }
                 canvas.drawText(contLeft, MARGIN_X, 24f, leftPaint)
                 val volText = buildVolunteerLine(data)
@@ -239,7 +239,7 @@ object ReportPdfRenderer {
             textSize = 9.5f
         }
 
-        c.drawText("DIARIO VOLONTARIO 118 • REPORT PERSONALE", textX, bannerRect.top + 20f, orgPaint)
+        c.drawText("INGUARDIA • REPORT PERSONALE 118", textX, bannerRect.top + 20f, orgPaint)
         c.drawText(
             WrappedPngRenderer.ellipsizeText(data.periodLabel, titlePaint, maxTextW),
             textX,

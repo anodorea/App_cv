@@ -190,7 +190,7 @@ if (( USE_SCRCPY == 1 )); then
     if command -v scrcpy >/dev/null 2>&1; then
         if ! pgrep -x scrcpy >/dev/null 2>&1; then
             echo "==> Apertura finestra scrcpy..."
-            nohup scrcpy -s "$READY_DEVICE" --window-title "Croce Verde Torino 118" >/dev/null 2>&1 &
+            nohup scrcpy -s "$READY_DEVICE" --window-title "InGuardia" >/dev/null 2>&1 &
         else
             echo "==> scrcpy è già aperto."
         fi

@@ -266,8 +266,8 @@ export default function App() {
     if (typeof document !== 'undefined') {
       document.title =
         settings.organizationName === DEFAULT_ORGANIZATION_NAME
-          ? 'Diario CV Torino'
-          : `Diario ${settings.organizationName}`;
+          ? 'InGuardia'
+          : `InGuardia • ${settings.organizationName}`;
     }
   }, [isSettingsLoaded, settings.themeMode, settings.organizationName, systemDark]);
 
@@ -792,9 +792,9 @@ export default function App() {
         const blob = new Blob([raw], { type: 'application/json' });
         const status = await shareOrDownloadBlob({
           blob,
-          filename: `diario_cv_torino_${todayIso}.json`,
+          filename: `inguardia_${todayIso}.json`,
           mimeType: 'application/json',
-          title: `Backup Diario ${settings.organizationName}`,
+          title: `Backup InGuardia (${settings.organizationName})`,
         });
         if (status === 'shared' || status === 'downloaded') {
           await markBackupCompletedNow();

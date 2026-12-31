@@ -59,7 +59,7 @@ fun InfoScreen(
                 LegalInfoCard(
                     icon = Icons.Default.Info,
                     title = "Strumento personale",
-                    body = "Diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio."
+                    body = "InGuardia è un diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio."
                 )
             }
 
@@ -121,7 +121,7 @@ private fun AppVersionInfoCard() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Diario CV Torino",
+                    text = "InGuardia",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )

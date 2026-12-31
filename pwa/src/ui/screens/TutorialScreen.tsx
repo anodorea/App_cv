@@ -142,7 +142,7 @@ export function TutorialScreen({
               </p>
               <h1 className="text-2xl font-bold tracking-tight">{greeting}, è tutto pronto</h1>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Ecco in breve cosa fa il diario e come funzionano privacy e salvataggio dati.
+                Ecco in breve cosa fa InGuardia e come funzionano privacy e salvataggio dati.
               </p>
             </header>
 
@@ -175,7 +175,7 @@ export function TutorialScreen({
               <TutorialPoint
                 icon={<CheckCircle2 size={17} style={{ color: 'var(--cv-primary)' }} />}
                 title="Non ufficiale"
-                text="Diario personale indipendente: non sostituisce la scheda 118, i registri di sede o le comunicazioni ufficiali."
+                text="InGuardia è uno strumento personale indipendente: non sostituisce la scheda 118, i registri di sede o le comunicazioni ufficiali."
               />
               <TutorialPoint
                 icon={<Lock size={17} style={{ color: 'var(--cv-primary)' }} />}

@@ -97,7 +97,7 @@ export function BackupReminderBanner({
       <ShieldAlert size={18} style={{ color: '#F9A825' }} className="shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0 space-y-2">
         <p className="text-xs font-semibold leading-snug">
-          Ricordati di salvare una copia del diario ({reasonText}).
+          Ricordati di salvare una copia di InGuardia ({reasonText}).
         </p>
         <div className="flex items-center gap-2">
           <button

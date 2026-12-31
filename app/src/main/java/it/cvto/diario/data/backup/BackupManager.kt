@@ -234,7 +234,7 @@ object BackupManager {
         val anchorRaw = if (anchorPrimitive?.isString == true) anchorPrimitive.content.trim() else ""
         val hasValidAnchor = isValidIsoDate(anchorRaw)
         if (!hasShifts && !hasValidAnchor) {
-            throw IllegalArgumentException("File JSON non valido: non corrisponde a un backup di Diario CV Torino.")
+            throw IllegalArgumentException("File JSON non valido: non corrisponde a un backup di InGuardia.")
         }
         return json.decodeFromJsonElement(BackupPayload.serializer(), obj)
     }

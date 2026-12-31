@@ -277,7 +277,7 @@ export function decodeBackupPayload(rawJson: string): BackupPayload {
     (typeof obj.anchorDateIso === 'string' && isValidIsoDate(obj.anchorDateIso));
 
   if (!hasBackupMarker) {
-    throw new Error('Il file selezionato non è un backup di Diario CV Torino.');
+    throw new Error('Il file selezionato non è un backup di InGuardia.');
   }
 
   if (obj.shifts !== undefined && !Array.isArray(obj.shifts)) {

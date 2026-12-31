@@ -121,9 +121,9 @@ export function SettingsScreen({
       const blob = new Blob([raw], { type: 'application/json' });
       const status = await shareOrDownloadBlob({
         blob,
-        filename: `diario_cv_torino_${todayIso}.json`,
+        filename: `inguardia_${todayIso}.json`,
         mimeType: 'application/json',
-        title: `Backup Diario ${settings.organizationName}`,
+        title: `Backup InGuardia (${settings.organizationName})`,
       });
       if (status === 'cancelled') {
         setBackupFeedback({ text: 'Esportazione annullata.', isError: false });

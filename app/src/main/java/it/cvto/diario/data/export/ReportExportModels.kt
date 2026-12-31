@@ -317,13 +317,13 @@ object ReportExportBuilder {
             "WRAPPED 118",
             "Il tuo percorso 118",
             "Riepilogo Totale",
-            "Diario118_Riepilogo_Totale_${today}"
+            "InGuardia_Riepilogo_Totale_${today}"
         )
         is ReportScope.YearScope -> arrayOf(
             "WRAPPED 118",
             "Il tuo ${scope.year}",
             "Anno ${scope.year}",
-            "Diario118_Wrapped_${scope.year}"
+            "InGuardia_Wrapped_${scope.year}"
         )
         is ReportScope.MonthScope -> {
             val formatted = scope.yearMonth.format(monthTitleFmt).replaceFirstChar { it.uppercase() }
@@ -331,7 +331,7 @@ object ReportExportBuilder {
                 "WRAPPED 118",
                 formatted,
                 formatted,
-                "Diario118_Riepilogo_${scope.yearMonth.format(monthSlugFmt)}"
+                "InGuardia_Riepilogo_${scope.yearMonth.format(monthSlugFmt)}"
             )
         }
         ReportScope.Training -> {
@@ -345,7 +345,7 @@ object ReportExportBuilder {
                 "TIROCINIO TPP 118",
                 "Tirocinio TPP (100h)",
                 periodLabel,
-                "Diario118_Tirocinio_TPP_${today}"
+                "InGuardia_Tirocinio_TPP_${today}"
             )
         }
         is ReportScope.SingleShift -> {
@@ -357,7 +357,7 @@ object ReportExportBuilder {
                 "SCHEDA GUARDIA 118",
                 "Guardia $heroDate",
                 "$fullDate • $kindLabel",
-                "Diario118_Guardia_${scope.shift.shift.dateIso}"
+                "InGuardia_Guardia_${scope.shift.shift.dateIso}"
             )
         }
     }

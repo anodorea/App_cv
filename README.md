@@ -1,4 +1,4 @@
-# Diario CV Torino
+# InGuardia
 
 Diario personale per volontari della Croce Verde di Torino (Via Tommaso Dorè, 4). Permette di tenere traccia di guardie, postazioni, interventi 118, ore e valutazioni TPP, tessere ed equipaggiamento. I dati restano in locale sul dispositivo, senza account né server.
 

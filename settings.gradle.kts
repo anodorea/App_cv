@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DiarioCVTorino"
+rootProject.name = "InGuardia"
 include(":app")

@@ -219,7 +219,7 @@ function buildTitles(
       'WRAPPED 118',
       'Il tuo percorso 118',
       'Riepilogo Totale',
-      `Diario118_Riepilogo_Totale_${todayIso}`,
+      `InGuardia_Riepilogo_Totale_${todayIso}`,
     ];
   }
   if (scope.type === 'year') {
@@ -227,7 +227,7 @@ function buildTitles(
       'WRAPPED 118',
       `Il tuo ${scope.year}`,
       `Anno ${scope.year}`,
-      `Diario118_Wrapped_${scope.year}`,
+      `InGuardia_Wrapped_${scope.year}`,
     ];
   }
   if (scope.type === 'month') {
@@ -237,7 +237,7 @@ function buildTitles(
       'WRAPPED 118',
       formatted,
       formatted,
-      `Diario118_Riepilogo_${scope.year}_${mm}`,
+      `InGuardia_Riepilogo_${scope.year}_${mm}`,
     ];
   }
   if (scope.type === 'training') {
@@ -248,7 +248,7 @@ function buildTitles(
       'TIROCINIO TPP 118',
       'Tirocinio TPP (100h)',
       periodLabel,
-      `Diario118_Tirocinio_TPP_${todayIso}`,
+      `InGuardia_Tirocinio_TPP_${todayIso}`,
     ];
   }
   const dateIso = scope.shift.shift.dateIso;
@@ -259,7 +259,7 @@ function buildTitles(
     'SCHEDA GUARDIA 118',
     `Guardia ${formatDateIt(dateIso)}`,
     `${fullDate} • ${kindLabel}`,
-    `Diario118_Guardia_${dateIso}`,
+    `InGuardia_Guardia_${dateIso}`,
   ];
 }
 

@@ -195,8 +195,8 @@ export function InstallAppBanner({
         <div className="flex-1 min-w-0 space-y-2">
           <p className="text-xs font-semibold leading-snug">
             {install.isAndroid
-              ? 'Installa il diario sul telefono per usarlo come app offline a schermo intero.'
-              : 'Installa il diario come app offline sul dispositivo.'}
+              ? 'Installa InGuardia sul telefono per usarlo come app offline a schermo intero.'
+              : 'Installa InGuardia come app offline sul dispositivo.'}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -248,7 +248,7 @@ export function InstallAppBanner({
           <div className="flex-1 min-w-0 space-y-2">
             <p className="text-xs font-semibold leading-snug">
               {install.isIosSafari
-                ? 'Installa il diario su iPhone per usarlo come app offline a schermo intero.'
+                ? 'Installa InGuardia su iPhone per usarlo come app offline a schermo intero.'
                 : 'Apri questa pagina in Safari per aggiungerla alla schermata Home di iPhone.'}
             </p>
             <div className="flex items-center gap-2">

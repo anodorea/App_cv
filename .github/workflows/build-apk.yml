@@ -35,6 +35,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Diario-CV-Torino-APK
+          name: InGuardia-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 90

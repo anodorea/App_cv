@@ -633,7 +633,7 @@ fun SettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
-                                    val fileName = "profilo_cv_torino_${state.currentDate}.json"
+                                    val fileName = "inguardia_${state.currentDate}.json"
                                     exportLauncher.launch(fileName)
                                 },
                                 modifier = Modifier.weight(1f)

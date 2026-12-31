@@ -48,8 +48,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeManifestIcons: false,
       manifest: {
-        name: 'Diario CV Torino',
-        short_name: 'Diario CV',
+        name: 'InGuardia',
+        short_name: 'InGuardia',
         description: 'Diario operativo offline per volontari soccorritori 118',
         theme_color: '#111412',
         background_color: '#111412',
