@@ -1,4 +1,4 @@
-import { BadgeCheck, Gavel, Info, Lock, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, Gavel, Info, Lock, Share2, ShieldCheck } from 'lucide-react';
 import { formatDateIt } from '../../data/schedule/dateUtils.ts';
 import { CvCompactTopBar } from '../components/CvComponents.tsx';
 
@@ -39,14 +39,21 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
     {
       Icon: Info,
       title: 'Strumento personale',
-      body: "InGuardia è un diario personale indipendente per volontari soccorritori. Non è un'app ufficiale né collegata ad Azienda Zero / 118 Piemonte o a Croce Verde Torino ODV e non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio.",
+      body: "InGuardia è un diario personale indipendente per volontari soccorritori. Non è un'app ufficiale, non rappresenta comunicazione istituzionale né è collegata ad Azienda Zero / 118 Piemonte, Croce Verde Torino ODV o ANPAS. Non sostituisce la scheda 118, i registri di sede o le comunicazioni di servizio.",
     },
     {
       Icon: ShieldCheck,
       title: 'Privacy e dati anonimi',
       body:
-        'Non raccoglie dati identificativi o sanitari di pazienti o terzi (niente nomi, cognomi, codici fiscali, indirizzi, date di nascita o numeri di telefono).\n\n' +
-        'Vengono salvati solo dati statistici e operativi generici (codice colore, codici Tab. A–D, lettera località S/P/Y/K/L/Q/Z e presidi utilizzati). Evita sempre di inserire riferimenti che possano identificare persone nei campi Note.',
+        'In linea con il Regolamento UE 2016/679 (GDPR), il D.Lgs. 196/2003 e il codice deontologico sanitario, non raccoglie né va usato per inserire dati o dettagli che possano identificare, direttamente o indirettamente, pazienti, familiari o colleghi (niente nomi, cognomi, codici fiscali, indirizzi, date di nascita, numeri di telefono o foto di persone).\n\n' +
+        'Vengono salvati solo dati statistici e operativi generici (codice colore, codici Tab. A–D, lettera località S/P/Y/K/L/Q/Z e presidi utilizzati). Evita sempre riferimenti a episodi o persone reali nei campi Note.',
+    },
+    {
+      Icon: Share2,
+      title: 'Condivisione, social e media policy',
+      body:
+        'Report PNG/PDF, schede di singola guardia, foto delle schede TPP e screenshot servono esclusivamente per archivio personale o tirocinio.\n\n' +
+        'Non pubblicare contenuti o dettagli relativi a interventi reali su social network (Instagram, Facebook, X, ecc.) né inoltrarli in chat o gruppi di messaggistica (WhatsApp, Telegram, ecc.): anche senza nomi, data, orario, postazione e codici possono permettere l\'identificazione indiretta delle persone coinvolte.',
     },
     {
       Icon: Lock,
@@ -65,7 +72,7 @@ export function InfoScreen({ onBack }: { onBack: () => void }) {
     {
       Icon: Gavel,
       title: 'Note e responsabilità',
-      body: 'Le tabelle codici e prestazioni 118 servono solo come supporto di consultazione rapida. L\'app viene fornita senza garanzie e l\'autore non risponde di eventuali usi impropri o errori rispetto ai protocolli ufficiali.',
+      body: "Ciascun utente è personalmente responsabile dei dati inseriti e di qualsiasi contenuto esportato o condiviso al di fuori dell'app, nel rispetto della normativa vigente, della media policy e del regolamento del proprio ente. Le tabelle codici e prestazioni 118 servono solo come supporto di consultazione rapida; l'app viene fornita senza garanzie e l'autore non risponde di eventuali usi impropri o errori rispetto ai protocolli ufficiali.",
     },
   ];
 

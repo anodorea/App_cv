@@ -180,7 +180,7 @@ export function TutorialScreen({
               <TutorialPoint
                 icon={<Lock size={17} style={{ color: 'var(--cv-primary)' }} />}
                 title="Solo codici anonimi"
-                text="Non inserire mai nomi, cognomi, codici fiscali, indirizzi o altri dati identificativi di pazienti nei campi Note."
+                text="Non inserire mai nomi, indirizzi, contatti o dettagli che possano identificare pazienti, familiari o colleghi (nemmeno nelle Note) e non condividere interventi reali su social o chat."
               />
               <TutorialPoint
                 icon={<HardDrive size={17} style={{ color: 'var(--cv-primary)' }} />}

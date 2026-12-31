@@ -256,6 +256,18 @@ export function ExportReportDialog({
             </div>
           )}
 
+          <p
+            className="text-[11px] leading-relaxed rounded-xl px-3 py-2"
+            style={{
+              backgroundColor: 'var(--cv-surface-variant)',
+              color: 'var(--cv-on-surface-variant)',
+            }}
+          >
+            {data.scope.type === 'singleShift'
+              ? 'Solo uso personale: non condividere su social network o chat dettagli di interventi reali (riservatezza, GDPR e media policy).'
+              : "Uso personale / tirocinio: prima di condividere all'esterno verifica che il report non contenga dettagli riconducibili a interventi reali o persone."}
+          </p>
+
           {feedback && (
             <p
               className="text-xs font-medium"
