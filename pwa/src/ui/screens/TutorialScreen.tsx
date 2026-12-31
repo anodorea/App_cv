@@ -18,6 +18,7 @@ import {
 import { useRef, useState } from 'react';
 import { volontarioRoleFromCode } from '../../data/catalog/cvTorinoCatalog.ts';
 import type { AppSettings } from '../../data/models.ts';
+import { formatOrgHeaderLabel } from '../../data/theme/orgTheme.ts';
 import {
   COLOR_ASSISTENZA_VIOLET,
   COLOR_ASSISTENZA_VIOLET_DARK,
@@ -27,6 +28,8 @@ import {
   COLOR_BASE_BLUE_DARK,
   COLOR_SECONDARI_GREEN,
   COLOR_SECONDARI_GREEN_DARK,
+  pastelGridBgColor,
+  severityColors,
 } from '../themeColors.ts';
 
 const TOTAL_SLIDES = 5;
@@ -52,6 +55,7 @@ export function TutorialScreen({
   const advColor = isDarkTheme ? COLOR_AVANZATA_RED_DARK : COLOR_AVANZATA_RED;
   const secColor = isDarkTheme ? COLOR_SECONDARI_GREEN_DARK : COLOR_SECONDARI_GREEN;
   const assColor = isDarkTheme ? COLOR_ASSISTENZA_VIOLET_DARK : COLOR_ASSISTENZA_VIOLET;
+  const emptyDayBg = isDarkTheme ? '#232A25' : '#E7EDE8';
 
   const goToStep = (next: number) => {
     if (next === step || next < 0 || next >= TOTAL_SLIDES) return;
@@ -138,7 +142,7 @@ export function TutorialScreen({
           <>
             <header className="space-y-1.5 text-center">
               <p className="text-xs font-bold tracking-wide uppercase" style={{ color: 'var(--cv-primary)' }}>
-                {settings.organizationName}
+                {formatOrgHeaderLabel(settings.organizationName)}
               </p>
               <h1 className="text-2xl font-bold tracking-tight">{greeting}, è tutto pronto</h1>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
@@ -203,64 +207,101 @@ export function TutorialScreen({
               </p>
             </header>
 
-            <div
-              className="rounded-2xl p-4 border space-y-3"
-              style={{ backgroundColor: 'var(--cv-surface)', borderColor: 'var(--cv-border)' }}
-            >
+            <div className="space-y-2.5">
               <div
-                className="rounded-2xl p-3.5 space-y-2"
+                className="rounded-[18px] p-4"
                 style={{
                   backgroundColor: 'var(--cv-primary-container)',
                   color: 'var(--cv-on-primary-container)',
                 }}
               >
-                <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span>IN GUARDIA</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold tracking-wide">IN GUARDIA</span>
                   <span
-                    className="px-2 py-0.5 rounded-full"
-                    style={{ backgroundColor: secColor, color: '#FFFFFF' }}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                    style={{ backgroundColor: COLOR_SECONDARI_GREEN, color: '#FFFFFF' }}
                   >
                     Mancano 4h 20m
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs font-medium">
-                  <Clock size={13} />
-                  <span>20:00 – 06:00</span>
-                  <span
-                    className="ml-auto px-2 py-0.5 rounded-md text-[11px] font-bold text-white"
-                    style={{ backgroundColor: baseColor }}
-                  >
-                    400 • MSB
-                  </span>
+                <p className="text-lg font-bold mt-2 leading-snug">Sabato 14 Marzo</p>
+                <p className="text-xs font-medium opacity-95">Guardia notturna</p>
+                <div className="flex items-center gap-1.5 mt-1.5 text-xs">
+                  <Clock size={14} />
+                  <span>Fine alle 08:00</span>
+                </div>
+                <div
+                  className="mt-3 w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5"
+                  style={{
+                    backgroundColor: 'var(--cv-primary)',
+                    color: 'var(--cv-on-primary)',
+                  }}
+                >
+                  <Plus size={15} />
+                  Aggiungi intervento
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white" style={{ backgroundColor: '#2E7D32' }}>
-                    V 2
+              <div className="grid grid-cols-2 gap-2.5">
+                <div
+                  className="rounded-2xl p-3 border flex flex-col gap-1.5"
+                  style={{
+                    backgroundColor: 'var(--cv-surface)',
+                    borderColor: 'var(--cv-border)',
+                  }}
+                >
+                  <span
+                    className="text-xs font-medium"
+                    style={{ color: 'var(--cv-on-surface-variant)' }}
+                  >
+                    Interventi
                   </span>
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-bold" style={{ backgroundColor: '#F9A825', color: '#1A1400' }}>
-                    G 1
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white" style={{ backgroundColor: '#C62828' }}>
-                    R 1
-                  </span>
+                  <span className="text-xl font-extrabold tabular-nums">4</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { sev: 'Rosso', count: 1 },
+                        { sev: 'Giallo', count: 1 },
+                        { sev: 'Verde', count: 2 },
+                      ] as const
+                    ).map(({ sev, count }) => {
+                      const col = severityColors(sev);
+                      return (
+                        <span
+                          key={sev}
+                          className="px-1.5 py-0.5 rounded-md text-[11px] font-bold"
+                          style={{ backgroundColor: col.bg, color: col.fg }}
+                        >
+                          {sev[0]} {count}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+
+                <div
+                  className="rounded-2xl p-3 border flex flex-col gap-1.5"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${baseColor} ${isDarkTheme ? 24 : 16}%, var(--cv-surface))`,
+                    borderColor: `color-mix(in srgb, ${baseColor} 45%, transparent)`,
+                  }}
+                >
                   <span
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border"
-                    style={{ borderColor: 'var(--cv-border)' }}
+                    className="text-xs font-medium"
+                    style={{ color: 'var(--cv-on-surface-variant)' }}
                   >
-                    + Secondario
+                    Postazione
                   </span>
-                  <span
-                    className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg text-[11px] font-bold"
-                    style={{ backgroundColor: 'var(--cv-selected)', color: 'var(--cv-on-selected)' }}
-                  >
-                    <Plus size={12} />
-                    118
-                  </span>
+                  <span className="text-xl font-extrabold leading-tight">400</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white"
+                      style={{ backgroundColor: COLOR_BASE_BLUE }}
+                    >
+                      MSB
+                    </span>
+                    <span className="text-xs font-semibold">Sede ✓</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -310,43 +351,57 @@ export function TutorialScreen({
               </div>
 
               <div className="grid grid-cols-7 gap-1.5">
-                {[
-                  { d: '12', bg: baseColor, fg: '#FFFFFF' },
-                  { d: '13', bg: 'var(--cv-surface-variant)', fg: 'var(--cv-on-surface)' },
-                  { d: '14', bg: advColor, fg: '#FFFFFF' },
-                  { d: '15', bg: 'var(--cv-surface-variant)', fg: 'var(--cv-on-surface)' },
-                  { d: '16', bg: secColor, fg: '#FFFFFF' },
-                  { d: '17', bg: assColor, fg: '#FFFFFF' },
-                  { d: '18', bg: 'var(--cv-surface-variant)', fg: 'var(--cv-error)' },
-                ].map((c) => (
+                {(
+                  [
+                    { d: '12', cat: 'BASE_BLUE', isToday: false },
+                    { d: '13', cat: 'EMPTY', isToday: false },
+                    { d: '14', cat: 'AVANZATA_RED', isToday: true },
+                    { d: '15', cat: 'EMPTY', isToday: false },
+                    { d: '16', cat: 'SECONDARI_GREEN', isToday: false },
+                    { d: '17', cat: 'ASSISTENZA_VIOLET', isToday: false },
+                    { d: '18', cat: 'EMPTY', isToday: false },
+                  ] as const
+                ).map((c) => (
                   <div
                     key={c.d}
-                    className="aspect-square rounded-lg flex items-center justify-center text-xs font-bold"
-                    style={{ backgroundColor: c.bg, color: c.fg }}
+                    className="aspect-square rounded-lg flex items-center justify-center text-xs"
+                    style={{
+                      backgroundColor: pastelGridBgColor(c.cat, isDarkTheme, emptyDayBg),
+                      color:
+                        c.cat === 'EMPTY'
+                          ? c.d === '18'
+                            ? 'var(--cv-error)'
+                            : 'var(--cv-on-surface)'
+                          : '#FFFFFF',
+                      border: c.isToday ? '1.6px solid var(--cv-primary)' : '1.6px solid transparent',
+                      fontWeight: c.isToday || c.cat !== 'EMPTY' ? 700 : 400,
+                    }}
                   >
                     {c.d}
                   </div>
                 ))}
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+              <div className="space-y-1.5 pt-0.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <span
+                    className="text-center py-2 rounded-xl border text-[11px] font-semibold"
+                    style={{ borderColor: 'var(--cv-border)' }}
+                  >
+                    + Festivo
+                  </span>
+                  <span
+                    className="text-center py-2 rounded-xl border text-[11px] font-semibold"
+                    style={{ borderColor: 'var(--cv-border)' }}
+                  >
+                    + Supporto
+                  </span>
+                </div>
                 <span
-                  className="text-center py-1.5 rounded-xl border text-[11px] font-semibold"
-                  style={{ borderColor: 'var(--cv-border)' }}
-                >
-                  + Festivo
-                </span>
-                <span
-                  className="text-center py-1.5 rounded-xl border text-[11px] font-semibold"
-                  style={{ borderColor: 'var(--cv-border)' }}
-                >
-                  + Supporto
-                </span>
-                <span
-                  className="text-center py-1.5 rounded-xl border text-[11px] font-semibold"
+                  className="block text-center py-2 rounded-xl border text-[11px] font-semibold"
                   style={{ borderColor: assColor, color: assColor }}
                 >
-                  + Assistenza
+                  + Assistenza sanitaria (evento)
                 </span>
               </div>
             </div>
@@ -450,7 +505,7 @@ export function TutorialScreen({
               </p>
               <h1 className="text-2xl font-bold tracking-tight">Tessere, DPI e Impostazioni</h1>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Tutto il resto lo trovi toccando l&apos;icona del profilo in alto a destra nella Home.
+                Tutto il resto lo trovi toccando l&apos;icona Impostazioni in alto a destra nella Home.
               </p>
             </header>
 

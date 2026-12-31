@@ -17,6 +17,7 @@ import {
 import {
   CROCE_ROSSA_NAME,
   DEFAULT_ORGANIZATION_NAME,
+  formatOrgHeaderLabel,
   resolveOrgAccent,
   type OrgChoiceMode,
 } from '../../data/theme/orgTheme.ts';
@@ -119,11 +120,11 @@ export function OnboardingScreen({
     >
       <header className="space-y-1.5">
         <p className="text-sm font-semibold" style={{ color: 'var(--cv-primary)' }}>
-          {effectiveOrgName}
+          {formatOrgHeaderLabel(effectiveOrgName)}
         </p>
         <h1 className="text-2xl font-bold tracking-tight">Configurazione iniziale</h1>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--cv-on-surface-variant)' }}>
-          Imposta nome, ente, ruolo e squadra oppure importa un backup (.json). I dati restano
+          Imposta nome, associazione, ruolo e squadra oppure importa un backup (.json). I dati restano
           salvati in locale sul dispositivo.
         </p>
       </header>
@@ -177,14 +178,14 @@ export function OnboardingScreen({
 
         <div className="space-y-2">
           <p className="text-xs font-semibold" style={{ color: 'var(--cv-on-surface)' }}>
-            Ente / Associazione
+            Associazione / Tema
           </p>
           <div className="flex flex-wrap gap-1.5">
             {(
               [
                 { mode: 'CV_TORINO', label: DEFAULT_ORGANIZATION_NAME, swatch: '#047857' },
                 { mode: 'CROCE_ROSSA', label: CROCE_ROSSA_NAME, swatch: '#C62828' },
-                { mode: 'OTHER', label: 'Altra croce', swatch: '#047857' },
+                { mode: 'OTHER', label: 'Altro', swatch: '#047857' },
               ] as const
             ).map((opt) => {
               const active = orgMode === opt.mode;
@@ -220,7 +221,7 @@ export function OnboardingScreen({
                 type="text"
                 value={customOrgName}
                 onChange={(e) => setCustomOrgName(e.target.value)}
-                placeholder="Nome dell'ente / associazione"
+                placeholder="Es. Croce Bianca, PA, 118..."
                 className="w-full px-3.5 py-2.5 rounded-xl border outline-none text-[16px]"
                 style={{
                   backgroundColor: 'var(--cv-bg)',
@@ -229,7 +230,7 @@ export function OnboardingScreen({
                 }}
               />
               <p className="text-[11px]" style={{ color: 'var(--cv-on-surface-variant)' }}>
-                Se lasciato vuoto, rimane {DEFAULT_ORGANIZATION_NAME}.
+                Se lasciato vuoto, rimane CVTO.
               </p>
             </div>
           )}

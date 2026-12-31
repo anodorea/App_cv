@@ -1,5 +1,5 @@
-export const DEFAULT_ORGANIZATION_NAME = 'Croce Verde Torino';
-export const CROCE_ROSSA_NAME = 'Croce Rossa';
+export const DEFAULT_ORGANIZATION_NAME = 'CVTO';
+export const CROCE_ROSSA_NAME = 'CRI';
 
 export type OrgAccentKey = 'green' | 'red';
 export type OrgChoiceMode = 'CV_TORINO' | 'CROCE_ROSSA' | 'OTHER';
@@ -23,24 +23,40 @@ function normalizeOrgText(input: string): string {
 
 export function resolveOrgMode(organizationName: string | null | undefined): OrgChoiceMode {
   const text = normalizeOrgText(organizationName ?? '');
-  if (!text || text === normalizeOrgText(DEFAULT_ORGANIZATION_NAME)) {
+  if (
+    !text ||
+    text === 'cvto' ||
+    text === 'croce verde torino' ||
+    text === 'soccorritore cvto'
+  ) {
     return 'CV_TORINO';
   }
   if (
-    text === normalizeOrgText(CROCE_ROSSA_NAME) ||
+    text === 'cri' ||
+    text === 'croce rossa' ||
     text === 'croce rossa italiana' ||
-    text === 'cri'
+    text === 'soccorritore cri'
   ) {
     return 'CROCE_ROSSA';
   }
   return 'OTHER';
 }
 
+export function formatOrgHeaderLabel(organizationName: string | null | undefined): string {
+  const mode = resolveOrgMode(organizationName);
+  if (mode === 'CV_TORINO') return 'Soccorritore CVTO';
+  if (mode === 'CROCE_ROSSA') return 'Soccorritore CRI';
+  const trimmed = (organizationName ?? '').trim();
+  if (!trimmed) return 'Soccorritore CVTO';
+  if (/^(soccorritore|volontari[oa])\b/i.test(trimmed)) return trimmed;
+  return `Soccorritore • ${trimmed}`;
+}
+
 export function resolveOrgAccent(organizationName: string | null | undefined): OrgAccentKey {
   if (!organizationName) return 'green';
   const text = normalizeOrgText(organizationName);
   if (!text) return 'green';
-  if (text.includes('croce verde')) return 'green';
+  if (text.includes('croce verde') || /\bcvto\b/.test(text)) return 'green';
   if (
     text.includes('croce rossa') ||
     /\bcri\b/.test(text) ||

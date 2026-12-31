@@ -46,7 +46,6 @@ import {
 } from './data/models.ts';
 import { parseIsoDate } from './data/schedule/dateUtils.ts';
 import { resolveCurrentOrNextShift } from './data/schedule/nextShiftResolver.ts';
-import { DEFAULT_ORGANIZATION_NAME } from './data/theme/orgTheme.ts';
 import {
   computeNextAssistenza,
   computeStatsForHomePeriod,
@@ -264,10 +263,7 @@ export default function App() {
     if (!isSettingsLoaded) return;
     syncThemeToLocalStorage(settings.themeMode, settings.organizationName);
     if (typeof document !== 'undefined') {
-      document.title =
-        settings.organizationName === DEFAULT_ORGANIZATION_NAME
-          ? 'InGuardia'
-          : `InGuardia • ${settings.organizationName}`;
+      document.title = 'InGuardia';
     }
   }, [isSettingsLoaded, settings.themeMode, settings.organizationName, systemDark]);
 

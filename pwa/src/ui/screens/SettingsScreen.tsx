@@ -31,6 +31,7 @@ import {
   type IsoDate,
 } from '../../data/schedule/dateUtils.ts';
 import { clearBackupReminderSnooze } from '../components/BackupReminderBanner.tsx';
+import { formatOrgHeaderLabel } from '../../data/theme/orgTheme.ts';
 import { CvCompactTopBar, CvSegmentedTabs } from '../components/CvComponents.tsx';
 import { IosInstallGuideModal } from '../components/InstallAppBanner.tsx';
 
@@ -123,7 +124,7 @@ export function SettingsScreen({
         blob,
         filename: `inguardia_${todayIso}.json`,
         mimeType: 'application/json',
-        title: `Backup InGuardia (${settings.organizationName})`,
+        title: 'Backup InGuardia',
       });
       if (status === 'cancelled') {
         setBackupFeedback({ text: 'Esportazione annullata.', isError: false });
@@ -234,7 +235,7 @@ export function SettingsScreen({
             )}
           </div>
           <h2 className="flex-1 min-w-0 text-xl font-bold truncate">
-            {trimmedName || settings.organizationName}
+            {trimmedName || formatOrgHeaderLabel(settings.organizationName)}
           </h2>
           <ChevronRight
             size={20}

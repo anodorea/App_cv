@@ -29,6 +29,7 @@ import {
 import { diffDays, parseIsoDate, type HmTime, type IsoDate } from '../../data/schedule/dateUtils.ts';
 import { formatDurationMinutes, formatRemainingMinutes } from '../../data/schedule/nextShiftResolver.ts';
 import { SHIFT_KIND_LABELS } from '../../data/schedule/shiftScheduleEngine.ts';
+import { formatOrgHeaderLabel } from '../../data/theme/orgTheme.ts';
 import {
   tppFormattedTotal,
   tppOverTargetMinutes,
@@ -303,7 +304,7 @@ export function HomeScreen({
       <header className="flex items-center justify-between gap-2 pt-1">
         <div>
           <p className="text-xs font-semibold" style={{ color: 'var(--cv-primary)' }}>
-            {settings.organizationName}
+            {formatOrgHeaderLabel(settings.organizationName)}
           </p>
           <h1 className="text-2xl font-bold tracking-tight">{greeting}</h1>
         </div>

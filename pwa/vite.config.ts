@@ -54,6 +54,7 @@ export default defineConfig({
         theme_color: '#111412',
         background_color: '#111412',
         display: 'standalone',
+        id: './',
         start_url: './',
         scope: './',
         lang: 'it',
@@ -71,7 +72,13 @@ export default defineConfig({
             purpose: 'any',
           },
           {
-            src: 'pwa-512x512.png',
+            src: 'pwa-192x192-maskable.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          {
+            src: 'pwa-512x512-maskable.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',

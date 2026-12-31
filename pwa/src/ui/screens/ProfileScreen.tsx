@@ -314,13 +314,13 @@ export function ProfileScreen({
           </div>
 
           <div className="space-y-2">
-            <p className="text-[11px] font-medium block">Ente / Associazione</p>
+            <p className="text-[11px] font-medium block">Associazione / Tema</p>
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
                   { mode: 'CV_TORINO', label: DEFAULT_ORGANIZATION_NAME, swatch: '#047857' },
                   { mode: 'CROCE_ROSSA', label: CROCE_ROSSA_NAME, swatch: '#C62828' },
-                  { mode: 'OTHER', label: 'Altra croce', swatch: '#047857' },
+                  { mode: 'OTHER', label: 'Altro', swatch: '#047857' },
                 ] as const
               ).map((opt) => {
                 const active = orgMode === opt.mode;
@@ -399,7 +399,7 @@ export function ProfileScreen({
                     void updateOrganizationName(nextVal);
                   }, 300);
                 }}
-                placeholder="Nome dell'ente / associazione"
+                placeholder="Es. Croce Bianca, PA, 118..."
                 className="w-full px-3 py-2 rounded-xl border text-[16px]"
                 style={{ backgroundColor: 'var(--cv-bg)', borderColor: 'var(--cv-border)' }}
               />
